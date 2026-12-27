@@ -192,7 +192,7 @@ test('中途保存保留整批抽牌随机序列、战斗计时和攻击结果�
   const h=new Game(1,()=>{},save);
   g.recruit();h.recruit();advance(g,5);advance(h,5);assert.deepEqual(g.s,h.s);
   const invalid=clone(g.s);invalid.open[invalid.path[3]]=true;assert.equal(validate(invalid),false);
-  g.s.life=1;g.s.slots.fill(null);g.rebuild();g.s.mobs[0].d=g.s.path.length-1.001;
+  g.s.life=1;g.s.court.used=true;g.s.slots.fill(null);g.rebuild();g.s.mobs[0].d=g.s.path.length-1.001;
   g.tick();assert.equal(g.s.phase,'ended');const stop=clone(g.s);advance(g,1);assert.deepEqual(g.s,stop);
 });
 
@@ -248,7 +248,7 @@ test('四将共字连成一营，羁绊独立生效，掐断中间枢纽后两�
   assert.equal(halves.longest,1);
   assert.equal(halves.towers.length,2);
   assert.ok(halves.towers.every(t=>t.mult===1&&!t.awake));
-  assert.equal(halves.buffs[0].bond.name,'长坂同袍');
+  assert.equal(halves.buffs[0].bond.name,'蜀汉双雄');
   assert.equal(halves.towers.find(t=>t.k==='赵云').damage*1.28**3,zhao.damage);
 });
 test('谋士光环取最高星，绊马索在穿越道路时减速，撤去对岸的兵立即断索',()=>{
@@ -487,6 +487,164 @@ test('旧局升级保留阵位、随机序列和敌将身份，已全部开地�
   assert.equal(C.loadSave({...old,path:[]}),null);
 });
 
+test('王城按实际损失的体力发桃，随换牌价增长，挡住或已击倒的敌人不发放',()=>{
+  const logs=[],{g,s}=arena('',(ev,p)=>{if(ev==='leak')logs.push(p);});
+  assert.equal(g.ruler.name,'刘邦');
+  s.draws=14;
+  const each=Math.ceil(g.cost/3),before=s.food;
+  assert.ok(each>Math.ceil(C.levelCost(0)/3));
+  const put=k=>{
+    const m=g.spawn(k==='将',k);m.d=s.path.length-1.001;
+    return m;
+  };
+  put('卒').hp=0;put('疾');g.tick();
+  assert.deepEqual([s.life,s.food,s.court.aid],[4,before+each,each]);
+  put('将');g.tick();
+  assert.deepEqual([s.life,s.food,s.court.aid],[1,before+4*each,4*each]);
+  assert.deepEqual(logs.map(p=>[p.harm,p.aid]),[[1,each],[3,3*each]]);
+  assert.ok(!s.court.used);
+  put('将');g.tick();
+  assert.equal(s.life,1);assert.equal(s.court.aid,each*4);
+  assert.equal(logs.length,2);
+});
+
+test('虎符只挡一次致命突破，同时拦住同帧敌军。卫队沿路逆行且不发掉落、不回血',()=>{
+  const events=[],{g,s}=arena('',ev=>events.push(ev));
+  s.life=2;s.field='官渡';s.kills=9;
+  const last=s.path.length-1,food=s.food;
+  const arrive=k=>{
+    const m=g.spawn(k==='将',k);m.d=last-.001;
+    m.speed=1;
+  };
+  arrive('将');arrive('疾');arrive('盾');
+  const close=g.spawn(false,'盾',last*.77),far=g.spawn(false,'卒',2);
+  const boss=g.spawn(true,undefined,last*.42);
+  for(const m of [close,far,boss])m.stun=10;
+  s.spawnIn=500;
+  g.tick();
+  assert.equal(events.filter(e=>e==='guard').length,1);
+  assert.deepEqual([s.life,s.court.used,s.court.line,s.court.routed],[2,true,last,3]);
+  assert.equal(s.mobs.length,3);
+  advance(g,C.GUARD_TIME*.37);
+  assert.deepEqual(s.mobs.map(m=>m.id),[boss.id,far.id]);
+  assert.equal(s.court.routed,4);
+  advance(g,C.GUARD_TIME*.73);
+  assert.equal(s.court.line,null);assert.equal(s.court.routed,6);
+  assert.deepEqual([s.mobs.length,s.food,s.life,s.defeated,s.kills],[0,food,2,0,9]);
+  assert.equal(events.filter(e=>e==='guardEnd').length,1);
+  assert.ok(!events.includes('leak')&&!events.includes('kill'));
+  arrive('将');g.tick();
+  assert.deepEqual([s.life,s.phase,s.court.aid],[0,'ended',2*Math.ceil(g.cost/3)]);
+  assert.equal(events.filter(e=>e==='guard').length,1);
+  assert.equal(events.filter(e=>e==='lost').length,1);
+  assert.ok(C.validate(s));
+  assert.deepEqual(new Game(s.seed).s.court,C.newCourt());
+});
+
+test('虎符出击中途读档从同一格继续，结束后不能重置。上一版的无虎符存档可继续',()=>{
+  const {g,s}=arena('');
+  s.life=1;
+  for(const d of [0,1,7,17])g.spawn(false,'卒',d);
+  g.spawn(false,'卒').d=s.path.length-1.001;
+  g.tick();advance(g,1.2);
+  assert.ok(s.court.used&&s.court.line>0);
+  const saved=clone(s);
+  const other=new Game(1,()=>{},C.loadSave(saved));
+  assert.deepEqual(other.s.court,s.court);
+  advance(g,3);advance(other,3);
+  assert.deepEqual(g.s,other.s);
+  assert.equal(other.s.court.line,null);
+  assert.ok(other.s.court.used);
+  const spent=new Game(1,()=>{},C.loadSave(clone(s)));
+  assert.equal(spent.s.court.used,true);
+  const old=clone(s);
+  delete old.court;
+  const restored=new Game(1,()=>{},C.loadSave(old));
+  assert.deepEqual(restored.s.court,C.newCourt());
+  assert.equal(restored.s.time,s.time);assert.equal(restored.s.life,1);
+  for(const patch of [{ruler:'不存在'},{used:false,line:4},{line:s.path.length},{line:0},{line:'回城'},{routed:-1},{aid:1.5}]){
+    assert.equal(C.loadSave({...s,court:{...s.court,...patch}}),null);
+  }
+});
+
+test('战法告急依据路线余程、实际移速与冷却，提前提示火攻并识别吕布冲锋',()=>{
+  const {g,s}=arena('');
+  const last=s.path.length-1;
+  s.field='虎牢关';s.tactic=0;
+  assert.equal(C.tacticHint(g),'');
+  const m=g.spawn(false,'疾',last-5);
+  m.speed=1;
+  assert.equal(C.tacticHint(g),'');
+  s.field='官渡';assert.equal(C.tacticHint(g),'敌军逼城');
+  s.field='虎牢关';m.haste=1;
+  assert.equal(C.tacticHint(g),'');
+  m.haste=4;
+  assert.equal(C.tacticHint(g),'敌军逼城');
+  m.stun=3;assert.equal(C.tacticHint(g),'');m.stun=0;
+  s.tactic=1;assert.equal(C.tacticHint(g),'');
+  s.tactic=0;s.court.used=true;s.court.line=last;
+  assert.equal(C.tacticHint(g),'');
+  s.court.line=null;
+  assert.ok(g.useTactic());assert.equal(C.tacticHint(g),'');
+  s.tactic=0;
+  s.bossId=C.bosses.findIndex(b=>b.skill==='lubu');
+  const l=g.spawn(true,null,last-4.5);
+  l.speed=1;
+  assert.equal(C.tacticHint(g),'');
+  g.windUp(l,g.bossDef(l));assert.equal(C.tacticHint(g),'敌军逼城');
+  s.phase='ended';assert.equal(C.tacticHint(g),'');
+});
+
+test('骑兵截停疾驰时避免提示闪灭，主力撤远或被消灭后立即解除',()=>{
+  const {g,s}=arena('');
+  const last=s.path.length-1;
+  s.field='虎牢关';s.tactic=0;
+  const m=g.spawn(false,'疾',last-9.2);
+  m.speed=1.88;m.haste=3.98;
+  assert.equal(C.tacticHint(g),'敌军逼城');
+  m.d=last-8.3;m.haste=0;m.slow=1.8;
+  assert.equal(C.tacticHint(g),'');
+  assert.equal(C.tacticHint(g,true),'敌军逼城');
+  m.d=last-13;assert.equal(C.tacticHint(g,true),'');
+  m.d=last-1;m.hp=0;assert.equal(C.tacticHint(g,true),'');
+});
+
+test('只有定军会提示打断威胁中的拆阵读条，撤牌、打断后提示消失',()=>{
+  const {g,s}=arena('张飞');
+  s.tactic=0;s.field='官渡';
+  s.bossId=C.bosses.findIndex(b=>b.skill==='blaze');
+  const boss=g.spawn(true);
+  g.windUp(boss,g.bossDef(boss));
+  const i=boss.cells[0];
+  assert.equal(C.tacticHint(g),'');
+  s.field='八卦阵';assert.equal(C.tacticHint(g),'打断敌将');
+  assert.ok(g.put(i,FIELD).type);assert.equal(C.tacticHint(g),'');
+  assert.ok(g.put(FIELD,i).type);assert.equal(C.tacticHint(g),'打断敌将');
+  assert.ok(g.useTactic());assert.ok(!boss.prep);assert.equal(C.tacticHint(g),'');
+});
+
+test('属性标记按同星基础值显示连营、羁绊、聚灵和临时攻速，冻结与拆阵后及时撤销',()=>{
+  const {g,s,i,j}=arena('李白');
+  const k=C.near[j].find(n=>n>j&&g.onLand(n));
+  s.field='八卦阵';s.ground.fill('');s.ground[i]='focus';
+  s.open[k]=true;s.slots[k]=token('起',++s.id);
+  g.rebuild();
+  const hero=()=>g.towers.find(t=>t.k==='李白');
+  const attrs=()=>Object.fromEntries(C.bonuses(hero()).map(x=>[x.label,x.value]));
+  assert.deepEqual(attrs(),{攻击:'+28%',攻速:'+100%',技能冷却:'−17%',无视护甲:''});
+  hero().clock.rapid=1;
+  assert.equal(attrs().攻速,'+300%');
+  hero().clock.rapid=0;
+  s.frozen[k]=2;g.rebuild();
+  assert.deepEqual(attrs(),{攻速:'+100%',技能冷却:'−17%'});
+  assert.deepEqual(C.bonuses(g.byCell[k][0]),[]);
+  s.frozen[k]=0;g.rebuild();
+  g.put(k,FIELD);
+  assert.deepEqual(attrs(),{攻速:'+100%',技能冷却:'−17%'});
+  s.ground[i]='';g.rebuild();
+  assert.deepEqual(attrs(),{});
+});
+
 test('部署时首页、脚本、字体和样式的版本号与包和锁文件一致，资源均存在',()=>{
   const fs=require('node:fs'),path=require('node:path');
   const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
@@ -496,8 +654,8 @@ test('部署时首页、脚本、字体和样式的版本号与包和锁文件�
   assert.equal(lock.packages[''].version,version);
   assert.equal(html.match(/name="application-version" content="([^"]+)"/)?.[1],version);
   const refs=[...html.matchAll(/(?:href|src)="([^"?]+\.(?:css|js))([^"]*)"/g),
-    ...read('style.css').matchAll(/url\(['"]?([^?'"]+\.woff2)([^'")]*)['"]?\)/g)];
-  for(const end of ['.js','.css','.woff2'])assert.ok(refs.some(([,file])=>file.endsWith(end)));
+    ...read('style.css').matchAll(/url\(['"]?([^?'"]+\.(?:woff2|svg))([^'")]*)['"]?\)/g)];
+  for(const end of ['.js','.css','.woff2','.svg'])assert.ok(refs.some(([,file])=>file.endsWith(end)));
   for(const [,file,query] of refs){
     assert.equal(query,'?v='+version,file);
     assert.ok(fs.statSync(path.join(__dirname,'..',file)).size>0,file);

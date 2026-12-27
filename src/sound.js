@@ -1,7 +1,7 @@
 /* 短促的打击、风声与泛音，全部在手势解锁后的同一个音频上下文中生成。 */
 (function(C){
   'use strict';
-  const quietTime={attack:.135,skill:.22,kill:.19,warning:.25,bossSkill:.16};
+  const quietTime={attack:.135,skill:.22,kill:.19,warning:.25,bossSkill:.16,urgent:2};
   class Effects {
     constructor(){
       this.on=true;this.volume=.68;this.ctx=null;this.last={};this.hushUntil=0;
@@ -77,7 +77,7 @@
       if(t<this.hushUntil&&['attack','skill','kill','special'].includes(action))return;
       if(t-(this.last[action]??-1)<(quietTime[action]??.06))return;
       this.last[action]=t;
-      if(['warning','formation','boss','lost','tactic','victory'].includes(action))this.hushUntil=t+.32;
+      if(['warning','formation','boss','lost','tactic','victory','guard','urgent'].includes(action))this.hushUntil=t+.32;
       switch(action){
         case 'attack': {
           const style=p.t.def.style;
@@ -95,6 +95,11 @@
         case 'skill':
           if(['quake','hammer','roar'].includes(p.skillStyle))this.drum(.16);
           else{this.noiseHit(480,3360,.15,.225);this.tone(394,117,.056,.24,'triangle');}
+          break;
+        case 'urgent':this.knock(955,.125);this.knock(945,.11,.15);break;
+        case 'guard':
+          this.drum(.25);this.drum(.2,.2);this.drum(.16,.39);
+          this.noiseHit(360,2650,.19,.45,.1);this.chime(635,.095);
           break;
         case 'warning':
           this.knock(712,.174);this.knock(712,.18,.128);this.drum(.155);

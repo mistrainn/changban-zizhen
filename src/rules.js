@@ -2,7 +2,7 @@
 (function(root) {
   'use strict';
   const common=typeof module!=='undefined'&&module.exports;
-  const C=common?{...require('./field.js'),...require('./units.js'),...require('./camps.js')}:root.Changban;
+  const C=common?{...require('./field.js'),...require('./units.js'),...require('./camps.js'),...require('./court.js')}:root.Changban;
   const {FIELD,SIZE,PACK,STASH,SHADOW,STEP,VERSION,LIFE,TOOL,MAX_STAR,point,forward,dist2,has,pick,shuffle,stepRandom,
     pathAt,connected,newMap,soldiers,heroes,frontline,glyphs,partners,foes,bosses}=C;
   const kind=k=>k===TOOL?'tool':k===SHADOW?'shadow':has(soldiers,k)?'soldier':has(partners,k)?'glyph':'';
@@ -42,7 +42,7 @@
       random()<.36?first[1-which]:pick(glyphs,random),random()<.44?TOOL:pick(frontline,random)];
     shuffle(hand,random).forEach((k,i)=>give(FIELD+i,k));
     return {
-      ...battlefield,ver:VERSION,seed,phase:'setup',path,open,slots,id,clocks:{},
+      ...battlefield,court:C.newCourt(),ver:VERSION,seed,phase:'setup',path,open,slots,id,clocks:{},
       drawRng:bag.v,enemyRng:(seed^0x135a981d)>>>0,food:22,draws:0,dry:0,dug:0,merges:0,
       time:0,life:LIFE,kills:0,defeated:0,peakCamp:0,peakAwake:0,mobs:[],zones:[],frozen:Array(FIELD).fill(0),
       spawnIn:0,freeIn:5,nextId:0,bossAt:54+Math.floor(random()*9),bossId:Math.floor(random()*bosses.length)
@@ -62,6 +62,8 @@
         x:(p.x+q.x)/2,y:(p.y+q.y)/2,vertical:p.x===q.x&&hero,
         range:def.range,damage:def.atk*(power[a.lv]+power[b.lv])/2,
         cd:def.cd/(1+.053*(avg-1)),skillCd:hero?def.skillCd/(1+.052*(Math.min(a.lv,b.lv)-1)):0};
+      // 升星后的原始数值。羁绊、地形、连营和支援的净增量据此显示。
+      t.base={damage:t.damage,range:t.range,cd:t.cd,skillCd:t.skillCd};
       towers.push(t);byCell[i].push(t);if(i!==j)byCell[j].push(t);
     }
     for(let i=0;i<FIELD;i++){
@@ -82,6 +84,7 @@
     if([s.peakCamp,s.peakAwake].some(v=>v!==undefined&&(!uint(v)||v>FIELD*2)))return false;
     if(s.life>LIFE||(s.life===0)!==(s.phase==='ended')||s.bossId>=bosses.length)return false;
     if(!nums(s,['time','spawnIn','freeIn','bossAt'])||!connected(s.path)||s.path.length<20)return false;
+    if(s.court!==undefined&&!C.validCourt(s.court,s.path.length-1))return false;
     const array=(v,n)=>Array.isArray(v)&&v.length===n;
     if(!array(s.open,FIELD)||!s.open.every(v=>typeof v==='boolean')||s.path.some(i=>s.open[i]))return false;
     if(!has(C.battlefields,s.field)||typeof s.field!=='string'||!nums(s,['tactic']))return false;
@@ -125,6 +128,8 @@
   class Game {
     constructor(seed=Date.now(),emit=()=>{},state=null) {
       this.s=validate(state)?state:fresh(seed);
+      // 兼容上个版本的在途战局。只给缺少新字段的旧档补一次虎符。
+      this.s.court??=C.newCourt();
       this.emit=emit;
       this.road=new Set(this.s.path);
       this.rebuild();
@@ -150,6 +155,7 @@
     }
     bossDef(m){return bosses[m.boss];}
     useTactic(){return C.useTactic(this);}
+    get ruler(){return C.rulers[this.s.court.ruler];}
     get cost(){return levelCost(this.s.draws);}
     get active(){return this.s.phase!=='ended';}
     get boss(){return this.s.mobs.find(m=>m.k==='将'&&alive(m));}
@@ -186,7 +192,7 @@
     recruit() {
       const s=this.s;
       if(!this.active)return '本局已结束';
-      if(s.food<this.cost)return '馒头不足，击破敌军可获得补给';
+      if(s.food<this.cost)return '桃子不足，击破敌军可获得补给';
       const price=this.cost;
       let tools=Number(s.slots[STASH]?.k===TOOL);
       const cards=[],twoStar=.27*ramp(s.time,150,480);
@@ -557,19 +563,12 @@
       for(const m of s.mobs){
         if(!alive(m))continue;
         m.aura=m.k!=='将'&&wards.some(q=>inside(q,m,2.6))?'ward':m.haste?'haste':'';
-        const skill=bosses[m.boss]?.skill;
-        let speed=m.speed;
-        if(skill==='lubu'&&m.hp<=m.max*.5)speed*=1.35;
-        if(skill==='dongzhuo'&&m.shield)speed*=1.3;
-        if(m.haste)speed*=m.k==='疾'?1.45:1.4;
-        const trap=s.zones.some(z=>z.style==='ambush'&&inside(m,z,z.r));
         for(const rope of this.ropes)if(rope.crossing.some(n=>Math.abs(m.d-n)<.48)){
           if(!m.snare)this.emit('snare',{m});
           m.snare=2.4;m.ropeSlow=Math.max(m.ropeSlow,rope.slow);
         }
         if(!m.snare)m.ropeSlow=0;
-        if(!m.rage)speed*=1-Math.max(m.ropeSlow,trap?.6:m.slow?.45:0)*(1-m.tenacity);
-        if(!m.stun&&!m.prep)m.d+=dt*speed;
+        if(!m.stun&&!m.prep)m.d+=dt*C.marchSpeed(s,m);
         for(const k of ['slow','stun','haste','rage','armorBreak','weaken','mark','snare'])if(m[k])m[k]=Math.max(0,m[k]-dt);
         Object.assign(m,pathAt(s.path,m.d));
       }
@@ -580,7 +579,7 @@
       for(const t of this.towers){
         if(t.disabled||t.def.support)continue;
         const c=t.clock;
-        const rate=c.rapid?(t.def.skillStyle==='poem'?2:1/.65):1;
+        const rate=C.attackRate(t);
         c.rapid=Math.max(0,c.rapid-dt);c.wait=Math.max(0,c.wait-dt*rate);
         c.skill=Math.max(0,c.skill-dt);
         if(c.wait>0&&(!t.hero||c.skill>0))continue;
@@ -612,13 +611,7 @@
       if(this.pendingRefresh){this.pendingRefresh=false;this.refreshField();}
       this.zones(dt);this.march(dt);this.fight(dt);
       if(this.pendingRefresh){this.pendingRefresh=false;this.refreshField();}
-      s.mobs=s.mobs.filter(m=>{
-        if(!alive(m))return false;
-        if(m.d<s.path.length-1)return true;
-        const harm=foes[m.k].harm;
-        s.life=Math.max(0,s.life-harm);
-        this.emit('leak',{m,harm});return false;
-      });
+      C.defend(this,dt);
       if(!s.life){s.phase='ended';this.emit('lost',{});}
     }
   }
