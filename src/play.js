@@ -1,16 +1,17 @@
 /* 本地单机入口。操作只改变棋盘，武将联动由规则层重新判定。 */
 (function(C){
   'use strict';
-  const {Game,Scene,Effects,FIELD,SIZE,COLS,STEP,TOOL,LIFE,soldiers,heroes,basics,names,bosses,partners,kind,
-    compatibleSlots,mergeable,adjacent,clone,validate}=C;
+  const {Game,Scene,Effects,FIELD,SIZE,COLS,STEP,TOOL,LIFE,MAX_UPGRADE,soldiers,basics,bosses,partners,
+    mergeable,clone,validate}=C;
+  const SELL_SLOT=-2;
   const $=id=>document.getElementById(id);
   const icon=(id,extra='')=>`<svg class="symbol ${extra}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
-  const set=(id,text)=>{const n=$(id);if(n.textContent!==String(text))n.textContent=text;};
+  const set=(id,text)=>{const n=$(id);if(n&&n.textContent!==String(text))n.textContent=text;};
   const strTime=n=>[Math.floor(n/60),Math.floor(n%60)].map(x=>String(x).padStart(2,'0')).join(':');
   const button=(doWhat,label,style='')=>`<button data-do="${doWhat}" class="btn ${style}">${label}</button>`;
   const linked=(k,mine='',cls='')=>`<span class="linked ${cls}">${[...k].map(v=>`<b class="${v===mine?'mine':''}">${v}</b>`).join('')}</span>`;
-  const blink=(node,cls)=>{node.classList.remove(cls);void node.offsetWidth;node.classList.add(cls);};
-  const key='changban.grid.2', optionsKey='changban.options.2';
+  const blink=(node,cls)=>{if(!node)return;node.classList.remove(cls);void node.offsetWidth;node.classList.add(cls);};
+  const key='changban.grid.3', optionsKey='changban.options.3';
   let canSave=true;
   function read(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch{canSave=false;return null;}}
   function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{canSave=false;}}
@@ -52,7 +53,8 @@
     const k=u.k,tool=k===TOOL,d=soldiers[k];
     const cls=tool?'tool':d?'basic':t?.hero?'word awake '+(i===t.left?'left':'right'):'word';
     const rank=tool?'开格':(d||t?.hero?icon('star'):'')+u.lv;
-    return `<span class="piece ${cls}" ${d?'style="--paint:'+d.color+'"':''}><span class="letter">${k}</span><span class="rank">${rank}</span>${t?.hero&&i===t.left?'<span class="bond">将</span>':''}</span>`;
+    const skBar=t?.hero?'<span class="skill-bar"><i></i></span>':'';
+    return `<span class="piece ${cls}" ${d?'style="--paint:'+d.color+'"':''}><span class="letter">${k}</span><span class="rank">${rank}</span>${skBar}${t?.hero&&i===t.left?'<span class="bond">将</span>':''}</span>`;
   }
   function drawGrid(){
     const s=game.s;
@@ -63,6 +65,7 @@
       b.classList.toggle('voided',!u&&!field);
       b.classList.toggle('join-left',!!t?.hero&&i===t.left);
       b.classList.toggle('join-right',!!t?.hero&&i===t.right);
+      b.classList.toggle('frozen',field&&s.frozen[i]>0);
       const unitKey=road?'road':u?kLabel(u,t,i):s.open[i]?'free':field?'closed':'reserve';
       if (b.dataset.card===unitKey)return;
       b.dataset.card=unitKey;
@@ -90,20 +93,26 @@
     for(const [i,b] of slots.entries()){
       const other=s.slots[i];
       const ok=game.available(i);
-      let canForm=false;
-      if(u&&partners[u.k]&&i<FIELD&&ok&&i!==selected){
-        for(const match of compatibleSlots(u.k)){
-          const j=i+match.offset;
-          if(j>=0&&j<FIELD&&C.row(j)===C.row(i)&&j!==selected&&s.slots[j]?.k===match.other)canForm=true;
-        }
-      }
       b.classList.toggle('picked',i===selected);
       b.classList.toggle('held',i===selected&&!!drag?.moved);
       b.classList.toggle('mergeable',!!u&&i!==selected&&mergeable(u,other));
-      b.classList.toggle('complement',canForm);
       b.classList.toggle('diggable',u?.k===TOOL&&!ok&&game.onLand(i));
       b.classList.toggle('target',i===previewIndex&&!!u&&i!==selected&&!hotInfo?.error);
       b.setAttribute('aria-pressed',String(i===selected));
+    }
+    const sell=$('sellZone');
+    if(sell) {
+      const dragging=!!drag?.moved&&!!s.slots[drag.i];
+      const hot=dragging&&previewIndex===SELL_SLOT;
+      sell.classList.toggle('active',dragging);
+      sell.classList.toggle('hot',hot);
+      if(dragging) {
+        const card=s.slots[drag.i],pay=game.refund(drag.i);
+        const t=game.byCell[drag.i];
+        set('sellText',hot?`松开遣返「${card.k}」 +${pay} 馒头${t?.hero?'（将拆将）':''}`:`拖至此遣返「${card.k}」 +${pay} 馒头`);
+      } else {
+        set('sellText','拖动字牌到此遣返');
+      }
     }
     setRange();
   }
@@ -118,7 +127,8 @@
   }
   function preview(i){
     if(i===previewIndex)return;
-    previewIndex=i;hotInfo=selected>=0&&i>=0&&i!==selected?game.probe(selected,i):null;
+    previewIndex=i;
+    hotInfo=selected>=0&&i>=0&&i!==selected?game.probe(selected,i):null;
     drawMarks();panel();
   }
   function panel(){
@@ -127,14 +137,15 @@
     if(key===infoCache)return;infoCache=key;
     let title='',tag='',explain='',note='',tools='',tip='拖动或点选布阵　·　同字同星叠放升级';
     const cards=s.slots;
-    const help=`<button class="minor" data-mini="guide">配将表 ${icon('book')}</button>`;
     const back=`<button class="minor" data-mini="undo">${icon('back')}撤销</button>`;
     const instructions=`<button class="minor" data-mini="rules">玩法 ${icon('book')}</button>`;
     const info=(tower)=>{
       const a=cards[tower.left],b=cards[tower.right];
       const levels=tower.hero&&a&&b?`${a.lv} 星 + ${b.lv} 星`:'';
-      title=tower.hero?tower.k:tower.def.title;tag=tower.hero?`${tower.def.tag} · ${levels}`:tower.def.tag;
-      explain=`<div class="numbers"><span>攻击 <b>${Math.round(tower.damage)}</b></span><span>射程 <b>${tower.range}</b></span><span>覆盖 <b>${tower.coverage.length}</b> 格</span></div>
+      title=tower.hero?tower.k:tower.def.title;
+      tag=tower.hero?`${tower.def.tag} · ${levels}`:tower.def.tag;
+      const skillMeta=tower.hero?`<span>技能 <b>${tower.def.skillName}</b></span>`:'';
+      explain=`<div class="numbers"><span>攻击 <b>${Math.round(tower.damage)}</b></span><span>射程 <b>${tower.range}</b></span><span>覆盖 <b>${tower.coverage.length}</b> 格</span>${skillMeta}</div>
        <p>${tower.coverage.length?tower.def.desc:'<strong>射程没有覆盖道路，请调整阵位。</strong>'}</p>`;
     };
     if(u){
@@ -149,56 +160,46 @@
         tip=t.hero?'移动单字，原武将立刻停攻':'绿色路段为实际攻击范围';
       } else if(soldiers[u.k]){
         const d=soldiers[u.k];title=d.title+' '+u.lv+' 星';tag=d.tag;
-        explain=`<p>${d.desc}</p><p class="numbers">攻击 ${Math.round(d.atk*2.08**(u.lv-1))}　射程 ${d.range} 格</p>`;
+        const mult=2.08**(u.lv-1)*(1+.18*(s.upgrades.soldier||0));
+        explain=`<p>${d.desc}</p><p class="numbers">攻击 ${Math.round(d.atk*mult)}　射程 ${d.range} 格</p>`;
         note='放到空位上阵，同字同星可升级。';
       } else {
         title='「'+u.k+'」'+u.lv+' 星';tag='待配对 · 不攻击';
-        const opts=compatibleSlots(u.k),left=opts[0].offset===1,side=left?'右':'左';
-        const sorted=opts.sort((a,b)=>Number(cards.some(v=>v?.k===b.other))-Number(cards.some(v=>v?.k===a.other)));
-        explain=`<p>同一行，把「${u.k}」放在搭档的<strong>${left?'左':'右'}侧</strong>。</p>
-          <div class="mini-pairs">${sorted.map(({name,other})=>linked(name,u.k,cards.some(v=>v?.k===other)?'ready':'')).join('')}</div>`;
-        note='可接在'+side+'边的字有 '+sorted.map(m=>m.other).join('、');
+        explain='<p>这是一枚名将字牌。同一行内按<strong>姓左名右</strong>紧邻摆放即可成将出战，具体组合请自行推演。</p>';
+        note='单独放置无法攻击。';
         tip='同一枚字牌不能同时属于两位武将';
       }
-      if(hotInfo){
+      if(previewIndex===SELL_SLOT){
+        note=`松开遣返「${u.k}」，收回 ${game.refund(selected)} 个馒头。`;
+      } else if(hotInfo){
         const a=hotInfo;
         if(a.error)note=a.error;
         else if(a.type==='dig')note='松开后开通这个阵位。';
-        else if(a.formed.length) {
-          const f=a.formed[0];title='可成「'+f.k+'」';tag=f.def.tag;
-          explain=`<p>${f.def.desc}</p><p class="good">射程 ${f.range} · 能覆盖 ${f.coverage.length} 格道路</p>`;
-          note=a.lost.length?'同时拆开 '+a.lost.map(t=>t.k).join('、'):'两个字各占一格。';
-        }else if(a.type==='merge')note=`合成 ${a.slots[previewIndex].lv} 星「${u.k}」${a.lost.length?'，会拆将':''}`;
+        else if(a.type==='merge')note=`合成 ${a.slots[previewIndex].lv} 星「${u.k}」${a.lost.length?'，会拆将':''}`;
         else if(a.lost.length)note='将拆开 '+a.lost.map(t=>t.k).join('、');
+        else if(a.formed.length)note='松开后尝试成阵。';
         else if(a.unit)note=`${a.type==='swap'?'交换位置':'在此布阵'}，覆盖 ${a.unit.coverage.length} 格道路。`;
         else if(a.type==='swap')note='交换两张牌的位置。';
       }
     }else{
       title=paused?'暂停整备':s.phase==='fight'?'阵中军情':'排兵布阵';
       const held=cards.some(u=>u?.k===TOOL);
-      const idle=cards.findIndex((u,i)=>i<FIELD&&u&&partners[u.k]&&!game.byCell[i]&&compatibleSlots(u.k).some(q=>cards.some(v=>v?.k===q.other)));
       const {deployed,generals,free}=staff();
-      const actionable=idle>=0&&compatibleSlots(cards[idle].k).filter(p=>cards.some(v=>v?.k===p.other));
       tag=`${deployed} 兵 ${generals} 将 · ${free} 个空位`;
       if(held){
         explain='<p><strong>获得铲子。</strong>点选「铲」再点未开地块，或直接拖去开地。</p><p class="desktop-extra">在转角能照顾多段路线，横向相邻的两格可以成将。</p>';
         note='交战中也能用铲子。';
       }else if(!game.ready){
-        explain='<p><strong>还没有能攻击的兵将。</strong>把刀、枪、弓、骑放到空格，或将两个字按姓名顺序横排。</p>';
+        explain='<p><strong>还没有能攻击的兵将。</strong>把单格兵牌放到空位，或将两枚名将字按姓左名右横排。</p>';
         note='点选空地可查看状态。';
-      }else if(actionable&&actionable.length){
-        const base=cards[idle].k,dir=actionable[0].offset>0?'右':'左';
-        const words=actionable.map(p=>p.other);
-        explain=`<p>在「${base}」<strong>${dir}边紧邻</strong>放「${words.join('」或「')}」，即可出将。</p><div class="mini-pairs">${actionable.map(c=>linked(c.name,base)+'<small>'+heroes[c.name].tag+'</small>').join('')}</div>`;
-        note='将占两格，挪开一字就会拆将。';
       }else if(s.phase==='setup'){
-        explain='<p><strong>同字同星，叠放升星。</strong>将字必须同一行、姓左名右。征兵有机会得到铲子。</p>';
-        note='点选兵将查看射程。';
+        explain='<p><strong>同字同星，叠放升星。</strong>将字必须同一行、姓左名右。征兵价格随次数递增，合理分配练兵、砺将与购铲。</p>';
+        note='拖动字牌到底部遣返区可直接回收馒头。';
       }else{
-        explain=`<p>已挖 ${s.dug} 格 · 升星 ${s.merges} 次 · 击退敌将 ${s.defeated} 名</p><p>${free?'点选兵将查看射程。移动任一字会重新计算配将。':'阵位已满，可叠放升级、换位或用铲子开地。'}</p>`;
-        note=paused?'时间已停，可继续布阵。':'每 4 秒补给 1 个馒头。';
+        explain=`<p>已挖 ${s.dug} 格 · 升星 ${s.merges} 次 · 击退敌将 ${s.defeated} 名</p><p>${free?'点选兵将查看射程。移动任一字会重新计算配将。':'阵位已满，可叠放升级、拖至遣返区或购买铲子开地。'}</p>`;
+        note=paused?'时间已停，可继续布阵。':'每 4.5 秒补给 1 个馒头。';
       }
-      tools=undo.length?back:actionable?help:instructions;
+      tools=undo.length?back:instructions;
     }
     set('intelName',title);set('tag',tag);$('summary').innerHTML=explain;
     $('unpick').hidden=!u;
@@ -238,7 +239,29 @@
       $('primary').className='btn '+(cmd==='暂停'?'dark':'red');
       $('primary').innerHTML=icon(cmd==='暂停'?'pause':'play')+'<span>'+cmd+'</span>';
     }
+    set('cost',game.cost);
     $('recruit').classList.toggle('dim',s.food<game.cost||game.benchSpace===-1);
+    const sLv=s.upgrades.soldier||0,hLv=s.upgrades.hero||0;
+    const sCost=game.upgradeCost('soldier'),hCost=game.upgradeCost('hero'),shCost=game.shovelCost();
+    set('upSoldierLv',sLv>=MAX_UPGRADE?'满':`Lv.${sLv}`);set('upSoldierCost',sLv>=MAX_UPGRADE?'-':sCost);
+    set('upHeroLv',hLv>=MAX_UPGRADE?'满':`Lv.${hLv}`);set('upHeroCost',hLv>=MAX_UPGRADE?'-':hCost);
+    set('buyShovelCost',shCost);
+    $('upSoldier').classList.toggle('dim',sLv>=MAX_UPGRADE||s.food<sCost);
+    $('upHero').classList.toggle('dim',hLv>=MAX_UPGRADE||s.food<hCost);
+    const toolsHeld=s.slots.slice(FIELD).filter(u=>u?.k===TOOL).length;
+    $('buyShovel').classList.toggle('dim',s.food<shCost||game.benchSpace<0||game.locked<=toolsHeld);
+
+    // 更新武将技能充能条与封冻视觉状态
+    for(const t of game.towers) {
+      if(!t.hero)continue;
+      const wait=Math.max(s.slots[t.left]?.skillWait||0,s.slots[t.right]?.skillWait||0);
+      const pct=t.skillCd>0?Math.max(0,Math.min(1,1-wait/t.skillCd)):0;
+      for(const idx of [t.left,t.right]) {
+        const bar=slots[idx].querySelector('.skill-bar i');
+        if(bar) bar.style.setProperty('--sk',pct.toFixed(3));
+      }
+    }
+    for(let i=0;i<FIELD;i++) slots[i].classList.toggle('frozen',s.frozen[i]>0);
   }
   function notify(ev,p){
     if(scene)scene.event(ev,p,pref.numbers);
@@ -251,10 +274,12 @@
         node.classList.add('shoot');
       }
     }
+    if(ev==='skill'&&p.bonusFood>0)notice(`${p.t.k}「${p.skillName}」斩敌额外得 +${p.bonusFood} 馒头`,1300);
+    if(ev==='bossSkill'&&p.name&&!p.prep)notice(`${bosses[p.boss.boss].name}发动「${p.name}」`,1600);
     if(ev==='kill'&&p.m.k==='将')notice(`击退${bosses[p.m.boss].name}，馒头 +${p.gain}${p.recover?'，体力 +1':''}`);
     if(ev==='leak')blink($('vignette'),'hurt');
     if(ev==='boss'){
-      const b=bosses[p.mob.boss];notice(`${b.name}入阵 · ${b.desc}`,2200);
+      const b=bosses[p.mob.boss];notice(`${b.name}入阵 · ${b.desc}`,2400);
     }
     if(ev==='lost') {cancelPointer();selected=-1;save();endReport();}
   }
@@ -285,17 +310,12 @@
       executed.formed.forEach(t=>{blink(slots[t.left],'flash');blink(slots[t.right],'flash');});
       const t=executed.formed[0];
       if(!t.coverage.length)notice(t.k+'已激活，但射程未覆盖道路');
-      else $('notice').hidden=true;
+      else notice(`${t.k}出阵！`,1200);
     } else {
       blink(slots[b],'bounce');
       if(executed.lost.length)notice('拆开了'+executed.lost.map(t=>t.k).join('、')+'，将字停止攻击');
       else if (partners[from.k]&&b<FIELD) {
-        const s=game.s;
-        const wrong=[b-1,b+1].find(j=>j>=0&&j<FIELD&&C.row(j)===C.row(b)&&s.slots[j]&&heroes[j<b?from.k+s.slots[j].k:s.slots[j].k+from.k]);
-        const vertical=[b-COLS,b+COLS].some(j=>j>=0&&j<FIELD&&s.slots[j]&&partners[from.k].some(n=>n.includes(s.slots[j].k)&&s.slots[j].k!==from.k));
-        if(wrong!==undefined)notice('顺序反了，姓在左、名在右才出战');
-        else if(vertical)notice('竖排不能出将，请在同一行左右相邻放置');
-        else notice('单个将字不能攻击，需横向配对',1200);
+        notice('单个将字不能攻击，需同一行姓左名右配对',1200);
       }else if(executed.unit&&!executed.unit.coverage.length)notice('该位置的射程没有覆盖道路');
     }
   }
@@ -308,16 +328,31 @@
     if(game.s.slots[newest].k===TOOL)notice('抽到铲子，选择一格未开地即可开挖',1700);
     else $('notice').hidden=true;
   }
-  function discardNow(){
-    if(selected<0)return;
-    const pay=game.refund(selected);remember();
-    const reason=game.discard(selected);
+  function doUpgrade(type){
+    const msg=game.upgrade(type);
+    if(msg){notice(msg);return;}
+    undo=[];changed=true;sfx.play('upgrade');
+    drawGrid();updateHUD();save();
+    notice(type==='soldier'?`练兵升至 Lv.${game.s.upgrades.soldier}，全体兵牌强化`:`砺将升至 Lv.${game.s.upgrades.hero}，全体武将强化`,1100);
+  }
+  function doBuyShovel(){
+    const msg=game.buyShovel();
+    if(msg){notice(msg);return;}
+    undo=[];changed=true;sfx.play('buyShovel');
+    const newest=game.s.slots.findIndex(u=>u?.id===game.s.id);
+    select(-1);drawGrid();updateHUD();save();blink(slots[newest],'bounce');
+    notice('已购买铲子，拖动到未开地块开挖',1400);
+  }
+  function discardAt(i){
+    if(i<0||!game.s.slots[i])return;
+    const pay=game.refund(i);remember();
+    const reason=game.discard(i);
     if(reason){if(paused||game.s.phase==='setup')undo.pop();notice(reason);return;}
     changed=true;select(-1);drawGrid();updateHUD();save();notice('遣返成功，馒头 +'+pay,1000);
   }
   function discard(){
     const u=game.s.slots[selected];if(!u)return;
-    if(u.lv<2&&!game.byCell[selected]?.hero&&u.k!==TOOL){discardNow();return;}
+    if(u.lv<2&&!game.byCell[selected]?.hero&&u.k!==TOOL){discardAt(selected);return;}
     const t=game.byCell[selected];
     modal('discard','确认遣返',`<p class="copy">${t?.hero?'这会拆开「'+t.k+'」。':''}确定退回「${u.k}」并获得 ${game.refund(selected)} 个馒头吗？</p>
       <div class="dialog-actions">${button('back','保留')}${button('sell','确认遣返','red')}</div>`);
@@ -345,9 +380,14 @@
     if(u){sfx.play('ui');select(i);}
     else if(i>=FIELD)notice('征兵后，新牌会放进兵营',1020);
     else if(game.s.open[i])notice('先点选一张牌，再点这里上阵',1300);
-    else notice('尚未开地，征兵时有机会抽到铲子',1400);
+    else notice('尚未开地，征兵或购铲可获得铲子',1400);
   }
   function hit(x,y) {
+    const sell=$('sellZone');
+    if(sell) {
+      const sr=sell.getBoundingClientRect();
+      if(x>=sr.left&&x<=sr.right&&y>=sr.top&&y<=sr.bottom) return SELL_SLOT;
+    }
     const btn=document.elementFromPoint(x,y)?.closest('.slot');
     if(btn)return Number(btn.dataset.index);
     const r=$('board').getBoundingClientRect();
@@ -393,7 +433,8 @@
     const d=drag,i=hit(e.clientX,e.clientY);
     cancelPointer();
     if(d.moved){
-      if(i!==d.i&&i!==-1)move(d.i,i);
+      if(i===SELL_SLOT) discardAt(d.i);
+      else if(i!==d.i&&i>=0)move(d.i,i);
       else select(-1);
     }else if(i===d.i)clickSlot(i);
   }
@@ -490,41 +531,31 @@
   }
   function guideBody(tab){
     if(tab==='rules')return `
-      <p class="copy"><b>随机长坂</b>每局重新生成行军路线与初始阵位。敌军从「敌」走到「斗」，普通敌军扣 1 点体力，敌将扣 3 点。连续来敌，没有关卡间歇。击退敌将可回 1 点体力。</p>
-      <div class="formation-help">${linked('张飞')}<strong>出战</strong>　${linked('飞张','','off')}不出战　${linked('张飞')}${linked('岳飞')}占四格</div>
-      <p class="copy"><b>姓左名右</b>金色字牌要在战场同一行、左右紧邻、顺序正确才出将。只认横排，两个字各占一格。拆开立即停攻。单字、逆序、竖排、隔格和留在兵营的牌都不攻击。</p>
-      <p class="copy"><b>先选位置</b>拖到空位或先点一张牌再点目标，异牌交换，同字同星叠放升星。武将的两个字可以分别升星，实际伤害取两字星级带来的攻击倍率平均值。点武将可看以两格中点为圆心的射程，绿色路段会受攻击。</p>
-      <p class="copy"><b>开地与取舍</b>征兵随机获得士兵、将字或铲子。只有「铲」能开新格。选中它，再点未开地块。兵营只有 5 格，可以把单字暂放到战场或遣返换回部分馒头。</p>
-      <p class="copy"><b>补给与操作</b>每 4 秒和每次击破都能获得馒头。可随时暂停布阵，暂停或开战前能撤销移牌、开地及遣返。再次征兵或继续战斗会清空撤销记录。</p>
-      <p class="small">空格 开战或暂停　R 征兵　1 / 2 / 3 / 5 倍速　F 切换倍速<br>H 兵书　M 音效　Z 撤销　Esc 取消选择或暂停</p>`;
-    if(tab==='names') {
-      const have=k=>game.s.slots.some(u=>u?.k===k);
-      return '<p class="small">深色为已持有的字。同一枚字牌一次只能供一位武将使用。</p>'+names.slice().sort((a,b)=>{
-        const score=n=>Number(have(n[0]))+Number(have(n[1]))+Number(game.towers.some(t=>t.k===n))*3;
-        return score(b)-score(a);
-      }).map(k=>{
-        const ready=game.towers.some(t=>t.k===k),d=heroes[k];
-        return `<div class="line ${ready?'owned':''}"><span class="linked">${[...k].map(g=>`<b class="${have(g)?'mine':''}">${g}</b>`).join('')}</span><div><strong>${ready?'已出战 · ':''}${d.tag}<span>攻 ${d.atk} · 射程 ${d.range}</span></strong>${d.desc}</div></div>`;
-      }).join('');
-    }
+      <p class="copy"><b>随机长坂</b>每局重新生成较长的复杂行军路线与初始阵位。敌军从「敌」走到「斗」，普通敌军扣 1 点体力，敌将扣 3 点。击退敌将可回 1 点体力。</p>
+      <div class="formation-help">${linked('姓名')}<strong>出战</strong>　${linked('名姓','','off')}不出战</div>
+      <p class="copy"><b>姓左名右</b>金色字牌要在战场同一行、左右紧邻、顺序正确才成将。具体可组成的历史名将不公开列表，请自行探索搭配。拆开立即停攻。</p>
+      <p class="copy"><b>资源取舍</b>征兵费用随次数递增。你需要权衡<strong>征兵</strong>、<strong>练兵</strong>（强化全体兵牌）、<strong>砺将</strong>（强化全体武将与技能充能）与<strong>购铲</strong>（直接买铲开地）。</p>
+      <p class="copy"><b>快捷遣返</b>拖动任意字牌到底部的红色遣返区，即可直接回收部分馒头。单字和兵牌也可点选后点按钮遣返。</p>
+      <p class="copy"><b>武将技能</b>成将后底部会出现金色充能条，蓄满且有敌军时自动释放强力主动技能。</p>`;
     if(tab==='troops'){
       return basics.map(k=>{
         const d=soldiers[k];return `<div class="line"><span class="sign" style="color:${d.color}">${k}</span><div><strong>${d.title} · ${d.tag}<span>攻 ${d.atk} · 射程 ${d.range}</span></strong>${d.desc}</div></div>`;
-      }).join('')+`<div class="line"><span class="sign">铲</span><div><strong>开地</strong>一次消耗一把。连续 8 抽没出铲子时，只要还有地可挖，下一抽必出。</div></div><p class="small">攻击和射程均为一星基础值。士兵占一格，优先攻击最靠近阿斗的敌人。</p>`;
+      }).join('')+`<div class="line"><span class="sign">铲</span><div><strong>开地</strong>一次消耗一把。可从征兵随机获得，或直接花费馒头购买。</div></div><p class="small">攻击和射程均为一星基础值。士兵占一格，优先攻击最靠近阿斗的敌人。</p>`;
     }
-    const desc={卒:'普通步卒，沿道路前进。',疾:'疾兵行进速度更快，擅长突围。',盾:'盾兵减免 25% 伤害，可用枪兵破甲。'};
+    const desc={卒:'普通步卒，沿道路前进。',疾:'疾兵行进速度更快，擅长突围。',盾:'盾兵减免 25% 伤害，可用枪兵真伤破甲。'};
     return Object.entries(desc).map(([k,v])=>`<div class="line"><span class="sign">${k}</span><div>${v}</div></div>`).join('')+
       bosses.map(b=>`<div class="line"><span class="sign" style="color:#9b3e26">将</span><div><strong>${b.name} · ${b.tag}</strong>${b.desc}</div></div>`).join('');
   }
   function guide(tab='rules'){
     if(overlay!=='guide')previous=overlay;
-    const tabs={rules:'玩法',names:'配将表',troops:'兵牌',enemy:'敌军'};
+    const tabs={rules:'玩法',troops:'兵牌',enemy:'敌军'};
     modal('guide','布阵兵书',`<div class="tabs">${Object.entries(tabs).map(([k,title])=>`<button class="tab ${k===tab?'on':''}" data-tab="${k}">${title}</button>`).join('')}</div>
       <div id="guideBody">${guideBody(tab)}</div>
       <div class="dialog-actions">${button('back','返回','green')}</div>`,true);
   }
   function bind(){
-    const links={book:()=>guide(),menu,sound,swapmap:requestReset,recruit:drawCard,primary,unpick:()=>select(-1)};
+    const links={book:()=>guide(),menu,sound,swapmap:requestReset,recruit:drawCard,primary,unpick:()=>select(-1),
+      upSoldier:()=>doUpgrade('soldier'),upHero:()=>doUpgrade('hero'),buyShovel:doBuyShovel};
     for(const [id,fn] of Object.entries(links))$(id).addEventListener('click',()=>{if(started&&!overlay&&!drag)fn();});
     $('speed').addEventListener('click',e=>{
       const b=e.target.closest('[data-rate]');if(b&&!overlay)changeSpeed(Number(b.dataset.rate));
@@ -533,7 +564,6 @@
       const k=e.target.closest('button')?.dataset.mini;
       if(!k||overlay||drag)return;
       if(k==='rules')guide();
-      if(k==='guide')guide('names');
       if(k==='discard')discard();
       if(k==='undo')revert();
     });
@@ -549,7 +579,7 @@
         case 'export':exportFile();break;
         case 'import':$('file').click();break;
         case 'load':reset(toImport);toImport=null;break;
-        case 'sell':closeModal();discardNow();break;
+        case 'sell':closeModal();discardAt(selected);break;
       }
     });
     $('sheet').addEventListener('change',e=>{
@@ -563,26 +593,6 @@
       if(!overlay&&!drag&&e.target===$('board'))select(-1);
     },{capture:true});
     document.addEventListener('pointermove',pointing);
-    document.addEventListener('keydown',e=>{
-      if(!started||e.ctrlKey||e.altKey||e.metaKey)return;
-      const k=e.key.toLowerCase();
-      if(overlay){
-        if(k==='tab'){
-          e.preventDefault();
-          const list=[...$('sheet').querySelectorAll('button,input:not([hidden])')],i=list.indexOf(document.activeElement);
-          list[(i+list.length+(e.shiftKey?-1:1))%list.length]?.focus();return;
-        }
-        if(k==='escape'||(k==='h'&&overlay==='guide')){e.preventDefault();back();}
-        return;
-      }
-      if(e.repeat){if(k===' ')e.preventDefault();return;}
-      if(drag){if(k==='escape')cancelPointer();return;}
-      sfx.unlock();
-      if(['1','2','3','5'].includes(k)){changeSpeed(Number(k));return;}
-      const commands={' ':primary,r:drawCard,z:revert,m:sound,h:()=>guide(),f:()=>changeSpeed(({1:2,2:3,3:5,5:1})[pref.speed]),
-        escape:()=>{if(selected>=0)select(-1);else if(game.s.phase==='fight')primary();else menu();}};
-      if(commands[k]){e.preventDefault();commands[k]();}
-    });
     const onHide=()=>{
       if(!started)return;
       cancelPointer();

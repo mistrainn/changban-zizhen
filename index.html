@@ -37,8 +37,8 @@
       <div class="brand"><h1>长坂字阵</h1><i>无尽</i></div>
       <div class="health"><b>阿斗</b><div id="hearts"></div></div>
       <nav>
-        <button id="book" title="兵书与武将图鉴 (H)" aria-label="打开兵书"><svg><use href="#i-book"/></svg><span>兵书</span></button>
-        <button id="sound" title="音效 (M)" aria-label="音效"><svg><use href="#i-speaker"/></svg></button>
+        <button id="book" title="兵书" aria-label="打开兵书"><svg><use href="#i-book"/></svg><span>兵书</span></button>
+        <button id="sound" title="音效" aria-label="音效"><svg><use href="#i-speaker"/></svg></button>
         <button id="menu" title="设置、存档与重开" aria-label="设置与存档"><svg><use href="#i-settings"/></svg></button>
       </nav>
     </header>
@@ -70,13 +70,22 @@
       </section>
       <section id="barracks" aria-label="兵营和征兵">
         <div class="cap">
-          <h2>兵营</h2><span id="capacity">3 / 5</span>
-          <span class="supplies" title="击败敌军获得馒头，战斗中每 4 秒额外补给 1 个"><svg><use href="#i-bun"/></svg>馒头 <b id="food">32</b></span>
+          <h2>兵营</h2><span id="capacity">2 / 5</span>
+          <span class="supplies" title="击败敌军获得馒头，战斗中每 4.5 秒额外补给 1 个"><svg><use href="#i-bun"/></svg>馒头 <b id="food">36</b></span>
         </div>
         <div id="bench"></div>
+        <div id="sellZone" role="region" aria-label="拖动字牌到此遣返">
+          <svg class="symbol" aria-hidden="true"><use href="#i-bun"/></svg>
+          <span id="sellText">拖动字牌到此遣返</span>
+        </div>
+        <div class="upgrades" role="group" aria-label="军费支出">
+          <button id="upSoldier" class="up-btn" data-up="soldier" title="提升全体兵牌攻击与攻速">练兵<small><b id="upSoldierLv">Lv.0</b> · <b id="upSoldierCost">18</b></small></button>
+          <button id="upHero" class="up-btn" data-up="hero" title="提升全体武将攻击与技能充能">砺将<small><b id="upHeroLv">Lv.0</b> · <b id="upHeroCost">26</b></small></button>
+          <button id="buyShovel" class="up-btn" title="花费馒头直接购买一把铲子">购铲<small><b id="buyShovelCost">24</b> 馒头</small></button>
+        </div>
         <div class="actions">
-          <button id="recruit" class="btn green" title="随机抽取士兵、将字或铲子 (R)">征兵<small><svg><use href="#i-bun"/></svg><b id="cost">10</b></small></button>
-          <button id="primary" class="btn red" title="空格键开战、暂停或继续"><svg><use href="#i-play"/></svg><span>开战</span></button>
+          <button id="recruit" class="btn green" title="随机抽取士兵、将字或铲子">征兵<small><svg><use href="#i-bun"/></svg><b id="cost">10</b></small></button>
+          <button id="primary" class="btn red" title="点击开战、暂停或继续"><svg><use href="#i-play"/></svg><span>开战</span></button>
         </div>
         <div id="speed" role="group" aria-label="战斗倍速">
           <span>倍速</span>
