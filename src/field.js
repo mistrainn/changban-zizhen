@@ -1,4 +1,4 @@
-/* 长坂字阵 | 纯规则模块，无 DOM 依赖。位置为行优先的一维格号，出战区在前。 */
+/* 字镇山河 | 纯规则模块，无 DOM 依赖。位置为行优先的一维格号，出战区在前。 */
 (function (root) {
   'use strict';
   const COLS=10, ROWS=9, FIELD=COLS*ROWS, PACK=5, STASH=FIELD+PACK, BENCH=PACK+1, SIZE=FIELD+BENCH;

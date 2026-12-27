@@ -9,15 +9,15 @@
     high:{mark:'高',title:'高台',desc:'在这里的兵将射程增加 0.65 格。武将有一字落在这里即可。'},
     focus:{mark:'灵',title:'聚灵',desc:'攻击速度提高 35%，技能充能速度提高 20%。八卦阵中攻击速度改为翻倍。'},
     rock:{mark:'山',title:'山石',desc:'无法开挖或布阵，也会挡住绊马索。'},
-    chest:{mark:'宝',title:'藏宝格',desc:'开挖后获得当前换牌价格一半的馒头，并减少 8 秒战法冷却。此后可正常布阵。'}
+    chest:{mark:'宝',title:'藏宝格',desc:'开挖后获得当前换牌价格一半的桃子，并减少 8 秒战法冷却。此后可正常布阵。'}
   };
   const battlefields={
-    官渡:{name:'火攻',cd:42,passive:'每击破 10 名敌军，再得 2 个馒头。',effect:'点燃整条路线，在 4 秒内烧掉普通敌人最大生命的 75%，敌将为 14%。'},
+    官渡:{name:'火攻',cd:42,passive:'每击破 10 名敌军，再得 2 个桃子。',effect:'点燃整条路线，在 4 秒内烧掉普通敌人最大生命的 75%，敌将为 14%。'},
     八卦阵:{name:'定军',cd:39,passive:'聚灵格上的兵将攻速翻倍。',effect:'解除封冻、打断所有敌将读条，并使全体敌人停步 3 秒。'},
     虎牢关:{name:'落石',cd:45,passive:'兵将对敌将造成的伤害提高 25%。',effect:'击溃最靠前的 7 名普通敌人，另对场上每位敌将造成 18% 最大生命的伤害。'}
   };
   const bonds=[
-    ['长坂同袍','赵云','张飞','两人攻速提高 25%',t=>t.cd/=1.25],
+    ['蜀汉双雄','赵云','张飞','两人攻速提高 25%',t=>t.cd/=1.25],
     ['岳家父子','岳飞','岳云','两人对敌将增伤 50%',t=>t.vsBoss*=1.5],
     ['诗剑双绝','李白','白起','两人攻击无视护甲',t=>t.piercing=true],
     ['诗酒知交','李白','杜甫','两人技能冷却缩短 28%',t=>t.skillCd*=.72],
@@ -148,6 +148,28 @@
     const ropes=tethers(towers,byCell,path,ground,slots);
     return {towers,byCell,...camps,buffs,ropes};
   }
+  function attackRate(t) {
+    return t.clock?.rapid?(t.def.skillStyle==='poem'?2:1/.65):1;
+  }
+  // 显示比较的是同星、无加成的数值。条件伤害与无视护甲单列，不混进普攻。
+  function bonuses(t) {
+    if(t.disabled)return [];
+    const b=t.base,items=[];
+    function gain(icon,label,ratio){
+      if(ratio>1.001)items.push({icon,label,value:'+'+Math.round(100*(ratio-1))+'%'});
+    }
+    if(!t.def.support){
+      gain('power','攻击',t.damage/b.damage);
+      gain('swift','攻速',b.cd/t.cd*attackRate(t));
+      if(t.skillCd<b.skillCd)items.push({icon:'clock',label:'技能冷却',value:'−'+Math.round(100*(1-t.skillCd/b.skillCd))+'%'});
+      if(t.piercing)items.push({icon:'sword',label:'无视护甲',value:''});
+      if(t.hunter)items.push({icon:'sword',label:'对受控敌军',value:'+55%'});
+      gain('flag','对敌将',t.vsBoss);
+    }
+    if(t.range>b.range)items.push({icon:'sight',label:t.def.support?'范围':'射程',value:'+'+(+(t.range-b.range).toFixed(2))+' 格'});
+    return items;
+  }
+
   // 拆阵技能锁定的是地格。移动或合并到别处能保住原牌。
   function targetCells(game,skill) {
     const active=game.byCell.flatMap((ts,i)=>ts.some(t=>!t.disabled)?[i]:[]);
@@ -207,7 +229,7 @@
     }
     game.emit('tactic',{targets,name:def.name,field:s.field});return true;
   }
-  const camps={HUB_STAR,terrain,battlefields,generate,evaluate,targetCells,atRisk,disrupt,useTactic,bonds};
+  const camps={HUB_STAR,terrain,battlefields,generate,evaluate,attackRate,bonuses,targetCells,atRisk,disrupt,useTactic,bonds};
   if(common)module.exports=camps;
   else Object.assign(root.Changban,camps);
 })(globalThis);

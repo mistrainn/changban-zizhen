@@ -7,7 +7,7 @@
     枪:{title:'枪兵',style:'pierce',tag:'贯穿破甲',atk:14,cd:1.04,range:2.05,color:'#225e86',
       desc:'沿路贯穿最多 4 人，无视护甲并使护甲失效 2.4 秒。打护盾造成双倍伤害。'},
     弓:{title:'弓兵',style:'execute',tag:'远程收割',atk:9,cd:.64,range:3.25,color:'#14654d',
-      desc:'优先射击离阿斗最近的敌人。对生命低于 35% 的目标造成 2.4 倍伤害。标记目标 2 秒，后续友军伤害提高 15%。'},
+      desc:'优先射击离城门最近的敌人。对生命低于 35% 的目标造成 2.4 倍伤害。标记目标 2 秒，后续友军伤害提高 15%。'},
     骑:{title:'骑兵',style:'charge',tag:'拦截快马',atk:12,cd:1.18,range:2.12,color:'#735584',
       desc:'优先拦截疾兵。冲击前后 3 人，减速 45% 持续 1.8 秒，击退 0.24 格，打断疾驰。'},
     索:{title:'绊马索',style:'rope',tag:'夹道布索',atk:0,cd:0,range:4,support:true,color:'#a06828',
@@ -36,7 +36,7 @@
     韩信:hero('net',20,.79,2.61,'十面埋伏',7.8,'ambush','#256c63','双目标减速。埋伏持续 4 秒，范围内敌人减速 60%、受到伤害增加 25%，每半秒受伤。'),
     杜牧:hero('arc',21,.89,2.5,'赤壁东风',7.5,'fire','#ae4721','折扇弹射 3 人。点燃周围敌军，持续 5 秒，每秒造成 1.6 倍伤害。'),
     杜甫:hero('arrow',19,.67,2.93,'春夜喜雨',9,'spring','#366f94','第四击暴击。春雨造成 3 倍范围伤害，解除所有冰封，并使其他武将的技能冷却缩短 2 秒，其他杜甫除外。'),
-    关羽:hero('sweep',39,1.04,2.03,'青龙偃月',7.2,'crescent','#14614a','横斩成群敌人。大范围挥刀造成 4.2 倍伤害，每击败一人额外获得 1 馒头。'),
+    关羽:hero('sweep',39,1.04,2.03,'青龙偃月',7.2,'crescent','#14614a','横斩成群敌人。大范围挥刀造成 4.2 倍伤害，每击败一人额外获得 1 枚桃子。'),
     项羽:hero('smash',43,1.06,1.96,'力拔山兮',8,'quake','#953728','重击溅射。震地造成 4 倍伤害，击退周围敌军 2 格，令其减速 2 秒。')
   };
   const basics=Object.keys(soldiers), frontline=basics.filter(k=>!soldiers[k].support), names=Object.keys(heroes);
@@ -49,7 +49,7 @@
     疾:{name:'疾兵',hp:26,speed:1.48,armor:0,tenacity:.1,drop:2,harm:1,color:'#b55617',desc:'每 5 秒疾驰 1.3 秒，提速 45%。'},
     盾:{name:'盾兵',hp:53,speed:.78,armor:65,tenacity:.35,drop:3,harm:1,color:'#5c5044',desc:'携带额外 20% 生命的护盾，破甲可以让友军集火。'},
     医:{name:'军医',hp:33,speed:.9,armor:8,tenacity:0,drop:4,harm:1,color:'#547535',desc:'每 4 秒为周围 2 格的友军恢复 8% 生命。'},
-    将:{name:'敌将',hp:440,speed:.86,armor:22,tenacity:.6,drop:18,harm:3,color:'#8f1f2e',desc:'击破后可为阿斗恢复 1 点体力。'}
+    将:{name:'敌将',hp:440,speed:.86,armor:22,tenacity:.6,drop:18,harm:3,color:'#8f1f2e',desc:'击破后可为国君恢复 1 点体力。'}
   };
   const bosses=[
     {name:'陆逊',skill:'blaze',tag:'火烧连营',cd:10.5,wind:2.4,hp:1.05,speed:.95,armor:14,

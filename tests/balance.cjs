@@ -149,6 +149,7 @@ function run(seed,plan,limit=1800,snapshot){
   const metrics={seed,plan,moves:0,leaks:0,spells:0,threats:0,breaks:0,peak:0,chain:0,heroes:0,awakens:0,
     first:{},samples:[],bosses:[]};
   const g=new C.Game(seed,(event,p)=>{
+    if(event==='guard')metrics.first.guard=Math.round(g.s.time);
     if(event==='leak'){
       metrics.leaks++;metrics.last=p.m.k==='将'?g.bossDef(p.m).name:p.m.k;
       if(!metrics.first.leak)metrics.first.leak=Math.round(g.s.time);
@@ -187,6 +188,7 @@ function run(seed,plan,limit=1800,snapshot){
   }
   if(!C.validate(s))throw Error('无效终盘 '+plan+' '+seed);
   return {...metrics,field:s.field,time:Math.floor(s.time),kills:s.kills,defeated:s.defeated,
+    aid:s.court?.aid||0,routed:s.court?.routed||0,
     capped:g.active,draws:s.draws,dug:s.dug,merges:s.merges};
 }
 if(require.main===module){
@@ -211,7 +213,8 @@ if(require.main===module){
     console.table(plans.split(',').map(plan=>{
       const a=results.filter(r=>r.plan===plan);
       const rate=k=>percent(a.filter(r=>r.first[k]!=null).length,a.length);
-      return {策略:plan,局数:a.length,坚守中位秒:median(a.map(r=>r.time)),连营:rate('chain'),三将连营:rate('three'),
+      return {策略:plan,局数:a.length,坚守中位秒:median(a.map(r=>r.time)),赈济桃子中位数:median(a.map(r=>r.aid)),
+        虎符出击:rate('guard'),驱退中位数:median(a.map(r=>r.routed)),连营:rate('chain'),三将连营:rate('three'),
         觉醒:rate('awake'),首次觉醒中位秒:median(a.map(r=>r.first.awake).filter(t=>t!=null)),达到时限:a.filter(r=>r.capped).length};
     }));
   }else console.log(JSON.stringify(results));
