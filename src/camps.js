@@ -1,0 +1,201 @@
+/* 只依赖当前阵位，不把临时加成累乘进存档。改变任一字、冻结与解冻都重新计算。 */
+(function(root) {
+  'use strict';
+  const common=typeof module!=='undefined'&&module.exports;
+  const F=common?require('./field.js'):root.Changban;
+  const {FIELD,COLS,MAX_STAR,point,near,row,pick,shuffle,mapStats,dist2}=F;
+  const terrain={
+    high:{mark:'高',title:'高台',desc:'在这里的兵将射程增加 0.65 格。武将有一字落在这里即可。'},
+    focus:{mark:'灵',title:'聚灵',desc:'攻击速度提高 35%，技能充能速度提高 20%。八卦阵中攻击速度改为翻倍。'},
+    rock:{mark:'山',title:'山石',desc:'无法开挖或布阵，也会挡住绊马索。'},
+    chest:{mark:'宝',title:'藏宝格',desc:'开挖后获得当前换牌价格一半的馒头，并减少 8 秒战法冷却。此后可正常布阵。'}
+  };
+  const battlefields={
+    官渡:{name:'火攻',cd:42,passive:'每击破 10 名敌军，再得 3 个馒头。',effect:'点燃整条路线，在 4 秒内烧掉普通敌人最大生命的 75%，敌将为 14%。'},
+    八卦阵:{name:'定军',cd:39,passive:'聚灵格上的兵将攻速翻倍。',effect:'解除封冻、打断所有敌将读条，并使全体敌人停步 3 秒。'},
+    虎牢关:{name:'落石',cd:48,passive:'兵将对敌将造成的伤害提高 25%。',effect:'击溃最靠前的 6 名普通敌人，另对场上每位敌将造成 18% 最大生命的伤害。'}
+  };
+  const bonds=[
+    ['长坂同袍','赵云','张飞','两人攻速提高 25%',t=>t.cd/=1.25],
+    ['岳家父子','岳飞','岳云','两人对敌将增伤 50%',t=>t.vsBoss*=1.5],
+    ['诗剑双绝','李白','白起','两人攻击无视护甲',t=>t.piercing=true],
+    ['诗酒知交','李白','杜甫','两人技能冷却缩短 28%',t=>t.skillCd*=.72],
+    ['桃园结义','关羽','张飞','两人对受控敌人增伤 55%',t=>t.hunter=true],
+    ['汉初谋断','韩信','张良','两人射程增加 0.55 格',t=>t.range+=.55],
+    ['楚汉争雄','项羽','韩信','两人攻击提高 32%',t=>t.damage*=1.32],
+    ['边关飞将','李牧','李广','两人普攻射程增加 0.6 格',t=>t.range+=.6],
+    ['行军破袭','李信','李靖','两人技能冷却缩短 25%',t=>t.skillCd*=.75],
+    ['风雷并起','杜牧','张角','两人攻击提高 30%',t=>t.damage*=1.3],
+    ['威震华夏','关羽','张辽','两人攻击速度提高 22%',t=>t.cd/=1.22]
+  ].map(([name,a,b,desc,apply])=>({name,a,b,desc,apply}));
+  const awakenings={
+    赵云:['常胜将军','七进七出沿全路穿透，对所有敌军各刺七枪。','path'],
+    白起:['杀神','每次命中斩杀低于 45% 生命的普通敌人，敌将阈值为 22%。','execute'],
+    李白:['谪仙','青莲剑歌五剑覆盖全图。','poet'],
+    岳飞:['武穆','直捣黄龙可跨越全图追击敌将，额外削去 10% 最大生命。','falcon'],
+    杜甫:['诗圣','全图春雨，每次施展再为全军加速 3 秒。','spring'],
+    张良:['留侯','号令扩至全场，持续 6 秒，并令战法冷却减少 5 秒。','guide']
+  };
+  function awakening(t) {
+    return awakenings[t.k]||(['roar','whirl','smash','charge','sweep'].includes(t.def.style)?
+      ['震天','释放技能时再震击全场，造成两倍伤害并震晕 1 秒。','shock']:
+      ['星落','每次普攻额外弹射至另外 3 名敌人，造成 90% 穿甲伤害。','bounce']);
+  }
+  function generate(map,random) {
+    const {open,path}=map,{land,gold,edge}=mapStats(path);
+    const ground=Array(FIELD).fill('');
+    function place(type,preferred) {
+      const free=i=>!open[i]&&!ground[i];
+      const pool=preferred.filter(free);
+      const i=pick(pool.length?pool:land.filter(free),random);
+      ground[i]=type;
+    }
+    // 不占用开局格，不让山石吃掉黄金格。两处战斗增益都能贴路布阵。
+    place('focus',gold);
+    place('high',edge.filter(i=>!gold.includes(i)&&near[i].some(j=>!path.includes(j))));
+    place('rock',land.filter(i=>!gold.includes(i)&&!near[i].some(j=>open[j])&&!edge.includes(i)));
+    place('chest',edge.filter(i=>!gold.includes(i)));
+    return {ground,field:pick(Object.keys(battlefields),random),tactic:16};
+  }
+  function components(towers,byCell,slots) {
+    let longest=0;
+    const seen=new Set(),groups=[];
+    for(const t of towers) {
+      if(!t.hero||t.disabled||seen.has(t))continue;
+      const team=[t];seen.add(t);
+      for(let q=0;q<team.length;q++){
+        const h=team[q];
+        for(const i of [h.left,h.right])for(const u of byCell[i]){
+          if(u.hero&&!u.disabled&&!seen.has(u)){seen.add(u);team.push(u);}
+        }
+      }
+      const mult=1.28**(team.length-1);
+      groups.push(team);
+      longest=Math.max(longest,team.length);
+      for(const v of team){
+        v.camp=team.length;v.mult=mult;v.damage*=mult;
+        const ends=[v.left,v.right];
+        const hub=ends.some(i=>slots[i].lv>=4&&new Set(byCell[i].filter(u=>u.hero&&!u.disabled).map(u=>u.k)).size>=2);
+        if(hub||ends.every(i=>slots[i].lv===MAX_STAR)){
+          v.awake=awakening(v);
+          v.skillCd*=.8;
+        }
+      }
+    }
+    return {groups,longest};
+  }
+  function tethers(towers,byCell,path,ground,slots){
+    const edges=new Map(),road=new Set(path);
+    for(const t of towers.filter(v=>v.def.style==='rope'&&!v.disabled)){
+      const start=t.left;
+      for(const delta of [-COLS,COLS,-1,1]){
+        const crossing=[];
+        for(let d=1;d<=t.range;d++){
+          const end=start+d*delta;
+          if(end<0||end>=FIELD||Math.abs(delta)===1&&row(end)!==row(start)||ground[end]==='rock')break;
+          if(road.has(end)){crossing.push(path.indexOf(end));continue;}
+          if(!slots[end])continue;
+          const anchor=byCell[end].find(v=>!v.hero&&!v.disabled);
+          if(crossing.length&&anchor){
+            const key=[Math.min(start,end),Math.max(start,end)].join('.');
+            const slow=.55+.04*(slots[start].lv-1);
+            if(!edges.has(key)||edges.get(key).slow<slow)edges.set(key,{start,end,crossing,slow});
+          }
+          break;
+        }
+      }
+    }
+    return [...edges.values()];
+  }
+  function evaluate(towers,byCell,slots,path,state={}) {
+    const {ground=[],frozen=[],field}=state;
+    const live=new Set(),buffs=[],advisors=[];
+    for(const t of towers) {
+      t.disabled=!!(frozen[t.left]||frozen[t.right]);
+      t.bonds=[];t.camp=1;t.mult=1;t.vsBoss=field==='虎牢关'?1.25:1;
+      t.ground=[...new Set([ground[t.left],ground[t.right]].filter(Boolean))];
+      if(t.ground.includes('high'))t.range+=.65;
+      if(t.ground.includes('focus')){t.cd/=field==='八卦阵'?2:1.35;t.skillCd/=1.2;}
+      if(t.disabled)continue;
+      if(t.hero)live.add(t.k);
+      if(t.def.style==='advisor')advisors.push(t);
+    }
+    const camps=components(towers,byCell,slots);
+    for(const bond of bonds){
+      if(!live.has(bond.a)||!live.has(bond.b))continue;
+      const half=towers.filter(t=>!t.disabled&&(t.k===bond.a||t.k===bond.b));
+      buffs.push({bond,from:half.find(t=>t.k===bond.a),to:half.find(t=>t.k===bond.b)});
+      for(const t of half){t.bonds.push(bond);bond.apply(t);}
+    }
+    for(const t of towers){
+      if(!t.disabled&&!t.def.support){
+        const levels=advisors.filter(a=>dist2(a,t)<=a.range**2).map(a=>slots[a.left].lv);
+        t.advice=Math.max(0,...levels);
+        if(t.advice){
+          t.damage*=1.2+.06*(t.advice-1);
+          t.cd/=1.15+.04*(t.advice-1);
+        }
+      }
+      t.coverage=path.filter(i=>dist2(t,point(i))<=t.range*t.range);
+    }
+    const ropes=tethers(towers,byCell,path,ground,slots);
+    return {towers,byCell,...camps,buffs,ropes};
+  }
+  // 拆阵技能锁定的是地格。移动或合并到别处能保住原牌。
+  function targetCells(game,skill) {
+    const active=game.byCell.flatMap((ts,i)=>ts.some(t=>!t.disabled)?[i]:[]);
+    const cells=shuffle(active,()=>game.traffic());
+    if(skill==='blaze'){
+      const rank=i=>game.byCell[i].length*10+game.s.slots[i].lv;
+      return cells.sort((a,b)=>rank(b)-rank(a)).slice(0,1);
+    }
+    if(skill==='riot')return cells.slice(0,4);
+    if(skill==='howl'){
+      const high=cells.filter(i=>game.s.slots[i].lv>1);
+      return high.slice(0,Math.min(4,Math.ceil(high.length/2)));
+    }
+    return skill==='sima'?cells.slice(0,2):[];
+  }
+  function disrupt(game,skill,targets) {
+    const s=game.s,cells=targets.filter(i=>s.slots[i]);
+    if(skill==='blaze'){
+      for(const i of cells)s.slots[i]=null;
+    }else if(skill==='riot'&&cells.length>1){
+      const cards=cells.map(i=>s.slots[i]);
+      cells.forEach((i,n)=>s.slots[i]=cards[(n+1)%cells.length]);
+    }else if(skill==='howl'){
+      for(const i of cells)s.slots[i].lv=Math.max(1,s.slots[i].lv-1);
+    }else if(skill==='sima'){
+      for(const i of targets)s.frozen[i]=4.5;
+    }else return;
+    game.refreshField();
+  }
+  function useTactic(game) {
+    const s=game.s,def=battlefields[s.field];
+    if(s.phase!=='fight'||s.tactic>0)return false;
+    const targets=s.mobs.filter(m=>m.hp>0);
+    if(!targets.length)return false;
+    s.tactic=def.cd;
+    if(s.field==='官渡'){
+      for(const m of targets)game.burn(m,4,m.max*(m.k==='将'?.14:.75)/4,true);
+    }else if(s.field==='八卦阵'){
+      s.frozen.fill(0);
+      for(const m of targets){
+        if(m.k==='将'&&m.prep){m.prep=0;m.cells=[];m.bossCd=game.bossDef(m).cd;}
+        m.rage=0;m.stun=Math.max(3,m.stun);
+      }
+      game.refreshField();
+    }else{
+      let left=6;
+      for(const m of targets){
+        if(m.k==='将')game.damageMob(m,m.max*.18,null,true);
+        else if(left>0){left--;game.damageMob(m,0,null,true,1,true);}
+      }
+      s.mobs=s.mobs.filter(m=>m.hp>0);
+    }
+    game.emit('tactic',{targets,name:def.name,field:s.field});return true;
+  }
+  const camps={terrain,battlefields,generate,evaluate,targetCells,disrupt,useTactic,bonds};
+  if(common)module.exports=camps;
+  else Object.assign(root.Changban,camps);
+})(globalThis);

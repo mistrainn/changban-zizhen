@@ -1,8 +1,8 @@
 /* 长坂字阵 | 纯规则模块，无 DOM 依赖。位置为行优先的一维格号，出战区在前。 */
 (function (root) {
   'use strict';
-  const COLS=10, ROWS=9, FIELD=COLS*ROWS, PACK=5, BENCH=PACK, SIZE=FIELD+BENCH;
-  const STEP=1/60, VERSION=4, LIFE=5, TOOL='铲', MAX_STAR=7;
+  const COLS=10, ROWS=9, FIELD=COLS*ROWS, PACK=5, STASH=FIELD+PACK, BENCH=PACK+1, SIZE=FIELD+BENCH;
+  const STEP=1/60, VERSION=5, LIFE=5, TOOL='铲', SHADOW='影', MAX_STAR=7;
   const dirs=[[-1,0],[1,0],[0,-1],[0,1]];
   const row=i=>Math.floor(i/COLS), col=i=>i%COLS, cell=(x,y)=>y*COLS+x;
   const inside=(x,y)=>x>=0&&x<COLS&&y>=0&&y<ROWS;
@@ -138,7 +138,7 @@
     return {path,open,starts};
   }
 
-  const field={COLS,ROWS,FIELD,PACK,BENCH,SIZE,STEP,VERSION,LIFE,TOOL,MAX_STAR,row,col,cell,point,near,forward,
+  const field={STASH,SHADOW,COLS,ROWS,FIELD,PACK,BENCH,SIZE,STEP,VERSION,LIFE,TOOL,MAX_STAR,row,col,cell,point,near,forward,
     dist2,adjacent,has,pick,clone,shuffle,stepRandom,pathAt,connected,mapStats,validConstraints,route,newMap};
   if(typeof module!=='undefined'&&module.exports)module.exports=field;
   else root.Changban=field;
