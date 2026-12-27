@@ -2,10 +2,10 @@
 (function(root) {
   'use strict';
   const common=typeof module!=='undefined'&&module.exports;
-  const C=common?{...require('./field.js'),...require('./units.js')}:root.Changban;
-  const {FIELD,SIZE,PACK,STEP,VERSION,LIFE,TOOL,MAX_STAR,point,forward,dist2,has,pick,shuffle,stepRandom,
-    pathAt,connected,newMap,soldiers,heroes,basics,glyphs,partners,foes,bosses}=C;
-  const kind=k=>k===TOOL?'tool':has(soldiers,k)?'soldier':has(partners,k)?'glyph':'';
+  const C=common?{...require('./field.js'),...require('./units.js'),...require('./camps.js')}:root.Changban;
+  const {FIELD,SIZE,PACK,STASH,SHADOW,STEP,VERSION,LIFE,TOOL,MAX_STAR,point,forward,dist2,has,pick,shuffle,stepRandom,
+    pathAt,connected,newMap,soldiers,heroes,frontline,glyphs,partners,foes,bosses}=C;
+  const kind=k=>k===TOOL?'tool':k===SHADOW?'shadow':has(soldiers,k)?'soldier':has(partners,k)?'glyph':'';
   const levelCost=n=>20+2*n+Math.floor(n/5);
   const power=[0,1,1.77,3.1,5.35,9.1,15.45,26];
   const token=(k,id,lv=1)=>({k,id,lv});
@@ -18,7 +18,8 @@
     seed=seed>>>0||1;
     const bag={v:seed},random=()=>stepRandom(bag,'v');
     for(let i=0;i<6;i++)random();
-    const {path,open,starts}=newMap(random);
+    const map=newMap(random),{path,open,starts}=map;
+    const battlefield=C.generate(map,random);
     const slots=Array(SIZE).fill(null);
     let id=0;
     const give=(i,k)=>{slots[i]=token(k,++id);};
@@ -27,11 +28,11 @@
     give(starts[which],first[which]);
     give(starts[2],pick(['刀','枪','骑'],random));
     give(starts[3],'弓');
-    const hand=['弓',pick(basics,random),pick(basics,random),
-      random()<.36?first[1-which]:pick(glyphs,random),random()<.44?TOOL:pick(basics,random)];
+    const hand=['弓',pick(frontline,random),pick(frontline,random),
+      random()<.36?first[1-which]:pick(glyphs,random),random()<.44?TOOL:pick(frontline,random)];
     shuffle(hand,random).forEach((k,i)=>give(FIELD+i,k));
     return {
-      ver:VERSION,seed,phase:'setup',path,open,slots,id,clocks:{},
+      ...battlefield,ver:VERSION,seed,phase:'setup',path,open,slots,id,clocks:{},
       drawRng:bag.v,enemyRng:(seed^0x135a981d)>>>0,food:22,draws:0,dry:0,dug:0,merges:0,
       time:0,life:LIFE,kills:0,defeated:0,mobs:[],zones:[],frozen:Array(FIELD).fill(0),
       spawnIn:0,freeIn:5,nextId:0,bossAt:54+Math.floor(random()*9),bossId:Math.floor(random()*bosses.length)
@@ -39,7 +40,7 @@
   }
 
   // 按方向枚举“边”，不标记字已使用。一个交叉点可同时是多个名字的首字或末字。
-  function formation(slots,path) {
+  function formation(slots,path,state={}) {
     const towers=[],byCell=Array.from({length:FIELD},()=>[]);
     function add(i,j) {
       const a=slots[i],b=slots[j],hero=i!==j,k=hero?a.k+b.k:a.k;
@@ -51,7 +52,6 @@
         x:(p.x+q.x)/2,y:(p.y+q.y)/2,vertical:p.x===q.x&&hero,
         range:def.range,damage:def.atk*(power[a.lv]+power[b.lv])/2,
         cd:def.cd/(1+.053*(avg-1)),skillCd:hero?def.skillCd/(1+.052*(Math.min(a.lv,b.lv)-1)):0};
-      t.coverage=path.filter(n=>inside(t,point(n),t.range));
       towers.push(t);byCell[i].push(t);if(i!==j)byCell[j].push(t);
     }
     for(let i=0;i<FIELD;i++){
@@ -62,7 +62,7 @@
         if(slots[j]&&has(heroes,a.k+slots[j].k))add(i,j);
       }
     }
-    return {towers,byCell};
+    return C.evaluate(towers,byCell,slots,path,state);
   }
   function validate(s) {
     if(!s||s.ver!==VERSION||!['setup','fight','ended'].includes(s.phase))return false;
@@ -73,6 +73,9 @@
     if(!nums(s,['time','spawnIn','freeIn','bossAt'])||!connected(s.path)||s.path.length<20)return false;
     const array=(v,n)=>Array.isArray(v)&&v.length===n;
     if(!array(s.open,FIELD)||!s.open.every(v=>typeof v==='boolean')||s.path.some(i=>s.open[i]))return false;
+    if(!has(C.battlefields,s.field)||typeof s.field!=='string'||!nums(s,['tactic']))return false;
+    if(!array(s.ground,FIELD)||!s.ground.every((v,i)=>typeof v==='string'&&(!v||
+      has(C.terrain,v)&&!s.path.includes(i)&&(!s.open[i]||!['rock','chest'].includes(v)))))return false;
     if(!array(s.frozen,FIELD)||!s.frozen.every(v=>Number.isFinite(v)&&v>=0))return false;
     if(!array(s.slots,SIZE)||!s.clocks||typeof s.clocks!=='object')return false;
     const ids=new Set();
@@ -88,9 +91,24 @@
     if(!Array.isArray(s.mobs)||s.mobs.length>512)return false;
     return s.mobs.every(m=>m&&typeof m.k==='string'&&has(foes,m.k)&&
       nums(m,['id','hp','max','d','speed','slow','stun','shield','armorBreak','bossCd','rage','prep','haste',
-        'burn','burnDps','weaken','armor','tenacity','pulse'])&&m.tenacity<=1&&m.hp>0&&m.hp<=m.max&&m.d<s.path.length-1&&m.speed>0&&
+        'burn','burnDps','weaken','armor','tenacity','pulse','snare','ropeSlow','mark','fireLeft','fireRate'])&&m.tenacity<=1&&m.hp>0&&m.hp<=m.max&&m.d<s.path.length-1&&m.speed>0&&
       Array.isArray(m.cells)&&m.cells.every(i=>uint(i)&&i<FIELD)&&
       (m.k==='将'?uint(m.boss)&&m.boss<bosses.length:m.boss===-1));
+  }
+
+  // 只在读档时将 v1.0 的格式 4 转为格式 5。旧档保留，地形不消耗抽牌和出兵的随机序列。
+  function loadSave(s) {
+    if(validate(s))return s;
+    if(s?.ver!==4||VERSION!==5||!Array.isArray(s.slots)||s.slots.length!==STASH||
+      !Array.isArray(s.mobs)||s.mobs.length>512)return null;
+    const oldBosses=['lubu','dongzhuo','caocao','sima','qin'];
+    const remap=i=>Number.isInteger(i)?bosses.findIndex(b=>b.skill===oldBosses[i]):-1;
+    const next={...s,ver:VERSION,slots:[...s.slots,null],ground:Array(FIELD).fill(''),field:'官渡',tactic:16,
+      bossId:remap(s.bossId),mobs:s.mobs.map(m=>({...m,boss:m?.k==='将'?remap(m.boss):m?.boss,
+        snare:0,ropeSlow:0,mark:0,fireLeft:0,fireRate:0}))};
+    if(!validate(next))return null;
+    const rng={v:s.seed};
+    return {...next,...C.generate(next,()=>stepRandom(rng,'v'))};
   }
 
   class Game {
@@ -101,22 +119,31 @@
       this.rebuild();
       for(const m of this.s.mobs)Object.assign(m,pathAt(this.s.path,m.d));
     }
-    rebuild(after=formation(this.s.slots,this.s.path)) {
-      this.towers=after.towers;this.byCell=after.byCell;
+    rebuild(after=formation(this.s.slots,this.s.path,this.s)) {
+      Object.assign(this,after);
       const s=this.s,prev=s.clocks;
       s.clocks={};
       for(const t of this.towers){
         // 两将共用同一枚字也不能互相重置普攻或技能冷却。
         t.clock=s.clocks[t.key]=prev[t.key]||{wait:s.phase==='fight'?.28:0,skill:t.skillCd*.55,rapid:0,strikes:0};
       }
-      this.locked=FIELD-this.road.size-s.open.filter(Boolean).length;
+      this.locked=s.open.filter((v,i)=>!v&&this.onLand(i)).length;
     }
+    refreshField(){
+      this.rebuild();
+      this.emit('fieldChanged',{});
+    }
+    get telegraph(){
+      return this.s.mobs.find(m=>m.hp>0&&m.prep>0&&m.cells.length);
+    }
+    bossDef(m){return bosses[m.boss];}
+    useTactic(){return C.useTactic(this);}
     get cost(){return levelCost(this.s.draws);}
     get active(){return this.s.phase!=='ended';}
     get boss(){return this.s.mobs.find(m=>m.k==='将'&&alive(m));}
     get risk(){return Math.max(0,this.s.bossAt-this.s.time);}
-    get ready(){return this.towers.some(t=>t.coverage.length);}
-    onLand(i){return Number.isInteger(i)&&i>=0&&i<FIELD&&!this.road.has(i);}
+    get ready(){return this.towers.some(t=>!t.def.support&&!t.disabled&&t.coverage.length);}
+    onLand(i){return Number.isInteger(i)&&i>=0&&i<FIELD&&!this.road.has(i)&&this.s.ground[i]!=='rock';}
     available(i){return Number.isInteger(i)&&i>=0&&i<SIZE&&(i>=FIELD||this.s.open[i]);}
     random(){return stepRandom(this.s,'drawRng');}
     traffic(){return stepRandom(this.s,'enemyRng');}
@@ -126,7 +153,8 @@
         s.dry=0;return TOOL;
       }
       s.dry++;
-      if(this.random()>=.185)return pick(basics,()=>this.random());
+      if(this.random()<.013)return SHADOW;
+      if(this.random()>=.185)return pick(this.random()<.17?['谋','索']:frontline,()=>this.random());
       // 少量高复用字加权，不根据已有牌补全姓名。
       const pool=this.random()<.22?['张','李','岳','飞','云','白','羽','信','牧']:glyphs;
       return pick(pool,()=>this.random());
@@ -136,7 +164,7 @@
       if(!this.active)return '本局已结束';
       if(s.food<this.cost)return '馒头不足，击破敌军可获得补给';
       const price=this.cost;
-      let tools=0;
+      let tools=Number(s.slots[STASH]?.k===TOOL);
       const cards=[];
       for(let i=0;i<PACK;i++) {
         const k=this.drawType(tools);
@@ -151,6 +179,7 @@
       const s=this.s,from=s.slots[a],to=s.slots[b];
       if(!this.active||!this.available(a)||!from||!Number.isInteger(b)||b<0||b>=SIZE||a===b)return {error:'请选择另一格'};
       if(this.road.has(b))return {error:'行军道路不能布阵'};
+      if(s.ground[b]==='rock')return {error:'山石无法开挖'};
       if(from.k===TOOL&&b<FIELD) {
         if(s.open[b])return {error:'这个阵位已经开放'};
         return {type:'dig',a,b};
@@ -159,12 +188,15 @@
       if(a<FIELD&&to?.k===TOOL)return {error:'铲子只能用来开地'};
       const slots=s.slots.slice();
       let type=to?'swap':'move';
-      if(mergeable(from,to)){
+      if(from.k===SHADOW&&to&&to.k!==SHADOW&&to.k!==TOOL){
+        if(from.lv!==to.lv)return {error:'影只能复制同星牌'};
+        type='copy';slots[a]={...from,k:to.k};
+      }else if(mergeable(from,to)){
         type='merge';slots[a]=null;slots[b]={...to,lv:to.lv+1};
       }else{
         slots[a]=to;slots[b]=from;
       }
-      const after=formation(slots,s.path);
+      const after=formation(slots,s.path,s);
       const missing=(t,arr)=>t.hero&&!arr.some(u=>u.key===t.key);
       const formed=after.towers.filter(t=>missing(t,this.towers));
       const lost=this.towers.filter(t=>missing(t,after.towers));
@@ -174,14 +206,27 @@
       const r=this.probe(a,b);
       if(r.error)return r;
       const s=this.s;
+      const previous={longest:this.longest,bonds:this.buffs.map(p=>p.bond.name),
+        awake:this.towers.filter(t=>t.awake).map(t=>t.key)};
       if(r.type==='dig'){
         s.slots[a]=null;s.open[b]=true;s.dug++;
+        if(s.ground[b]==='chest'){
+          r.treasure=Math.floor(this.cost/2);s.food+=r.treasure;
+          s.tactic=Math.max(0,s.tactic-8);s.ground[b]='';
+        }
       }else{
         s.slots=r.slots;
         if(r.type==='merge')s.merges++;
       }
       this.rebuild(r.after);
-      this.emit(r.type,r);return r;
+      this.emit(r.type,r);
+      const newBonds=this.buffs.filter(p=>!previous.bonds.includes(p.bond.name));
+      const awakened=this.towers.filter(t=>t.awake&&!previous.awake.includes(t.key));
+      if(this.longest>1&&this.longest>previous.longest||newBonds.length||awakened.length){
+        const group=this.groups.find(team=>team.length===this.longest);
+        this.emit('formation',{newBonds,awakened,group});
+      }
+      return r;
     }
     start() {
       if(this.s.phase!=='setup'||!this.ready)return false;
@@ -197,7 +242,7 @@
       const d=Math.max(0,Math.min(s.path.length-1.5,atDist));
       const m={k,id:++s.nextId,boss:idx,d,hp,max:hp,speed,armor:leader?.armor??def.armor,tenacity:def.tenacity,
         slow:0,stun:0,shield:k==='盾'?Math.round(hp*.2):0,armorBreak:0,haste:0,rage:0,aura:'',
-        burn:0,burnDps:0,weaken:0,pulse:k==='医'?4:5,bossCd:boss?leader.cd*.64:0,prep:0,cells:[],...pathAt(s.path,d)};
+        burn:0,burnDps:0,fireLeft:0,fireRate:0,weaken:0,mark:0,snare:0,ropeSlow:0,pulse:k==='医'?4:5,bossCd:boss?leader.cd*.64:0,prep:0,cells:[],...pathAt(s.path,d)};
       s.mobs.push(m);
       if(boss){
         s.bossAt=t+56+Math.floor(this.traffic()*13);
@@ -213,13 +258,20 @@
       Object.assign(m,pathAt(this.s.path,m.d));
     }
     stun(m,seconds) {if(!m.rage)m.stun=Math.max(m.stun,seconds*(1-m.tenacity));}
-    burn(m,seconds,dps) {
+    burn(m,seconds,dps,trueFire=false) {
+      if(trueFire){m.fireLeft=seconds;m.fireRate=dps;return;}
       m.burn=Math.max(m.burn,seconds);m.burnDps=Math.max(m.burnDps,dps);
     }
     damageMob(m,raw,t,pierce=false,bonus=1,execute=false) {
       if(!alive(m))return false;
       const s=this.s,isBoss=m.k==='将';
       let amount=raw*bonus;
+      if(t){
+        if(isBoss)amount*=t.vsBoss;
+        if(t.hunter&&(m.stun||m.slow||m.snare))amount*=1.55;
+        if(t.piercing)pierce=true;
+        if(m.mark)amount*=1.15;
+      }
       if(!pierce&&!m.armorBreak)amount*=100/(100+m.armor);
       if(m.weaken)amount*=1.4;
       if(m.aura==='ward')amount*=.7;
@@ -229,9 +281,10 @@
       m.shield-=absorbed;
       m.hp-=amount-absorbed;
       if(t)this.emit('hit',{t,m,damage:amount,special:bonus>=2});
+      if(t?.awake?.[2]==='execute'&&m.hp/m.max<=(isBoss?.22:.45))m.hp=0;
       if(m.hp>0)return false;
       s.kills++;
-      const gain=foes[m.k].drop;
+      const gain=foes[m.k].drop+(s.field==='官渡'&&s.kills%10===0?3:0);
       s.food+=gain;
       const recover=isBoss&&s.life<LIFE;
       if(isBoss){s.defeated++;if(recover)s.life++;}
@@ -261,7 +314,7 @@
       }
       this.emit('attack',{t,targets,special:mult>1.6});
       for(const m of targets){
-        if(d.style==='charge'){m.slow=Math.max(m.slow,1.8);this.displace(m,.24);}
+        if(d.style==='charge'){if(m.k==='疾')m.haste=0;m.slow=Math.max(m.slow,1.8);this.displace(m,.24);}
         if(d.style==='net')m.slow=Math.max(m.slow,1.3);
         if(d.style==='whirl'&&clock.strikes%3===0)this.burn(m,3,t.damage*.35);
         if(d.style==='pierce'){
@@ -269,6 +322,12 @@
           m.shield=Math.max(0,m.shield-Math.min(t.damage,m.shield*.5));
         }
         this.damageMob(m,t.damage,t,pierce,mult);
+        if(d.style==='execute')m.mark=2;
+      }
+      if(t.awake?.[2]==='bounce'){
+        const echoes=s.mobs.filter(m=>alive(m)&&!targets.includes(m)).slice(0,3);
+        for(const m of echoes)this.damageMob(m,t.damage,t,true,.9);
+        if(echoes.length)this.emit('echo',{t,targets:echoes});
       }
     }
 
@@ -280,10 +339,15 @@
       const group=(m,r)=>s.mobs.filter(v=>alive(v)&&inside(v,m,r));
       const hit=(m,n,pierce=false)=>this.damageMob(m,t.damage,t,pierce,n);
       const dense=()=>inRange.reduce((a,b)=>group(a,1.6).length>=group(b,1.6).length?a:b);
+      const awake=t.awake?.[2];
       let targets=inRange.slice(),extra={};
       switch(style) {
         case 'dash':
         case 'volley': {
+          if(awake==='path'){
+            for(let n=0;n<7;n++)for(const m of targets)if(alive(m))hit(m,1.1,true);
+            extra.points=s.path.map(point);break;
+          }
           const rush=style==='dash';
           targets=[];
           for(let n=0;n<(rush?7:6);n++){
@@ -310,6 +374,7 @@
           const single=style==='pillar';
           targets=single?[inRange.slice().sort(orders)[0]]:nearby(.32);
           for(const m of targets){
+            if(awake==='falcon'&&m.k==='将')this.damageMob(m,m.max*.1,null,true);
             hit(m,single?7:3.5,single);
             if(alive(m)&&m.hp/m.max<=(single?.2:m.k==='将'?.12:.35)){
               this.damageMob(m,0,t,true,1,true);extra.execute=true;
@@ -322,7 +387,9 @@
           for(const m of targets){this.displace(m,2.4);hit(m,3.5);}
           extra.points=targets;break;
         case 'order':
-          for(const ally of this.towers)if(inside(ally,t,2.6))ally.clock.rapid=Math.max(ally.clock.rapid,4);
+          for(const ally of this.towers)if(awake==='guide'||inside(ally,t,2.6))
+            ally.clock.rapid=Math.max(ally.clock.rapid,awake==='guide'?6:4);
+          if(awake==='guide')s.tactic=Math.max(0,s.tactic-5);
           break;
         case 'thunder':
           targets=nearby(.6).slice(0,6);
@@ -357,7 +424,8 @@
           break;
         case 'spring':
           for(const m of targets)hit(m,3);
-          s.frozen.fill(0);
+          if(awake==='spring')for(const ally of this.towers)ally.clock.rapid=Math.max(ally.clock.rapid,3);
+          if(s.frozen.some(Boolean)){s.frozen.fill(0);this.pendingRefresh=true;}
           for(const ally of this.towers)if(ally!==t&&ally.hero)ally.clock.skill=Math.max(0,ally.clock.skill-2);
           break;
         case 'crescent':
@@ -369,13 +437,13 @@
           for(const m of targets){this.displace(m,2);m.slow=Math.max(m.slow,2);hit(m,4);}
           break;
       }
-      this.emit('skill',{t,targets,skillName:d.skillName,skillStyle:style,...extra});
+      if(awake==='shock')for(const m of s.mobs)if(alive(m)){this.stun(m,1);hit(m,2);}
+      this.emit('skill',{t,targets,skillName:t.awake?.[0]||d.skillName,skillStyle:style,...extra});
     }
 
     windUp(boss,def) {
       boss.prep=def.wind;
-      const candidates=this.byCell.flatMap((ts,i)=>ts.length?[i]:[]);
-      if(def.skill==='sima')boss.cells=shuffle(candidates,()=>this.traffic()).slice(0,2);
+      boss.cells=C.targetCells(this,def.skill);
       this.emit('warning',{boss,name:def.tag,cells:boss.cells});
     }
     triggerBossSkill(boss,dt) {
@@ -399,8 +467,8 @@
       }else if(skill==='caocao'){
         for(const [i,k] of ['疾','疾','盾'].entries())this.spawn(false,k,boss.d+.6-i*.66);
         for(const m of s.mobs)if(inside(boss,m,3.1))m.haste=4;
-      }else if(skill==='sima'){
-        for(const i of boss.cells)s.frozen[i]=4.5;
+      }else if(['sima','riot','blaze','howl'].includes(skill)){
+        C.disrupt(this,skill,boss.cells);
       }else if(skill==='qin'){
         const victims=s.mobs.filter(m=>m.k!=='将'&&alive(m)&&inside(boss,m,3.4)).slice(0,3);
         p.lines=victims;
@@ -427,6 +495,10 @@
       const s=this.s;
       for(const m of s.mobs) {
         if(!alive(m))continue;
+        if(m.fireLeft>0){
+          this.damageMob(m,m.fireRate*Math.min(dt,m.fireLeft),null,true);
+          m.fireLeft=Math.max(0,m.fireLeft-dt);
+        }
         if(m.burn>0){
           this.damageMob(m,m.burnDps*Math.min(dt,m.burn),null);
           m.burn=Math.max(0,m.burn-dt);
@@ -439,7 +511,7 @@
           if(!m.pulse){
             if(m.k==='医'){
               m.pulse=4;
-              for(const other of s.mobs)if(other!==m&&alive(other)&&inside(m,other,2))
+              for(const other of s.mobs)if(other!==m&&alive(other)&&!other.burn&&!other.fireLeft&&inside(m,other,2))
                 other.hp=Math.min(other.max,other.hp+other.max*.08);
               this.emit('heal',{m});
             }else{m.pulse=5;m.haste=1.3;}
@@ -456,9 +528,14 @@
         if(skill==='dongzhuo'&&m.shield)speed*=1.3;
         if(m.haste)speed*=m.k==='疾'?1.45:1.4;
         const trap=s.zones.some(z=>z.style==='ambush'&&inside(m,z,z.r));
-        if(!m.rage)speed*=1-(trap?.6:m.slow?.45:0)*(1-m.tenacity);
+        for(const rope of this.ropes)if(rope.crossing.some(n=>Math.abs(m.d-n)<.48)){
+          if(!m.snare)this.emit('snare',{m});
+          m.snare=2.4;m.ropeSlow=Math.max(m.ropeSlow,rope.slow);
+        }
+        if(!m.snare)m.ropeSlow=0;
+        if(!m.rage)speed*=1-Math.max(m.ropeSlow,trap?.6:m.slow?.45:0)*(1-m.tenacity);
         if(!m.stun&&!m.prep)m.d+=dt*speed;
-        for(const k of ['slow','stun','haste','rage','armorBreak','weaken'])if(m[k])m[k]=Math.max(0,m[k]-dt);
+        for(const k of ['slow','stun','haste','rage','armorBreak','weaken','mark','snare'])if(m[k])m[k]=Math.max(0,m[k]-dt);
         Object.assign(m,pathAt(s.path,m.d));
       }
       s.mobs.sort((a,b)=>b.d-a.d);
@@ -466,7 +543,7 @@
     fight(dt) {
       const s=this.s;
       for(const t of this.towers){
-        if(s.frozen[t.left]||s.frozen[t.right])continue;
+        if(t.disabled||t.def.support)continue;
         const c=t.clock;
         const rate=c.rapid?(t.def.skillStyle==='poem'?2:1/.65):1;
         c.rapid=Math.max(0,c.rapid-dt);c.wait=Math.max(0,c.wait-dt*rate);
@@ -474,22 +551,29 @@
         if(c.wait>0&&(!t.hero||c.skill>0))continue;
         const range=()=>s.mobs.filter(m=>alive(m)&&inside(t,m,t.range));
         const list=range();
-        if(!list.length)continue;
+        const awake=t.awake?.[2];
+        const global=awake==='path'||awake==='poet'||awake==='spring';
         const cast=t.hero&&!c.skill;
-        if(cast)this.castSkill(t,list);
-        if(!c.wait)this.attack(t,cast?range():list);
+        const scope=cast&&global?s.mobs.filter(alive):cast&&awake==='falcon'&&this.boss?[this.boss,...list.filter(m=>m.k!=='将')]:list;
+        if(cast&&scope.length)this.castSkill(t,scope);
+        if(!c.wait&&list.length)this.attack(t,cast?range():list);
       }
     }
     tick(dt=STEP) {
       const s=this.s;
       if(s.phase!=='fight')return;
-      s.time+=dt;
+      s.time+=dt;s.tactic=Math.max(0,s.tactic-dt);
       s.freeIn-=dt;if(s.freeIn<=0){s.food++;s.freeIn+=5;}
       s.spawnIn-=dt;
       if(s.time>=s.bossAt)this.spawn(true);
       else if(s.spawnIn<=0)this.spawn();
-      for(let i=0;i<FIELD;i++)if(s.frozen[i])s.frozen[i]=Math.max(0,s.frozen[i]-dt);
+      for(let i=0;i<FIELD;i++)if(s.frozen[i]){
+        s.frozen[i]=Math.max(0,s.frozen[i]-dt);
+        if(!s.frozen[i])this.pendingRefresh=true;
+      }
+      if(this.pendingRefresh){this.pendingRefresh=false;this.refreshField();}
       this.zones(dt);this.march(dt);this.fight(dt);
+      if(this.pendingRefresh){this.pendingRefresh=false;this.refreshField();}
       s.mobs=s.mobs.filter(m=>{
         if(!alive(m))return false;
         if(m.d<s.path.length-1)return true;
@@ -500,6 +584,6 @@
       if(!s.life){s.phase='ended';this.emit('lost',{});}
     }
   }
-  Object.assign(C,{kind,levelCost,token,mergeable,formation,validate,fresh,Game});
+  Object.assign(C,{kind,levelCost,token,mergeable,formation,validate,loadSave,fresh,Game});
   if(common)module.exports=C;
 })(globalThis);

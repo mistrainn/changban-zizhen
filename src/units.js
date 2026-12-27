@@ -3,13 +3,17 @@
   'use strict';
   const soldiers={
     刀:{title:'刀兵',style:'whirl',tag:'近身清群',atk:18,cd:.86,range:1.43,color:'#a73c26',
-      desc:'横扫目标周围 1.15 格。每第 3 次攻击扩大至 1.6 格，并使敌人流血 3 秒。'},
+      desc:'横扫目标周围 1.15 格。每第 3 次攻击扩大至 1.6 格，并使敌人流血 3 秒，期间无法接受军医治疗。'},
     枪:{title:'枪兵',style:'pierce',tag:'贯穿破甲',atk:14,cd:1.04,range:2.05,color:'#225e86',
       desc:'沿路贯穿最多 4 人，无视护甲并使护甲失效 2.4 秒。打护盾造成双倍伤害。'},
     弓:{title:'弓兵',style:'execute',tag:'远程收割',atk:9,cd:.64,range:3.25,color:'#14654d',
-      desc:'优先射击离阿斗最近的敌人。对生命低于 35% 的目标造成 2.4 倍伤害。'},
+      desc:'优先射击离阿斗最近的敌人。对生命低于 35% 的目标造成 2.4 倍伤害。标记目标 2 秒，后续友军伤害提高 15%。'},
     骑:{title:'骑兵',style:'charge',tag:'拦截快马',atk:12,cd:1.18,range:2.12,color:'#735584',
-      desc:'优先拦截疾兵。冲击前后 3 人，减速 45% 持续 1.8 秒，击退 0.24 格。'}
+      desc:'优先拦截疾兵。冲击前后 3 人，减速 45% 持续 1.8 秒，击退 0.24 格，打断疾驰。'},
+    索:{title:'绊马索',style:'rope',tag:'夹道布索',atk:0,cd:0,range:4,support:true,color:'#a06828',
+      desc:'隔着道路与同一行或列的另一名兵相连，最远 4 格。过索的敌人减速至少 55%，持续 2.4 秒。只拦截，不攻击。'},
+    谋:{title:'谋士',style:'advisor',tag:'协同增益',atk:0,cd:0,range:1.95,support:true,color:'#40599a',
+      desc:'周围 1.95 格内的兵将增加 20% 攻击和 15% 攻速。升星强化光环，只取最高星。自身不攻击。'}
   };
 
   function hero(style,atk,cd,range,skillName,skillCd,skillStyle,color,desc) {
@@ -35,7 +39,7 @@
     关羽:hero('sweep',39,1.04,2.03,'青龙偃月',7.2,'crescent','#14614a','横斩成群敌人。大范围挥刀造成 4.2 倍伤害，每击败一人额外获得 1 馒头。'),
     项羽:hero('smash',43,1.06,1.96,'力拔山兮',8,'quake','#953728','重击溅射。震地造成 4 倍伤害，击退周围敌军 2 格，令其减速 2 秒。')
   };
-  const basics=Object.keys(soldiers), names=Object.keys(heroes);
+  const basics=Object.keys(soldiers), frontline=basics.filter(k=>!soldiers[k].support), names=Object.keys(heroes);
   const glyphs=[...new Set(names.join(''))];
   const partners=Object.fromEntries(glyphs.map(k=>[k,names.filter(n=>n.includes(k))]));
 
@@ -48,6 +52,8 @@
     将:{name:'敌将',hp:440,speed:.86,armor:22,tenacity:.6,drop:18,harm:3,color:'#8f1f2e',desc:'击破后可为阿斗恢复 1 点体力。'}
   };
   const bosses=[
+    {name:'陆逊',skill:'blaze',tag:'火烧连营',cd:10.5,wind:2.4,hp:1.05,speed:.95,armor:14,
+      desc:'优先圈定共享武将最多的格子，读条后焚毁该格内的牌。把牌移到空位或从红圈内拖出去升星。'},
     {name:'吕布',skill:'lubu',tag:'无双冲锋',cd:6.8,wind:1.4,hp:1,speed:1.07,armor:12,
       desc:'蓄力后冲过 3.3 格，免控 2 秒。半血后行军加速 35%。'},
     {name:'董卓',skill:'dongzhuo',tag:'铁壁',cd:8.2,wind:1.45,hp:1.06,speed:.89,armor:65,
@@ -56,10 +62,14 @@
       desc:'召来两名疾兵与一名盾兵，附近军队行军速度提高 40%，持续 4 秒。'},
     {name:'司马懿',skill:'sima',tag:'霜封',cd:8.5,wind:1.8,hp:1,speed:.96,armor:20,
       desc:'锁定两个出战位置，蓄力后冻结地格 4.5 秒。预警时可移牌避开。'},
+    {name:'黄巢',skill:'riot',tag:'冲散阵形',cd:11.2,wind:2.6,hp:1,speed:1.03,armor:20,
+      desc:'圈出至多四个出战格，读条后让圈内的牌轮换位置。移出红圈能逃脱，空位不参与。'},
+    {name:'蚩尤',skill:'howl',tag:'震慑',cd:10,wind:2.5,hp:1.14,speed:.92,armor:25,
+      desc:'圈出至多一半高星阵位，最多四格。读条后圈内的牌下降一星，最低一星。及时移出高星牌。'},
     {name:'嬴政',skill:'qin',tag:'一统六合',cd:7.5,wind:1.5,hp:1.13,speed:.91,armor:28,
       desc:'周围小兵减伤 30%。吸收至多三名部下，每名恢复 7% 最大生命并永久加速 12%。'}
   ];
-  const data={soldiers,heroes,basics,names,glyphs,partners,foes,bosses};
+  const data={frontline,soldiers,heroes,basics,names,glyphs,partners,foes,bosses};
   if(typeof module!=='undefined'&&module.exports)module.exports=data;
   else Object.assign(root.Changban,data);
 })(globalThis);

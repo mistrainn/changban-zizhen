@@ -161,8 +161,9 @@ test('每个技能都由独立倒计时触发。检查蓄力、异能和真实�
     advance(g,.27);assert.equal(events.length,1);
   }
 });
-test('五位敌将都先预警再结算，冲锋、护盾、增援、封冻与吸收部下分别改变战局',()=>{
+test('战斗型敌将先预警再结算，冲锋、护盾、增援、封冻与吸收部下分别改变战局',()=>{
   for(const [idx,def] of C.bosses.entries()){
+    if(['blaze','howl','riot'].includes(def.skill))continue;
     const {g,s}=arena();
     s.bossId=idx;const m=g.spawn(true,null,2);m.bossCd=0;
     if(def.skill==='qin'){m.hp*=.4;g.spawn(false,'卒',2.2);}
@@ -186,4 +187,187 @@ test('中途保存保留整批抽牌随机序列、战斗计时和攻击结果�
   g.s.life=1;g.s.slots.fill(null);g.rebuild();g.s.mobs[0].d=g.s.path.length-1.001;
   g.tick();assert.equal(g.s.phase,'ended');const stop=clone(g.s);advance(g,1);assert.deepEqual(g.s,stop);
 });
+
+test('保留格跨批不变，影复制等级一致的字并保留原件，不能复制异星牌',()=>{
+  const g=new Game(133),s=g.s;
+  const held=s.slots[FIELD].id;
+  g.put(FIELD,C.STASH);g.recruit();
+  assert.equal(s.slots[C.STASH].id,held);
+  s.slots[FIELD]=token('影',++s.id);
+  s.slots[FIELD+1]=token('云',++s.id,2);
+  const before=clone(s);
+  assert.ok(g.put(FIELD,FIELD+1).error);assert.deepEqual(s,before);
+  s.slots[FIELD+2]=token('影',++s.id);
+  assert.equal(g.put(FIELD+2,FIELD).type,'merge');
+  assert.equal(g.put(FIELD,FIELD+1).type,'copy');
+  const [copy,src]=s.slots.slice(FIELD,FIELD+2);
+  assert.equal(copy.k,'云');assert.equal(copy.lv,2);assert.notEqual(copy.id,src.id);assert.ok(validate(s));
+});
+test('每局四种地块不占道路或初始阵位，宝藏只能开一次，山石不能铲，高台与聚灵改变实战参数',()=>{
+  for(let n=0;n<32;n++){
+    const g=new Game(75213*n+1),s=g.s;
+    assert.deepEqual(s.ground.filter(Boolean).sort(),['chest','focus','high','rock']);
+    s.ground.forEach((type,i)=>{if(type)assert.ok(!s.open[i]&&!g.road.has(i));});
+    const dig=type=>{
+      const i=s.ground.indexOf(type);s.slots[FIELD]=token('铲',++s.id);
+      return [i,g.put(FIELD,i)];
+    };
+    assert.ok(dig('rock')[1].error);assert.equal(s.slots[FIELD].k,'铲');
+    const cash=s.food,cd=s.tactic;
+    const [chest]=dig('chest');
+    assert.equal(s.food,cash+Math.floor(g.cost/2));assert.equal(s.tactic,cd-8);
+    s.slots[FIELD]=token('铲',++s.id);
+    assert.ok(g.put(FIELD,chest).error);
+    for(const type of ['high','focus']){
+      const [i]=dig(type);
+      s.slots[FIELD]=token('弓',++s.id);g.put(FIELD,i);
+      const t=g.byCell[i][0],d=C.soldiers.弓;
+      if(type==='high')assert.equal(t.range,d.range+.65);
+      else assert.equal(t.cd,d.cd/(s.field==='八卦阵'?2:1.35));
+    }
+    assert.ok(validate(s));
+  }
+});
+test('四将共字连成一营，羁绊独立生效，掐断中间枢纽后两翼失去连营和觉醒',()=>{
+  const pieces=[[2,'张'],[12,'飞',4],[11,'岳',4],[21,'云',4],[20,'赵']];
+  const team=rowOf(...pieces);
+  assert.equal(team.longest,4);
+  assert.ok(team.towers.every(t=>t.awake&&t.camp===4&&t.mult===1.28**3));
+  const zhao=team.towers.find(t=>t.k==='赵云');
+  assert.equal(zhao.awake[2],'path');
+  assert.equal(zhao.cd,C.heroes.赵云.cd/(1+.053*1.5)/1.25);
+  const halves=rowOf(...pieces.filter(p=>p[0]!==11));
+  assert.equal(halves.longest,1);
+  assert.equal(halves.towers.length,2);
+  assert.ok(halves.towers.every(t=>t.mult===1&&!t.awake));
+  assert.equal(halves.buffs[0].bond.name,'长坂同袍');
+  assert.equal(halves.towers.find(t=>t.k==='赵云').damage*1.28**3,zhao.damage);
+});
+test('谋士光环取最高星，绊马索在穿越道路时减速，撤去对岸的兵立即断索',()=>{
+  const base=rowOf([10,'弓'],[11,'谋',2],[20,'谋',3]);
+  const bow=base.byCell[10][0];assert.equal(bow.advice,3);
+  assert.ok(Math.abs(bow.damage-C.soldiers.弓.atk*1.32)<1e-9);
+  assert.equal(bow.cd,C.soldiers.弓.cd/(1.15+.08));
+  const g=new Game(241),s=g.s;
+  s.slots.fill(null);s.phase='fight';s.spawnIn=s.bossAt=999;
+  const [at,delta]=s.path.flatMap((n,j)=>[1,C.COLS].map(d=>[n,d,j]))
+    .find(([n,d,j])=>j>1&&C.near[n].includes(n-d)&&C.near[n].includes(n+d)&&g.onLand(n-d)&&g.onLand(n+d));
+  const a=at-delta,b=at+delta;
+  s.open[a]=s.open[b]=true;
+  s.slots[a]=token('索',++s.id);s.slots[b]=token('谋',++s.id);g.rebuild();
+  assert.equal(g.ready,false);assert.equal(g.ropes.length,1);
+  const m=g.spawn(false,'卒',s.path.indexOf(at)),start=m.d;
+  g.tick();assert.ok(m.snare>2&&m.d-start<m.speed*STEP*.5);
+  g.put(b,C.STASH);assert.equal(g.ropes.length,0);
+  const second=g.spawn(false,'卒',start);
+  g.tick();assert.equal(second.snare,0);
+});
+test('拆阵预警按地格索敌，移走可躲过火攻。轮换与降星不会销毁其他牌',()=>{
+  function warning(skill){
+    const g=new Game(254),s=g.s;
+    const mid=s.open.findIndex((v,i)=>g.onLand(i)&&C.near[i].some(j=>j<i&&g.onLand(j))&&C.forward(i).some(j=>g.onLand(j)));
+    const left=C.near[mid].find(i=>i<mid&&g.onLand(i)),right=C.forward(mid).find(i=>g.onLand(i));
+    s.slots.fill(null);
+    for(const [i,k] of [[mid,'白'],[left,'李'],[right,'起']]){
+      s.open[i]=true;s.slots[i]=token(k,++s.id,4);
+    }
+    s.phase='fight';s.spawnIn=999;g.rebuild();
+    s.bossId=C.bosses.findIndex(b=>b.skill===skill);
+    const boss=g.spawn(true);boss.hp=boss.max=1000000;boss.bossCd=0;
+    g.tick();
+    assert.ok(g.telegraph&&g.telegraph.prep>=2);
+    return {g,s,boss,mid,targets:boss.cells.slice()};
+  }
+  for(const evacuate of [false,true]){
+    const {g,s,boss,mid,targets}=warning('blaze');
+    assert.deepEqual(targets,[mid]);assert.equal(g.longest,2);
+    const original=s.slots[mid].id;
+    advance(g,1.9);assert.equal(s.slots[mid].id,original);
+    if(evacuate)g.put(mid,C.STASH);
+    advance(g,.6);
+    assert.equal(boss.prep,0);assert.equal(g.towers.length,0);
+    assert.equal(s.slots.some(v=>v?.id===original),evacuate);
+  }
+  for(const skill of ['riot','howl']){
+    const {g,s,targets}=warning(skill),before=clone(s.slots);
+    advance(g,2.8);
+    for(const [i,u] of s.slots.entries()){
+      if(!targets.includes(i)){assert.deepEqual(u,before[i]);continue;}
+      if(skill==='riot')assert.notEqual(u.id,before[i].id);
+      else assert.equal(u.lv,3);
+    }
+    if(skill==='riot')assert.deepEqual(targets.map(i=>s.slots[i].id).sort(),targets.map(i=>before[i].id).sort());
+  }
+});
+test('三种古战场战法真实改变战局，冷却内不能重复施放',()=>{
+  for(const field of Object.keys(C.battlefields)){
+    const {g,s,target}=arena();
+    s.slots.fill(null);s.field=field;s.tactic=0;g.rebuild();
+    const m=target(),hp=m.hp,d=m.d;
+    assert.equal(g.useTactic(),true);
+    assert.equal(g.useTactic(),false);
+    advance(g,1);
+    if(field==='官渡')assert.ok(m.hp<hp*.82&&m.hp>hp*.8);
+    if(field==='八卦阵')assert.ok(m.stun>1.9&&m.d===d);
+    if(field==='虎牢关')assert.equal(s.mobs.length,0);
+    assert.ok(s.tactic>0&&s.tactic<C.battlefields[field].cd);
+  }
+});
+test('双七星赵云能攻击原射程之外的敌军，单边未满星时不会全图触发',()=>{
+  for(const level of [6,7]){
+    const {g,s,i,j}=arena('赵云');
+    s.slots[i].lv=level;s.slots[j].lv=7;g.rebuild();
+    const t=g.towers[0];t.clock.skill=0;
+    const d=s.path.findIndex(n=>dist2(point(n),t)>(t.range+1)**2);
+    assert.ok(d>=0);
+    const m=g.spawn(false,'卒',d);
+    m.hp=m.max=10000;
+    g.tick();assert.equal(m.hp<m.max,level===7);
+    assert.equal(!!t.awake,level===7);
+  }
+});
+test('旧局升级保留阵位、随机序列和敌将身份，已全部开地的战局不丢牌',()=>{
+  const g=new Game(716);
+  g.start();g.s.bossId=C.bosses.findIndex(b=>b.skill==='qin');g.spawn(true);
+  const old=clone(g.s);
+  old.ver=4;old.slots.pop();old.bossId=0;
+  delete old.field;delete old.ground;delete old.tactic;
+  for(const m of old.mobs){
+    if(m.k==='将')m.boss=4;
+    for(const k of ['snare','ropeSlow','mark','fireLeft','fireRate'])delete m[k];
+  }
+  const before=clone(old),s=C.loadSave(old);
+  assert.ok(validate(s));assert.deepEqual(old,before);
+  assert.equal(C.bosses[s.bossId].skill,'lubu');
+  assert.equal(C.bosses[s.mobs.find(m=>m.k==='将').boss].skill,'qin');
+  assert.deepEqual(s.slots,[...old.slots,null]);
+  for(const k of ['open','path','drawRng','enemyRng','time','food'])assert.deepEqual(s[k],old[k]);
+  assert.equal(s.ground.filter(Boolean).length,4);
+  assert.ok(s.ground.every((v,i)=>!v||!s.open[i]));
+  assert.deepEqual(C.loadSave(old),s);
+  assert.equal(C.loadSave(s),s);
+  const full=C.loadSave({...old,open:old.open.map((_,i)=>!old.path.includes(i))});
+  assert.deepEqual(full.ground,Array(FIELD).fill(''));
+  assert.ok(validate(full));
+  assert.equal(C.loadSave({...old,bossId:7}),null);
+  assert.equal(C.loadSave({...old,path:[]}),null);
+});
+
+test('部署时首页、脚本、字体和样式的版本号与包和锁文件一致，资源均存在',()=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+  const {version}=require('../package.json'),lock=require('../package-lock.json');
+  const html=read('index.html');
+  assert.equal(lock.version,version);
+  assert.equal(lock.packages[''].version,version);
+  assert.equal(html.match(/name="application-version" content="([^"]+)"/)?.[1],version);
+  const refs=[...html.matchAll(/(?:href|src)="([^"?]+\.(?:css|js))([^"]*)"/g),
+    ...read('style.css').matchAll(/url\(['"]?([^?'"]+\.woff2)([^'")]*)['"]?\)/g)];
+  for(const end of ['.js','.css','.woff2'])assert.ok(refs.some(([,file])=>file.endsWith(end)));
+  for(const [,file,query] of refs){
+    assert.equal(query,'?v='+version,file);
+    assert.ok(fs.statSync(path.join(__dirname,'..',file)).size>0,file);
+  }
+});
+
 console.log('全部通过，共 '+count+' 组。');

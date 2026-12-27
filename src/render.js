@@ -135,7 +135,34 @@
       if(this.fx.length>110)this.fx.shift();
     }
     event(ev,p,numbers) {
-      if(ev==='attack') {
+      if(ev==='formation'){
+        const {group=[],newBonds,awakened}=p;
+        for(const t of group){
+          if(t.camp>=2)this.add('ring',xy(t),.55,{color:'#18745b',span:59});
+        }
+        for(const {bond,from,to} of newBonds){
+          this.add('dashLine',xy(from),.86,{to:xy(to),color:'#c66319'});
+          const pt=xy({x:(from.x+to.x)/2,y:(from.y+to.y)/2});
+          this.add('skillTag',pt,1.28,{text:bond.name});
+        }
+        for(const t of awakened){
+          this.add('pillar',xy(t),.61,{});
+          this.add('ring',xy(t),.88,{color:'#8b4599',span:120});
+          this.bursts(xy(t),18,'#9564ac');
+        }
+        if(group.length>1&&!newBonds.length)this.add('skillTag',xy(group[0]),1,{text:'连营 ×'+group.length});
+      }else if(ev==='copy'){
+        if(p.a<FIELD||p.b<FIELD)this.add('ring',at(p.a<FIELD?p.a:p.b),.52,{color:'#755198',span:69});
+      }else if(ev==='echo'){
+        this.add('dashTrail',xy(p.t),.32,{pts:[xy(p.t),...p.targets.map(xy)],color:'#874fa6'});
+      }else if(ev==='tactic'){
+        this.add('skillTag',{x:W/2,y:H*.34},1,{text:p.field+' · '+p.name});
+        const color=p.field==='官渡'?'#b93422':p.field==='八卦阵'?'#187075':'#a45814';
+        this.add('dashTrail',at(this.game.s.path[0]),.65,{pts:this.game.s.path.map(at),color});
+        for(const m of p.targets.slice(0,12))this.add('ring',xy(m),.43,{color,span:55});
+      }else if(ev==='snare'){
+        this.add('ring',xy(p.m),.31,{color:'#215493',span:35});
+      }else if(ev==='attack') {
         const {t,targets,special}=p;
         const src=xy(t),a=t.def.style,cut=['whirl','sweep','roar','smash'].includes(a);
         const type=cut?'slash':['arrow','execute','hunt'].includes(a)?'arrow':'stab';
@@ -201,7 +228,15 @@
       } else if(ev==='bossSkill') {
         const b=p.boss,pt=xy(b);
         this.add('skillTag',pt,1.1,{text:p.name,bad:true});
-        if(p.skill==='lubu'&&!p.prep) {
+        if(['blaze','riot','howl'].includes(p.skill)){
+          for(const i of p.cells){
+            const target=at(i);
+            this.add('dashLine',pt,.36,{to:target,color:'#9f2316'});
+            if(p.skill==='blaze')this.add('pillar',target,.44,{});
+            this.add('ring',target,.5,{color:'#be2e15',span:70});
+            this.bursts(target,12,'#b82412');
+          }
+        } else if(p.skill==='lubu'&&!p.prep) {
           this.add('dashLine',xy(p.from),.42,{to:xy(p.to),color:'#d9331f'});
           if(!this.reduced) this.shake=.2;
         } else if(p.skill==='dongzhuo') {
@@ -255,6 +290,20 @@
         c.restore();
       }
     }
+    drawRopes(c) {
+      for(const rope of this.game.ropes) {
+        const a=at(rope.start),b=at(rope.end);
+        const dx=Math.sign(b.x-a.x)*37,dy=Math.sign(b.y-a.y)*37;
+        c.save();
+        line(c,a.x+dx,a.y+dy,b.x-dx,b.y-dy,'#623415',6);
+        c.setLineDash([5,5]);
+        line(c,a.x+dx,a.y+dy,b.x-dx,b.y-dy,'#ffd175',3);
+        c.restore();
+        for(const j of rope.crossing){
+          const p=at(this.game.s.path[j]);circle(c,p.x,p.y,6,'#c17839','#fff6c3',2);
+        }
+      }
+    }
     drawWarnings(c) {
       const s=this.game.s;
       for(const boss of s.mobs){
@@ -301,7 +350,9 @@
         if (m.k==='盾')circle(c,0,0,r-5,null,'#d4bc7a',1.8);
       }
       text(c,0,1,k,boss?(k.length===3?24:31):33,'#fff4cf');
-      if(m.burn>0)circle(c,0,0,r+5,null,'#f8752c',4);
+      if(m.snare)circle(c,0,0,r+7,null,'#2c7fbf',4);
+      if(m.mark)circle(c,0,r+6,4,'#da940b','#fff4a9',1);
+      if(m.burn>0||m.fireLeft>0)circle(c,0,0,r+5,null,'#f8752c',4);
       if(m.stun>0)text(c,0,-r-20,'晕',22,'#fff385','#682c17');
       else if(m.armorBreak>0)text(c,0,-r-20,'破',20,'#ffd270','#5c2610');
       if(m.hp<m.max||m.shield>0||boss) {
@@ -395,8 +446,8 @@
         const mag=this.shake*22;
         c.translate((Math.random()-.5)*mag,(Math.random()-.5)*mag);
       }
+      this.drawRopes(c);
       this.drawZones(c);
-      this.drawWarnings(c);
       for (let n=s.mobs.length-1;n>=0;n--)this.enemy(c,s.mobs[n]);
       for(const f of this.fx) {
         const r=Math.min(1,f.t/f.d);
@@ -410,6 +461,7 @@
         c.globalAlpha=Math.min(1,(p.ttl-u)*9);circle(c,p.x+p.vx*u,p.y+p.vy*u+190*u*u,p.r,p.color);p.t+=dt;
       }
       c.globalAlpha=1;
+      this.drawWarnings(c);
       c.restore();
       this.particles=this.particles.filter(p=>p.t<p.ttl);
       for(const [id,start] of this.damaged)if(this.t-start>.09)this.damaged.delete(id);

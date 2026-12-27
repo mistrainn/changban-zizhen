@@ -1,4 +1,4 @@
-@font-face{font-family:Zhen;src:url('assets/brush.woff2?v=4') format('woff2');font-display:swap;font-weight:100 1000}
+@font-face{font-family:Zhen;src:url('assets/brush.woff2?v=1.1.0') format('woff2');font-display:swap;font-weight:100 1000}
 :root{
   --ink:#21332c;--tide:#18564b;--rust:#a33020;--brown:#80582d;--muted:#736b59;
   --paper:#f5efdc;--stroke:#9d86585e;--gold:#c59643;
@@ -287,3 +287,56 @@ nav button svg{width:1.23em;height:1.23em}
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* 新阵势只用小印、阵线和颜色，给棋子、路径和瞄准圈留出空间。 */
+#bench{grid-template-columns:repeat(6,1fr);gap:calc(.082*var(--p))}
+#bench .slot{font-size:calc((var(--rail) - .41*var(--p))/6)}
+#bench .slot.stash{box-shadow:inset 0 0 0 1px #ffdc80b3;background:#f6be6314}
+#bench .stash.voided:before{content:"留";border:0;transform:none;width:auto;height:auto;color:#edd39d90;font:.51em/1 var(--brush)}
+#bench .stash:not(.voided):before{content:"留";position:absolute;top:-.35em;right:-.1em;font:.23em/1 var(--brush);z-index:3;padding:.13em .22em;background:#a1371e;color:#ffe8bc;border-radius:2px}
+.piece.shadow{--paint:#554793;--face:#d6cff1;border-color:#5b437f}
+.slot[data-ground=rock]{background:repeating-linear-gradient(130deg,#58473113 0 2px,transparent 2px 5px),#b6ac9399}
+.slot[data-ground=rock] .earth,.slot[data-ground=rock] .dig,.slot[data-ground]:not([data-ground=""]) .earth{display:none}
+.landmark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:1px solid currentColor;color:#614e37;line-height:1;
+  border-radius:22%;background:#e1d5b694;font:.38em/1 var(--brush);padding:.13em;box-shadow:0 1px 1px #896f4533}
+.slot[data-ground=high] .landmark{color:#336446;background:#e0edc6}
+.slot[data-ground=focus] .landmark{color:#30607d;background:#d3e8eb}
+.slot[data-ground=chest] .landmark{color:#965021;background:#ffda82}
+.slot.opened .landmark,.slot.diggable .landmark{left:17%;top:17%;font-size:max(.195em,8px);padding:.07em;z-index:3}
+.slot.supported .piece:before{border-color:#39388d;opacity:1;border-style:dashed}
+.slot.divine .piece{box-shadow:0 0 0 .03em #e8ac2e,0 0 .2em #ffffc0,inset 0 .01em .13em #fffcc6}
+.slot.blessed .word.awake:before{border-color:#9f1d0c;opacity:.82}
+.bond.chain{background:#15614d;border-color:#b3efd1}
+.bond.chain:after{content:"";position:absolute;width:.4em;height:.07em;background:#40896f;z-index:-1;box-shadow:0 0 0 1px #f4e0a7;pointer-events:none}
+.bond.chain.vertical:after{rotate:90deg;width:.34em}
+.slot.join-down .rank{left:4%}
+.bond:before{content:attr(data-king)}
+.bond.sealed{filter:grayscale(.85);opacity:.6}
+.bond.ascended{background:#673792;border-color:#fff1b9;box-shadow:0 0 .12em .035em #ffecab}
+.spec .bonus{font-size:.92em;font-weight:600;color:#8d4022;margin:.45em 0 0}
+#lineup{gap:.46em;justify-content:space-between}
+#stat{font-size:.93em;white-space:nowrap}
+#undo{margin-left:0;padding:.43em .48em}
+#tactic{gap:.46em;line-height:1.3;padding:.53em .55em;background:#102920b5;color:#f1db9b;
+  border:1px solid #ffda864a;border-radius:.35em;overflow:hidden;font-size:.91em}
+#tactic b{color:#d7e5d9;font-size:.95em}
+#tactic i{position:absolute;bottom:0;left:0;width:100%;height:3px;background:#d7ab53;transform:scaleX(var(--charge,0));transform-origin:left}
+#tactic.available{color:#573408;background:#ffd775;box-shadow:0 0 1em #e8b23a30}
+#tactic.available b{font-weight:bold;color:#573408}
+#speed.caution span{color:#ffe399;font-size:.91em;white-space:nowrap}
+#speed.caution button.on{color:#ffe399;background:transparent}
+#speed.caution [data-rate="1"]{background:#a33424;color:white}
+@media(max-aspect-ratio:6/5){
+  #bench{gap:calc(.16*var(--p))}
+  #bench .slot{font-size:calc((var(--rail) - .8*var(--p))/6)}
+  #tactic{font-size:1em;min-height:2.4em}
+  #undo{padding:.45em .68em}
+}
+@media(min-aspect-ratio:6/5) and (max-height:540px){
+  #tactic{padding:.5em .3em;font-size:.83em}
+  #stat{font-size:.83em}
+  #undo{padding:.37em}
+}
+
+.bond.chain:before{background:inherit;z-index:1;border-radius:50%;padding:.13em}
+.bond.chain i{z-index:2}

@@ -31,4 +31,10 @@ npx wrangler login
 npm run deploy
 ```
 
-`wrangler.jsonc` 中的项目名须与 Cloudflare 一致。静态资源目录为仓库根目录，`.assetsignore` 排除开发文件。不要把本地凭据、存档或临时文件放入发布目录。若需回滚，在 Workers 部署记录中选择先前正常的版本，再同步修正生产分支。
+`wrangler.jsonc` 中的项目名须与 Cloudflare 一致。静态资源目录为仓库根目录，`.assetsignore` 排除开发文件。不要把本地凭据、存档或临时文件放入发布目录。
+
+## 发布与回退
+
+- `v1.0.0` 标记扩展前的生产提交，`v1.1.0` 标记连营版合并提交。发布前同步更新 `package.json`、`package-lock.json`、首页版本和静态资源的 `?v=`，运行 `npm test` 后将 `main` 和版本标签一起推送。
+- 上线后打开生产域名，在「设置与存档」核对版本号。连营版从旧存档读取副本，原数据仍留在原浏览器。回退至旧版后只能继续旧版的进度。
+- 需要紧急回退时，可在 Cloudflare Workers 部署记录中恢复上一版。若要从仓库撤回此次合并，在干净且已同步的 `main` 上执行 `git revert -m 1 v1.1.0`，测试后推送 `main`。保留原有标签和提交历史。
