@@ -79,10 +79,25 @@
     return path.length===road.size&&path.every((i,k)=>Number.isInteger(i)&&i>=0&&i<FIELD&&
       (!k||near[i].includes(path[k-1]))&&near[i].filter(j=>road.has(j)).length===(k===0||k===path.length-1?1:2));
   }
+  // 共用首字与末字各有一条延伸方向，且刚成将时就能覆盖至少三格道路。
+  function openingPairs(path,{road,land}) {
+    const result=[];
+    for(const i of land){
+      const next=forward(i).filter(n=>!road.has(n));
+      if(next.length<2)continue;
+      for(const j of next){
+        if(!near[j].some(n=>n<j&&n!==i&&!road.has(n)))continue;
+        const a=point(i),b=point(j),mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+        if(path.filter(k=>dist2(mid,point(k))<=1.9**2).length>=3)result.push([i,j]);
+      }
+    }
+    return result;
+  }
   function validConstraints(path) {
     if(path.length<35||path.length>43||!connected(path)||!border(path[0])||!border(path.at(-1)))return false;
-    const {edge,gold,turns,b22,b23}=mapStats(path);
-    return turns>=10&&edge.length>=32&&edge.length<=49&&gold.length>=12&&gold.length<=24&&b22>=3&&b23>=1;
+    const stats=mapStats(path),{edge,gold,turns,b22,b23}=stats;
+    return turns>=10&&edge.length>=32&&edge.length<=49&&gold.length>=12&&gold.length<=24&&
+      b22>=3&&b23>=1&&openingPairs(path,stats).length>0;
   }
   // 有界搜索，允许贴边绕行，禁止自交、捷径和死循环。保底路线也遵守同一套约束。
   const fallback=[50,51,61,71,72,82,83,84,85,75,65,66,56,57,58,48,38,39,29,19,18,17,7,6,5,15,14,24,34,44,43,42,32,22,21,20,10,0,1,2];
@@ -120,13 +135,8 @@
   }
   const forward=i=>near[i].filter(j=>j>i);
   function newMap(random) {
-    const path=route(random),{edge,land,road}=mapStats(path),open=Array(FIELD).fill(false);
-    const openings=land.flatMap(i=>forward(i).filter(j=>!road.has(j)).map(j=>[i,j]));
-    const options=openings.filter(([i,j])=>{
-      const a=point(i),b=point(j),mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
-      return path.filter(k=>dist2(mid,point(k))<=1.9**2).length>=3;
-    });
-    const starts=pick(options.length?options:openings,random).slice();
+    const path=route(random),stats=mapStats(path),{edge,road}=stats,open=Array(FIELD).fill(false);
+    const starts=pick(openingPairs(path,stats),random).slice();
     const available=i=>!starts.includes(i)&&!near[i].some(j=>starts.includes(j));
     const first=shuffle(edge.filter(i=>near[i].some(j=>road.has(j)&&path.indexOf(j)<path.length*.58)),random);
     const want=random()<.5?6:7;

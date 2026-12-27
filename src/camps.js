@@ -4,6 +4,7 @@
   const common=typeof module!=='undefined'&&module.exports;
   const F=common?require('./field.js'):root.Changban;
   const {FIELD,COLS,MAX_STAR,point,near,row,pick,shuffle,mapStats,dist2}=F;
+  const HUB_STAR=3;
   const terrain={
     high:{mark:'高',title:'高台',desc:'在这里的兵将射程增加 0.65 格。武将有一字落在这里即可。'},
     focus:{mark:'灵',title:'聚灵',desc:'攻击速度提高 35%，技能充能速度提高 20%。八卦阵中攻击速度改为翻倍。'},
@@ -11,9 +12,9 @@
     chest:{mark:'宝',title:'藏宝格',desc:'开挖后获得当前换牌价格一半的馒头，并减少 8 秒战法冷却。此后可正常布阵。'}
   };
   const battlefields={
-    官渡:{name:'火攻',cd:42,passive:'每击破 10 名敌军，再得 3 个馒头。',effect:'点燃整条路线，在 4 秒内烧掉普通敌人最大生命的 75%，敌将为 14%。'},
+    官渡:{name:'火攻',cd:42,passive:'每击破 10 名敌军，再得 2 个馒头。',effect:'点燃整条路线，在 4 秒内烧掉普通敌人最大生命的 75%，敌将为 14%。'},
     八卦阵:{name:'定军',cd:39,passive:'聚灵格上的兵将攻速翻倍。',effect:'解除封冻、打断所有敌将读条，并使全体敌人停步 3 秒。'},
-    虎牢关:{name:'落石',cd:48,passive:'兵将对敌将造成的伤害提高 25%。',effect:'击溃最靠前的 6 名普通敌人，另对场上每位敌将造成 18% 最大生命的伤害。'}
+    虎牢关:{name:'落石',cd:45,passive:'兵将对敌将造成的伤害提高 25%。',effect:'击溃最靠前的 7 名普通敌人，另对场上每位敌将造成 18% 最大生命的伤害。'}
   };
   const bonds=[
     ['长坂同袍','赵云','张飞','两人攻速提高 25%',t=>t.cd/=1.25],
@@ -46,8 +47,13 @@
     const ground=Array(FIELD).fill('');
     function place(type,preferred) {
       const free=i=>!open[i]&&!ground[i];
-      const pool=preferred.filter(free);
-      const i=pick(pool.length?pool:land.filter(free),random);
+      let pool=preferred.filter(free);
+      if(!pool.length&&type==='rock'){
+        const pair=map.starts?.slice(0,2)||[];
+        pool=land.filter(i=>free(i)&&!gold.includes(i)&&!near[i].some(j=>open[j]));
+        if(!pool.length)pool=land.filter(i=>free(i)&&!gold.includes(i)&&!near[i].some(j=>pair.includes(j)));
+      }else if(!pool.length)pool=land.filter(free);
+      const i=pick(pool,random);
       // 从旧局升级时可能已挖完所有空地。
       if(i!==undefined)ground[i]=type;
     }
@@ -76,8 +82,8 @@
       for(const v of team){
         v.camp=team.length;v.mult=mult;v.damage*=mult;
         const ends=[v.left,v.right];
-        const hub=ends.some(i=>slots[i].lv>=4&&new Set(byCell[i].filter(u=>u.hero&&!u.disabled).map(u=>u.k)).size>=2);
-        if(hub||ends.every(i=>slots[i].lv===MAX_STAR)){
+        v.hubs=ends.filter(i=>new Set(byCell[i].filter(u=>u.hero&&!u.disabled).map(u=>u.k)).size>=2);
+        if(v.hubs.some(i=>slots[i].lv>=HUB_STAR)||ends.every(i=>slots[i].lv===MAX_STAR)){
           v.awake=awakening(v);
           v.skillCd*=.8;
         }
@@ -113,7 +119,7 @@
     const live=new Set(),buffs=[],advisors=[];
     for(const t of towers) {
       t.disabled=!!(frozen[t.left]||frozen[t.right]);
-      t.bonds=[];t.camp=1;t.mult=1;t.vsBoss=field==='虎牢关'?1.25:1;
+      t.bonds=[];t.hubs=[];t.camp=1;t.mult=1;t.vsBoss=field==='虎牢关'?1.25:1;
       t.ground=[...new Set([ground[t.left],ground[t.right]].filter(Boolean))];
       if(t.ground.includes('high'))t.range+=.65;
       if(t.ground.includes('focus')){t.cd/=field==='八卦阵'?2:1.35;t.skillCd/=1.2;}
@@ -157,8 +163,13 @@
     }
     return skill==='sima'?cells.slice(0,2):[];
   }
+  // 预警跟踪地格。目标换走后，界面与结算都对同一批仍会受损的牌作判断。
+  function atRisk(slots,skill,targets) {
+    const occupied=targets.filter(i=>slots[i]&&(skill!=='howl'||slots[i].lv>1));
+    return skill==='riot'&&occupied.length<2?[]:occupied;
+  }
   function disrupt(game,skill,targets) {
-    const s=game.s,cells=targets.filter(i=>s.slots[i]);
+    const s=game.s,cells=atRisk(s.slots,skill,targets);
     if(skill==='blaze'){
       for(const i of cells)s.slots[i]=null;
     }else if(skill==='riot'&&cells.length>1){
@@ -187,16 +198,16 @@
       }
       game.refreshField();
     }else{
-      let left=6;
+      let left=7;
       for(const m of targets){
-        if(m.k==='将')game.damageMob(m,m.max*.18,null,true);
+        if(m.k==='将')game.damageByLife(m,m.max*.18);
         else if(left>0){left--;game.damageMob(m,0,null,true,1,true);}
       }
       s.mobs=s.mobs.filter(m=>m.hp>0);
     }
     game.emit('tactic',{targets,name:def.name,field:s.field});return true;
   }
-  const camps={terrain,battlefields,generate,evaluate,targetCells,disrupt,useTactic,bonds};
+  const camps={HUB_STAR,terrain,battlefields,generate,evaluate,targetCells,atRisk,disrupt,useTactic,bonds};
   if(common)module.exports=camps;
   else Object.assign(root.Changban,camps);
 })(globalThis);
