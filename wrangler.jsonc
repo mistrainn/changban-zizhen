@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // 必须与 Cloudflare 后台的 Worker 名称保持一致（连接 GitHub 时默认取仓库名）
+  "name": "changban-zizhen",
+  "compatibility_date": "2026-12-27",
+  // 纯静态站点：不配置 main，不运行 Worker 脚本，静态资源请求免费且不限量
+  "assets": {
+    "directory": "./"
+  }
+}

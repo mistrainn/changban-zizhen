@@ -1,0 +1,14 @@
+{
+  "name": "changban-zizhen",
+  "version": "1.0.0",
+  "private": true,
+  "description": "长坂字阵 · 赵云与阿斗 —— 纯静态随机无尽塔防网页游戏",
+  "scripts": {
+    "test": "node tests/rules.test.cjs",
+    "preview": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

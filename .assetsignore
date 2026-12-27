@@ -1,0 +1,12 @@
+# 只发布游戏运行所需的静态文件，其余仓库文件不对外公开
+.git
+.gitignore
+.assetsignore
+.wrangler
+node_modules
+tests/
+package.json
+package-lock.json
+wrangler.jsonc
+README.md
+.DS_Store
