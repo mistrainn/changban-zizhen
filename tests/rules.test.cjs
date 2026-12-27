@@ -31,8 +31,10 @@ function arena(name='张飞',onEvent=()=>{}){
 }
 test('可复现的随机路线无岔路，黄金格有上下界，开局有且只有一处连位',()=>{
   const paths=new Set(),arrangements=new Set(),directions=new Set();
-  for(let seed=1;seed<=90;seed++){
-    const g=new Game(seed*123311),s=g.s;
+  // 这些地图曾出现双格只有一侧能延伸，或山石落在黄金格。
+  const regressions=[3213607896,3206807347,2488167930,2549901537,3604058741,712896200];
+  for(const seed of [...regressions,...Array.from({length:90},(_,i)=>(i+1)*123311)]){
+    const g=new Game(seed),s=g.s;
     assert.ok(validate(s));
     assert.ok(s.path.length>=35&&s.path.length<=43);
     assert.equal(new Set(s.path).size,s.path.length);
@@ -45,8 +47,14 @@ test('可复现的随机路线无岔路，黄金格有上下界，开局有且�
     }
     const gold=C.near.filter((_,i)=>!g.road.has(i)&&degree(i)>0&&s.path.filter(j=>dist2(point(i),point(j))<=2).length>=4);
     assert.ok(gold.length>=12&&gold.length<=24);
+    assert.ok(!gold.includes(s.ground.indexOf('rock')));
     const pairs=s.open.flatMap((open,i)=>open?C.forward(i).filter(j=>s.open[j]).map(j=>j-i):[]);
     assert.equal(pairs.length,1);directions.add(pairs[0]);
+    const left=s.open.findIndex((v,i)=>v&&C.forward(i).some(j=>s.open[j]));
+    const right=left+pairs[0],a=point(left),b=point(right);
+    assert.ok(s.path.filter(n=>dist2(point(n),{x:(a.x+b.x)/2,y:(a.y+b.y)/2})<=1.9**2).length>=3);
+    assert.ok(C.forward(left).some(j=>j!==right&&g.onLand(j)&&!s.open[j]),'首字的另一出口可挖');
+    assert.ok(C.near[right].some(j=>j<right&&j!==left&&g.onLand(j)&&!s.open[j]),'末字的另一入口可挖');
     assert.ok(g.towers.length===2&&g.towers.every(t=>t.coverage.length>0));
     paths.add(s.path.join(','));arrangements.add(s.open.map(Number).join(''));
   }
@@ -326,6 +334,132 @@ test('双七星赵云能攻击原射程之外的敌军，单边未满星时不�
     assert.equal(!!t.awake,level===7);
   }
 });
+test('敌军生命持续增长，6 至 11 分钟增幅收缓，13 分钟后重新加压，换牌价格逐次上涨',()=>{
+  const g=new Game(39),s=g.s,hp=[];
+  for(let n=0;n<=25;n++){
+    s.time=60*n;
+    hp.push(g.spawn(false,'卒').max);
+    if(n)assert.ok(hp[n]>hp[n-1]);
+    s.bossId=C.bosses.findIndex(b=>b.skill==='lubu');
+    const m=g.spawn(true);
+    assert.equal(m.max,Math.round(C.foes.将.hp*C.growthAt(s.time,true)));
+    assert.ok(m.tenacity>=C.foes.将.tenacity&&m.tenacity<.8);
+  }
+  assert.ok(hp[11]/hp[8]<hp[6]/hp[3]);
+  assert.ok(hp[16]/hp[13]>hp[11]/hp[8]);
+  for(let d=0;d<150;d++)assert.ok(C.levelCost(d+1)>C.levelCost(d));
+  assert.equal(C.levelCost(10),42);
+  assert.ok(C.levelCost(30)-C.levelCost(20)<C.levelCost(10)-C.levelCost(0));
+});
+test('中后期只提高字牌品质，保持初期单星和兵牌、铲子供给，读档复现同一批牌',()=>{
+  for(const time of [90,480]){
+    const {g,s}=arena('李白');
+    s.time=time;s.food=3000000;
+    const h=new Game(1,()=>{},clone(s));
+    let glyphs=0,stars=0,tools=0;
+    for(let n=0;n<380;n++){
+      assert.equal(g.recruit(),'');assert.equal(h.recruit(),'');
+      const batch=s.slots.slice(FIELD,FIELD+PACK);
+      assert.deepEqual(batch,h.s.slots.slice(FIELD,FIELD+PACK));
+      for(const u of batch){
+        if(C.kind(u.k)==='glyph'){glyphs++;if(u.lv===2)stars++;}
+        else {assert.equal(u.lv,1);if(u.k===TOOL)tools++;}
+      }
+    }
+    assert.ok(tools>=190&&tools<=360);
+    assert.ok(glyphs>=230&&glyphs<=390);
+    if(time===90)assert.equal(stars,0);
+    else assert.ok(stars/glyphs>.19&&stars/glyphs<.36);
+  }
+});
+test('三星共享字只觉醒不同的同时在场武将，拆开、降星和封格即时撤销',()=>{
+  const same=rowOf([10,'张',3],[11,'飞'],[20,'飞']);
+  assert.equal(same.longest,2);assert.ok(same.towers.every(t=>!t.awake));
+  const g=new Game(922),s=g.s;
+  const i=s.open.findIndex((v,i)=>v&&C.forward(i).some(j=>s.open[j]));
+  const [a,b]=C.forward(i);
+  s.slots.fill(null);s.open[b]=s.open[a]=true;
+  for(const [j,k,lv] of [[i,'岳',2],[a,'飞',1],[b,'云',1],[FIELD,'岳',2]])s.slots[j]=token(k,++s.id,lv);
+  g.rebuild();
+  assert.equal(g.longest,2);assert.ok(g.towers.every(t=>!t.awake));
+  assert.equal(g.put(FIELD,i).type,'merge');
+  assert.equal(s.slots[i].lv,3);assert.ok(g.towers.every(t=>t.awake));
+  C.disrupt(g,'sima',[b]);assert.ok(g.towers.every(t=>!t.awake));
+  s.frozen[b]=0;g.rebuild();assert.ok(g.towers.every(t=>t.awake));
+  g.put(b,C.STASH);assert.equal(g.longest,1);assert.equal(g.towers[0].awake,undefined);
+  g.put(C.STASH,b);C.disrupt(g,'howl',[i]);assert.ok(g.towers.every(t=>!t.awake));
+});
+test('第二支连营也能获得正确反馈，战报只记录真正参战过的阵势并随存档恢复',()=>{
+  const events=[],g=new Game(424242,(event,p)=>{if(event==='formation')events.push(p);});
+  const s=g.s;
+  const corners=C.mapStats(s.path).land.filter(i=>g.onLand(i)&&C.forward(i).filter(j=>g.onLand(j)).length===2);
+  const a=corners[0],b=corners.find(i=>dist2(point(a),point(i))>16);
+  const [p,q]=C.forward(a),[x,y]=C.forward(b);
+  s.slots.fill(null);
+  for(const [i,k] of [[a,'岳'],[p,'云'],[q,'飞'],[b,'李'],[x,'靖'],[FIELD,'白']]){
+    if(i<FIELD)s.open[i]=true;
+    s.slots[i]=token(k,++s.id,i===b?3:1);
+  }
+  s.open[y]=true;g.rebuild();
+  assert.equal(g.put(FIELD,y).type,'move');
+  assert.equal(events.length,1);
+  assert.deepEqual(events[0].group.map(t=>t.k).sort(),['李白','李靖'].sort());
+  assert.equal(s.peakCamp,0);assert.equal(s.peakAwake,0);
+  g.put(y,FIELD);assert.ok(g.start());g.tick();
+  assert.equal(s.peakCamp,2);assert.equal(s.peakAwake,0);
+  g.put(FIELD,y);g.tick();
+  assert.equal(s.peakAwake,2);
+  g.put(y,FIELD);g.tick();
+  const restored=new Game(1,()=>{},clone(s));
+  assert.equal(restored.s.peakAwake,2);
+  assert.equal(restored.awakeCount,0);
+  assert.ok(!validate({...s,peakAwake:'2'}));
+});
+test('撤空红圈、只留下单张洗牌目标或一星降星目标后均显示安全，换入其他牌仍会中招',()=>{
+  const g=new Game(14),s=g.s;
+  const [a,b]=s.open.flatMap((v,i)=>v?[i]:[]).slice(0,2);
+  s.slots[a]=token('弓',++s.id);s.slots[b]=null;
+  assert.deepEqual(C.atRisk(s.slots,'riot',[a,b]),[]);
+  assert.deepEqual(C.atRisk(s.slots,'howl',[a]),[]);
+  assert.deepEqual(C.atRisk(s.slots,'blaze',[b]),[]);
+  s.slots[b]=token('刀',++s.id,3);
+  assert.deepEqual(C.atRisk(s.slots,'riot',[a,b]),[a,b]);
+  assert.deepEqual(C.atRisk(s.slots,'howl',[a,b]),[b]);
+  C.disrupt(g,'howl',[a,b]);assert.equal(s.slots[b].lv,2);
+  C.disrupt(g,'blaze',[b]);assert.equal(s.slots[b],null);
+});
+test('春雨会推进异名将领的技能，不会通过多个杜甫互相刷新',()=>{
+  const {g,s,target}=arena('杜甫');
+  const pairs=[];
+  for(let i=0;i<FIELD&&pairs.length<2;i++)if(g.onLand(i)&&!s.slots[i]){
+    const j=C.forward(i).find(v=>g.onLand(v)&&!s.slots[v]);
+    if(j===undefined)continue;
+    const name=pairs.length?'赵云':'杜甫';
+    s.open[i]=s.open[j]=true;
+    s.slots[i]=token(name[0],++s.id);s.slots[j]=token(name[1],++s.id);pairs.push(i);
+  }
+  g.rebuild();
+  const poets=g.towers.filter(t=>t.k==='杜甫'),zhao=g.towers.find(t=>t.k==='赵云');
+  assert.equal(poets.length,2);
+  for(const t of g.towers)t.clock.skill=5;
+  g.castSkill(poets[0],[target()]);
+  assert.equal(poets[1].clock.skill,5);assert.equal(zhao.clock.skill,3);
+});
+test('伏击和易伤无法把火攻叠成秒杀，后段比例伤害递减，常规技能不受牵连',()=>{
+  for(const time of [180,1320]){
+    const {g,s,target}=arena();
+    s.time=time;s.spawnIn=s.bossAt=1e5;s.slots.fill(null);g.rebuild();
+    s.tactic=0;s.field='官渡';
+    const m=target(),hp=m.hp;
+    m.weaken=6;
+    s.zones.push({x:m.x,y:m.y,r:2,style:'ambush',tick:.5,ttl:5,dps:0});
+    assert.ok(g.useTactic());advance(g,4.1);
+    assert.ok(Math.abs(m.hp-hp*(time===180?.25:.625))<.01);
+    const before=m.hp;g.damageMob(m,100,null,true);
+    assert.ok(Math.abs(before-m.hp-175)<.01);
+  }
+});
+
 test('旧局升级保留阵位、随机序列和敌将身份，已全部开地的战局不丢牌',()=>{
   const g=new Game(716);
   g.start();g.s.bossId=C.bosses.findIndex(b=>b.skill==='qin');g.spawn(true);
