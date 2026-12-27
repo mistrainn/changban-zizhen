@@ -1,34 +1,34 @@
-# 长坂字阵 · 部署说明
+# 长坂字阵部署
 
-纯静态网页项目，无后端与打包步骤。线上地址：`https://zhaoyun.hongshuytao.icu`。
+生产地址为 [zhaoyun.hongshuytao.icu](https://zhaoyun.hongshuytao.icu)。Cloudflare Workers 静态资源项目为 `changban-zizhen`，生产分支为 `main`。
 
-## Cloudflare 自动部署
+## 自动部署
 
-仓库通过 `wrangler.jsonc` 配置 Cloudflare Workers 静态资源托管，并绑定 GitHub 仓库的 `main` 分支：
+在 Cloudflare 的 Workers Builds 中连接此仓库，选择 `main`，根目录保持为仓库根目录。依赖由锁文件安装，无需打包。
 
-- **Worker 名称**：`changban-zizhen`（须与 `wrangler.jsonc` 中的 `name` 一致）
-- **生产分支**：`main`（每次推送至 `main` 会自动触发重新部署）
-- **构建命令**：`node tests/rules.test.cjs`（可选）
-- **部署命令**：`npx wrangler deploy`
-- **自定义域名**：`zhaoyun.hongshuytao.icu`
+| 设置 | 值 |
+| --- | --- |
+| 构建命令 | `node tests/rules.test.cjs` |
+| 部署命令 | `npx wrangler deploy` |
+| 自定义域名 | `zhaoyun.hongshuytao.icu` |
 
-`assets.directory` 指向仓库根目录；`.assetsignore` 仅放行运行所需的静态文件，排除 `.git`、`node_modules`、`tests/`、`README.md`、`package*.json` 和 `wrangler.jsonc`。
+推送到生产分支会触发部署。需要预览时先在本地运行，避免重复发布。发布后在 Cloudflare 部署记录核对提交号，并在生产域名刷新确认首页和静态文件已更新。
 
-## 本地预览与手动部署
+## 本地预览与手动发布
 
-```bash
-# 运行规则测试（无需安装依赖）
+使用 Node.js 和 npm，在仓库根目录执行以下命令。
+
+```sh
+npm ci
 npm test
-
-# 安装 Wrangler 并本地模拟线上环境
-npm install
 npm run preview
+```
 
-# 本机直接部署（不走 Git 自动构建）
+仅在自动部署不可用且确认需要手动发布时，使用目标 Cloudflare 账号执行以下命令。
+
+```sh
 npx wrangler login
 npm run deploy
 ```
 
-也可直接用现代浏览器打开 `index.html` 离线运行。
-
-字体子集来源：[Ma Shan Zheng](https://github.com/google/fonts/tree/main/ofl/mashanzheng)，授权见 `assets/OFL.txt`。
+`wrangler.jsonc` 中的项目名须与 Cloudflare 一致。静态资源目录为仓库根目录，`.assetsignore` 排除开发文件。不要把本地凭据、存档或临时文件放入发布目录。若需回滚，在 Workers 部署记录中选择先前正常的版本，再同步修正生产分支。

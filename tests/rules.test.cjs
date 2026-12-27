@@ -1,208 +1,189 @@
-/* node tests/rules.test.cjs · 固定随机种子，验证核心规则与数值不变量 */
+'use strict';
+const assert=require('node:assert/strict');
 const C=require('../src/rules.js');
-const {Game,FIELD,SIZE,TOOL,MAX_UPGRADE,token,formation,clone,validate,adjacent,point,cell,
-  heroes,names,soldiers,bosses,levelCost,validConstraints,mapStats}=C;
-const check=(condition,message='断言未满足')=>{if(!condition)throw Error(message)};
-const eq=(a,b,msg='')=>check(JSON.stringify(a)===JSON.stringify(b),(msg?msg+': ':'')+JSON.stringify(a)+' != '+JSON.stringify(b));
-let tests=0;
-function test(title,fn){fn();console.log('通过 · '+title);tests++;}
-function of(pairs) {
+const {Game,FIELD,SIZE,PACK,TOOL,STEP,point,dist2,token,clone,formation,validate}=C;
+let count=0;
+function test(name,run){run();count++;console.log('通过 · '+name);}
+function rowOf(...entries){
   const slots=Array(SIZE).fill(null);
-  for(const [n,k,lv=1] of pairs)slots[n]=token(k,n+1,10,lv);
+  for(const [i,k,lv] of entries)slots[i]=token(k,i+1,lv);
   return formation(slots,[0,1,2,3,4,5,6,7,8,9]);
 }
-
-test('随机路线满足隐性约束：长度30-40、无岔路、弯道>=6、黄金格>=8、连通2×2>=3与2×3>=1',()=>{
-  const unique=new Set();
-  for(let i=1;i<=1000;i++){
-    const g=new Game(i*123321),s=g.s;
-    check(validate(s),'存档校验失败');
-    unique.add(s.path.join(','));
-    eq(s.path.length,g.road.size,'道路长度与集合一致');
-    check(validConstraints(s.path),`种子${i}未满足隐性约束 len=${s.path.length}`);
-    const st=mapStats(s.path);
-    check(st.edge.length>=26&&st.edge.length<=46,`edge=${st.edge.length}`);
-    check(st.gold.length>=8,`gold=${st.gold.length}`);
-    check(st.b22>=3&&st.b23>=1,`b22=${st.b22},b23=${st.b23}`);
-    s.path.forEach((p,k)=>{
-      if(k)check(C.near[p].includes(s.path[k-1]),'路径不连续');
-      eq(C.near[p].filter(j=>g.road.has(j)).length,(k===0||k===s.path.length-1)?1:2,'路径出现岔路或自交');
-      check(!s.open[p],'道路不应被标记为已开');
-    });
-    let pairCount=0;
-    s.open.forEach((open,j)=>{if(open&&adjacent(j,j+1)&&s.open[j+1])pairCount++;});
-    eq(pairCount,1,'开局应仅有一组横向相邻格');
-    check(s.open.filter(Boolean).length>=6&&s.open.filter(Boolean).length<=7);
-    eq(g.towers.length,2,'开局应有两名基础兵出战');
-    check(g.towers.every(t=>t.coverage.length>0),'开局兵牌必须覆盖道路');
+function advance(g,seconds){
+  for(let i=0;i<Math.round(seconds/STEP);i++)g.tick();
+}
+// 清空开局手牌，找到一对能覆盖道路中段的合法格子。用游戏本身的出兵和时钟结算伤害。
+function arena(name='张飞',onEvent=()=>{}){
+  const g=new Game(572291,onEvent),s=g.s;
+  s.slots.fill(null);
+  const lane=s.path.findIndex((r,d)=>d>=6&&d<s.path.length-6&&C.near[r].some(i=>g.onLand(i)&&C.forward(i).some(j=>g.onLand(j))));
+  const i=C.near[s.path[lane]].find(i=>g.onLand(i)&&C.forward(i).some(j=>g.onLand(j)));
+  const j=C.forward(i).find(j=>g.onLand(j));
+  [i,j].forEach((n,k)=>{s.open[n]=true;if(name[k])s.slots[n]=token(name[k],++s.id);});
+  g.rebuild();
+  s.phase='fight';s.bossAt=s.spawnIn=600;
+  const t=g.towers[0];
+  const target=(k='卒',offset=0)=>{
+    const m=g.spawn(false,k,lane+offset);
+    m.hp=m.max=3000;m.speed=.04;return m;
+  };
+  return {g,s,i,j,t,target,lane};
+}
+test('可复现的随机路线无岔路，黄金格有上下界，开局有且只有一处连位',()=>{
+  const paths=new Set(),arrangements=new Set(),directions=new Set();
+  for(let seed=1;seed<=90;seed++){
+    const g=new Game(seed*123311),s=g.s;
+    assert.ok(validate(s));
+    assert.ok(s.path.length>=35&&s.path.length<=43);
+    assert.equal(new Set(s.path).size,s.path.length);
+    assert.ok(s.path.filter((p,k,a)=>k&&k<a.length-1&&p-a[k-1]!==a[k+1]-p).length>=10);
+    const degree=i=>C.near[i].filter(j=>g.road.has(j)).length;
+    for(const [k,p] of s.path.entries()){
+      if(k)assert.ok(C.near[p].includes(s.path[k-1]));
+      assert.equal(degree(p),!k||k===s.path.length-1?1:2);
+      assert.equal(s.open[p],false);
+    }
+    const gold=C.near.filter((_,i)=>!g.road.has(i)&&degree(i)>0&&s.path.filter(j=>dist2(point(i),point(j))<=2).length>=4);
+    assert.ok(gold.length>=12&&gold.length<=24);
+    const pairs=s.open.flatMap((open,i)=>open?C.forward(i).filter(j=>s.open[j]).map(j=>j-i):[]);
+    assert.equal(pairs.length,1);directions.add(pairs[0]);
+    assert.ok(g.towers.length===2&&g.towers.every(t=>t.coverage.length>0));
+    paths.add(s.path.join(','));arrangements.add(s.open.map(Number).join(''));
   }
-  console.log(`  统计: 1000 局生成 ${unique.size} 条唯一路线`);
-  check(unique.size>900,'路线随机多样性不足');
+  assert.deepEqual(directions,new Set([1,C.COLS]));
+  assert.ok(paths.size>80&&arrangements.size>80);
+  for(const fixed of [0,.3,.7,.999])assert.ok(C.validConstraints(C.route(()=>fixed)));
 });
-
-test('征兵价格递增且 3 个花钱渠道（练兵/砺将/购铲）真实生效',()=>{
-  const costs=[0,1,2,3,4,5,6,10].map(levelCost);
-  for(let i=1;i<costs.length;i++) check(costs[i]>costs[i-1],'征兵价格必须严格递增');
-  const g=new Game(42),s=g.s;
+test('五张同时替换，不返还余牌，价格逐批增长，余额不足不消耗随机序列',()=>{
+  const g=new Game(14),s=g.s,field=clone(s.slots.slice(0,FIELD));
   s.food=500;
-  // 练兵提升兵牌伤害
-  const bowIdx=s.slots.findIndex(u=>u?.k==='弓');
-  const baseDmg=g.byCell[bowIdx].damage;
-  eq(g.upgrade('soldier'),'');
-  eq(s.upgrades.soldier,1);
-  check(g.byCell[bowIdx].damage>baseDmg*1.17,'练兵后兵牌伤害应提升 18%');
-  // 砺将提升武将伤害与技能速度
-  const anchor=s.slots.findIndex(u=>u&&C.partners[u.k]);
-  const other=anchor+(heroes[s.slots[anchor].k+s.slots[FIELD+1].k]?1:-1);
-  g.put(FIELD+1,other);
-  const hDmg=g.byCell[anchor].damage,hCd=g.byCell[anchor].skillCd;
-  eq(g.upgrade('hero'),'');
-  eq(s.upgrades.hero,1);
-  check(g.byCell[anchor].damage>hDmg*1.19,'砺将后武将伤害应提升 20%');
-  check(g.byCell[anchor].skillCd<hCd,'砺将后技能冷却应缩短');
-  // 买满等级上限拒绝继续升级
-  s.upgrades.soldier=MAX_UPGRADE;
-  check(g.upgrade('soldier').includes('最高'),'满级应阻止升级');
-  // 购铲递增且放入兵营
-  const shCost1=g.shovelCost();
-  eq(g.buyShovel(),'');
-  check(g.shovelCost()>shCost1,'购铲价格应递增');
-  check(s.slots.slice(FIELD).some(u=>u?.k===TOOL),'购铲后兵营应出现铲子');
-});
-
-test('将字爆率显著低于旧版（5000 次非铲抽取中将字占比约 28%）',()=>{
-  const g=new Game(9999);
-  g.s.open.fill(true);g.s.path.forEach(p=>g.s.open[p]=false);g.rebuild();
-  let heroCnt=0,soldierCnt=0;
-  for(let i=0;i<5000;i++){
-    const k=g.drawType();
-    if(C.soldiers[k]) soldierCnt++;
-    else if(C.partners[k]) heroCnt++;
+  for(let n=0;n<9;n++){
+    const prev=s.id,price=g.cost,before=s.food;
+    assert.equal(g.recruit(),'');
+    const cards=s.slots.slice(FIELD,FIELD+PACK);
+    assert.equal(cards.length,5);assert.ok(cards.every(u=>u.id>prev));
+    assert.equal(s.food,before-price);assert.ok(g.cost>price);
+    assert.deepEqual(s.slots.slice(0,FIELD),field);
   }
-  const ratio=heroCnt/(heroCnt+soldierCnt);
-  console.log(`  统计: 将字占比 ${(ratio*100).toFixed(1)}% (${heroCnt}/${heroCnt+soldierCnt})`);
-  check(ratio>0.22&&ratio<0.34,`将字爆率异常: ${ratio}`);
+  s.food=g.cost-1;
+  const before=clone(s);
+  assert.match(g.recruit(),/不足/);assert.deepEqual(s,before);
 });
-
-test('只有同一行从左到右贴邻的完整姓名成将，且共享字不等于共用',()=>{
-  eq(names.length,8,'精简后应为 8 位名将');
-  for(const name of names){
+test('以实际整批购买统计普通字牌比例。铲子不重复开地也不挖路',()=>{
+  const g=new Game(39981),s=g.s;
+  s.food=2e7;
+  let letters=0,normal=0,dry=0;
+  for(let n=0;n<600;n++){
+    assert.equal(g.recruit(),'');
+    for(const u of s.slots.slice(FIELD,FIELD+PACK)){
+      if(u.k===TOOL){dry=0;continue;}
+      assert.ok(++dry<=11);
+      if(C.kind(u.k)==='glyph')letters++;
+      if(['soldier','glyph'].includes(C.kind(u.k)))normal++;
+    }
+  }
+  assert.ok(letters/normal>.15&&letters/normal<.22);
+  const locked=s.open.findIndex((v,i)=>!v&&g.onLand(i));
+  s.slots[FIELD]=token(TOOL,++s.id);const original=g.locked;
+  assert.ok(g.put(FIELD,s.path[0]).error);assert.ok(g.put(FIELD,s.open.indexOf(true)).error);
+  assert.equal(g.put(FIELD,locked).type,'dig');assert.equal(s.slots[FIELD],null);
+  assert.equal(g.locked,original-1);assert.equal(s.open[locked],true);
+});
+test('横竖可共字，逆序、斜角、跨行、间隔、兵营均不出战',()=>{
+  for(const name of C.names){
     const [a,b]=name;
-    const legal=of([[3,a],[4,b]]);
-    eq(legal.towers.length,1);eq(legal.towers[0].k,name);
-    check(legal.byCell[3]===legal.byCell[4]);
-    for(const pair of [[[3,b],[4,a]],[[3,a],[5,b]],[[3,a],[13,b]],[[9,a],[10,b]],[[3,a]],[[FIELD,a],[FIELD+1,b]]]){
-      eq(of(pair).towers.length,0,`非法摆法不应成将: ${name}`);
+    for(const delta of [1,10]){
+      const f=rowOf([12,a],[12+delta,b]);
+      assert.equal(f.towers[0].k,name);
+      assert.equal(f.towers[0].x,delta===1?3:2.5);
+      assert.equal(f.towers[0].y,delta===1?1.5:2);
+      assert.equal(rowOf([12,b],[12+delta,a]).towers.length,0);
     }
+    for(const [i,j] of [[9,10],[13,24],[20,22],[FIELD,FIELD+1]])assert.equal(rowOf([i,a],[j,b]).towers.length,0);
   }
-  const shared=of([[10,'张'],[11,'飞'],[12,'岳']]);
-  eq(shared.towers.map(t=>t.k),['张飞']);
-  const separate=of([[10,'张'],[11,'飞'],[12,'岳'],[13,'飞']]);
-  eq(separate.towers.map(t=>t.k),['张飞','岳飞']);
+  assert.deepEqual(rowOf([10,'李'],[11,'白'],[12,'起']).towers.map(t=>t.k),['李白','白起']);
+  const grid=rowOf([1,'张'],[10,'岳'],[11,'飞'],[20,'云']);
+  assert.deepEqual(grid.byCell[11].map(t=>t.k),['张飞','岳飞']);
+  assert.equal(grid.byCell[10].length,2);
 });
-
-test('8 位武将的周期主动技能均能正常触发并产生真实战斗效果',()=>{
-  const fired=new Set();
-  for(const name of names){
-    const g=new Game(101,(ev,p)=>{if(ev==='skill')fired.add(p.t.k);});
-    const s=g.s;
-    s.slots.fill(null);s.open.fill(true);s.path.forEach(p=>s.open[p]=false);
-    // 选一处靠近路径中段的横向格（确保 roadIn >= 2 以便验证击退效果）
-    const midIdx=Math.floor(s.path.length/2);
-    const left=s.path.slice(4,-4).flatMap(r=>[r-10,r+10,r-11,r+9]).find(i=>i>=0&&i<FIELD-1&&!g.road.has(i)&&!g.road.has(i+1)&&adjacent(i,i+1));
-    s.slots[left]=token(name[0],1,10,2);
-    s.slots[left+1]=token(name[1],2,10,2);
-    s.id=2;g.rebuild();s.phase='fight';
-    // 在该武将射程内刷入多名敌人（优先非起点格）
-    const p=g.byCell[left];
-    const roadIn=s.path.findIndex((idx,ri)=>ri>=3&&C.dist2(point(idx),p)<=p.range*p.range);
-    check(roadIn>=3,`找不到${name}射程内非起点道路 (mid=${midIdx})`);
-    s.mobs.push({k:'卒',id:10,boss:-1,d:roadIn,hp:500,max:500,speed:.1,slow:0,stun:0,aura:'',shield:0,armorBreak:0,bossCd:0,rage:0,dashPrep:0,haste:0,...C.pathAt(s.path,roadIn)});
-    s.mobs.push({k:'盾',id:11,boss:-1,d:roadIn,hp:500,max:500,speed:.1,slow:0,stun:0,aura:'',shield:0,armorBreak:0,bossCd:0,rage:0,dashPrep:0,haste:0,...C.pathAt(s.path,roadIn)});
-    s.slots[left].skillWait=0;s.slots[left+1].skillWait=0;
-    s.slots[left].wait=99;s.slots[left+1].wait=99;
-    s.spawnIn=999;s.bossAt=999;
-    const beforeHp=s.mobs.reduce((sum,m)=>sum+m.hp,0);
-    const beforeD=s.mobs[0].d;
-    g.tick(1/60);
-    check(fired.has(name),`${name}技能未触发`);
-    if(name==='张飞') check(s.mobs.some(m=>m.stun>0&&m.armorBreak>0),'张飞怒吼应施加眩晕与破甲');
-    if(name==='项羽') check(s.mobs.some(m=>m.d<beforeD),'项羽破釜沉舟应击退敌人');
-    if(name==='韩信') check(s.zones.length>0,'韩信十面埋伏应生成持续阵法');
-    if(name==='李牧') check(s.mobs.some(m=>m.armorBreak>0&&m.slow>0),'李牧坚壁清野应破甲并减速');
-    check(s.mobs.reduce((sum,m)=>sum+Math.max(0,m.hp),0)<beforeHp,`${name}技能应造成伤害`);
+test('共享枢纽的两个技能独立结算，移走枢纽同时停攻，叠牌只提升对应字',()=>{
+  const {g,s,i,j,lane}=arena('李白');
+  const chain=C.near[j].find(n=>n>j&&g.onLand(n));
+  assert.ok(chain!==undefined);
+  s.open[chain]=true;s.slots[chain]=token('起',++s.id);g.rebuild();
+  assert.equal(g.byCell[j].length,2);
+  const a=g.byCell[j][0],b=g.byCell[j][1];
+  const victim=g.spawn(false,'卒',lane);
+  victim.hp=victim.max=4000;
+  a.clock.skill=0;b.clock.skill=3;g.tick();
+  assert.ok(a.clock.skill>6&&b.clock.skill>2.9&&b.clock.skill<3);
+  const before=b.damage;
+  s.slots[FIELD]=token('白',++s.id);
+  assert.equal(g.put(FIELD,j).type,'merge');
+  assert.equal(s.slots[j].lv,2);assert.equal(s.slots[i].lv,1);assert.ok(g.byCell[j][1].damage>before);
+  assert.equal(g.put(j,FIELD).lost.length,2);
+  const hp=victim.hp;advance(g,1);assert.equal(victim.hp,hp);
+});
+test('枪兵为后续攻击破甲，骑兵拦截疾兵，弓兵收割，刀兵第三刀流血',()=>{
+  for(const key of ['枪','骑','弓','刀']){
+    const {g,t,target}=arena(key);
+    const a=target('盾'),b=target('疾',-.33);
+    const initial=a.hp,dist=b.d;
+    a.shield=0;
+    if(key==='弓')a.hp=a.max*.3;
+    g.tick();
+    if(key==='枪'){assert.equal(initial-a.hp,t.damage);assert.ok(a.armorBreak>2);assert.ok(b.hp<b.max);}
+    if(key==='骑'){assert.ok(b.d<dist&&b.slow>1);}
+    if(key==='弓')assert.ok(Math.abs((initial*.3-a.hp)-t.damage*2.4/1.65)<.001);
+    if(key==='刀'){advance(g,1.83);assert.ok(a.burn>2&&b.burn>2);}
   }
-  eq(fired.size,8,'全部 8 位名将技能均应触发');
 });
-
-test('5 位 Boss 主动压迫技能均真实生效（冲锋/护盾/召唤/封冻/献祭）',()=>{
-  const skills=['lubu','dongzhuo','caocao','sima','baiqi'];
-  skills.forEach((sk,idx)=>{
+test('每个技能都由独立倒计时触发。检查蓄力、异能和真实伤害或增益',()=>{
+  for(const name of C.names){
     const events=[];
-    const g=new Game(303,(ev,p)=>{if(ev==='bossSkill')events.push(p);});
-    const s=g.s;s.phase='fight';s.bossId=idx;s.spawnIn=999;s.bossAt=999;
-    const boss=g.spawn(true);
-    boss.d=6;Object.assign(boss,C.pathAt(s.path,boss.d));
-    if(sk==='baiqi') {
-      g.spawn(false,'卒',6);g.spawn(false,'卒',6.1);
-      boss.hp=boss.max*.5;
-    }
-    const prevHp=boss.hp,prevMobs=s.mobs.length,prevKills=s.kills,prevD=boss.d;
-    boss.bossCd=0;
-    g.tick(1/60);
-    if(sk==='lubu'){
-      check(boss.dashPrep>0,'吕布应先进入蓄力阶段');
-      for(let i=0;i<90;i++) g.tick(1/60);
-      check(boss.d>prevD+1.5,'吕布蓄力后应向前冲锋');
-    } else if(sk==='dongzhuo'){
-      check(boss.shield>0,'董卓应生成护盾');
-    } else if(sk==='caocao'){
-      check((s.mobs.length+s.kills-prevKills)>=prevMobs+4 && events[0]?.count===4,'曹操应召唤 4 名援军');
-    } else if(sk==='sima'){
-      check(s.frozen.some(v=>v>0),'司马懿应封冻出战阵位');
-    } else if(sk==='baiqi'){
-      check(boss.hp>prevHp,'白起应献祭小兵回复生命');
-    }
-    check(events.length>0,`${bosses[idx].name}应发出 bossSkill 事件`);
-  });
+    const {g,t,target,s}=arena(name,(e,p)=>{if(e==='skill')events.push(p);});
+    const m=target(),n=target('盾');t.clock.wait=30;t.clock.skill=.1;
+    if(name==='杜甫')s.frozen[0]=4;
+    if(name==='岳飞'){m.hp=m.max*.2;n.hp=m.hp-1;}
+    if(name==='白起')m.hp=m.max*.32;
+    const total=m.hp+n.hp+n.shield;
+    advance(g,.05);assert.equal(events.length,0);
+    advance(g,.1);assert.equal(events.length,1,name);assert.ok(t.clock.skill>t.skillCd-.1);
+    if(name==='张良')assert.ok(t.clock.rapid>3);
+    else if(name==='杜牧')assert.ok(m.burn>4&&m.hp<m.max);
+    else assert.ok(n.hp+m.hp+n.shield<total,name);
+    if(name==='白起'||name==='岳飞')assert.ok(m.hp<=0);
+    if(name==='赵云')assert.equal(events[0].points.length,7);
+    if(name==='岳云')assert.ok(!n.shield&&n.stun>0);
+    if(name==='张飞')assert.ok(m.armorBreak&&m.stun);
+    if(name==='杜甫')assert.equal(s.frozen[0],0);
+    if(name==='韩信'||name==='李牧')assert.equal(s.zones.length,1);
+    advance(g,.27);assert.equal(events.length,1);
+  }
 });
-
-test('兵牌特色生效：枪兵破甲优于非破甲，弓兵低血斩杀双倍',()=>{
-  const g=new Game(707);const s=g.s;
-  s.slots.fill(null);s.open.fill(true);s.path.forEach(p=>s.open[p]=false);
-  const roadCell=s.path[6];
-  const slot=C.near[roadCell].find(i=>!g.road.has(i));
-  // 测弓兵斩杀
-  s.slots[slot]=token('弓',1,10,1);s.id=1;g.rebuild();
-  const fullMob={k:'卒',id:1,boss:-1,d:6,hp:100,max:100,speed:0,slow:0,stun:0,aura:'',shield:0,armorBreak:0,bossCd:0,rage:0,dashPrep:0,haste:0,...C.pathAt(s.path,6)};
-  const lowMob={...fullMob,id:2,hp:30,max:100};
-  const dmgFull=g.damageMob(fullMob,9,g.byCell[slot],false,1);
-  eq(dmgFull,false);
-  const bowAttackDmg=(()=>{
-    s.mobs=[{...lowMob}];s.phase='fight';s.spawnIn=999;s.bossAt=999;
-    g.tick(1/60);
-    return 30-Math.max(0,s.mobs[0]?.hp||0);
-  })();
-  check(bowAttackDmg>=17.9,`弓兵低血斩杀应造成双倍伤害(18)，实际=${bowAttackDmg}`);
-  // 测枪兵对盾兵伤害高于同攻击力普通攻击
-  const shieldA={...fullMob,k:'盾',hp:200,max:200};
-  const shieldB={...shieldA,id:3};
-  g.damageMob(shieldA,100,null,true,1);
-  g.damageMob(shieldB,100,null,false,1);
-  check(shieldA.hp<shieldB.hp,'枪兵真伤破甲对盾兵伤害应显著高于非破甲');
+test('五位敌将都先预警再结算，冲锋、护盾、增援、封冻与吸收部下分别改变战局',()=>{
+  for(const [idx,def] of C.bosses.entries()){
+    const {g,s}=arena();
+    s.bossId=idx;const m=g.spawn(true,null,2);m.bossCd=0;
+    if(def.skill==='qin'){m.hp*=.4;g.spawn(false,'卒',2.2);}
+    const speed=m.speed;
+    g.tick();assert.ok(m.prep>0);const cells=m.cells.slice();
+    advance(g,def.wind-.1);assert.equal(m.d,2);assert.ok(!m.shield&&!s.frozen.some(Boolean));
+    advance(g,.17);
+    if(def.skill==='lubu')assert.ok(m.d>5&&m.rage);
+    if(def.skill==='dongzhuo')assert.ok(m.shield>.2*m.max);
+    if(def.skill==='caocao')assert.equal(s.mobs.filter(u=>u.haste).length,4);
+    if(def.skill==='sima')assert.ok(cells.length===2&&cells.every(i=>s.frozen[i]>4));
+    if(def.skill==='qin')assert.ok(m.hp>.45*m.max&&m.speed>speed);
+  }
 });
-
-test('战斗中途完整存档恢复，重放完全确定一致，非法存档被拒绝',()=>{
-  const g=new Game(214);g.start();
-  for(let n=0;n<600;n++)g.tick();
-  check(validate(g.s),'中途状态应通过 validate');
-  const g2=new Game(1,()=>{},clone(g.s));
-  for(let n=0;n<30000&&g.active;n++){g.tick();g2.tick();}
-  eq(g.s,g2.s,'重放结果应完全一致');
-  eq(g.s.phase,'ended');eq(g.s.life,0);
-  for(const bad of [null,{},[],{ver:2},{ver:3}])check(!validate(bad));
-  const badOpen=clone(g.s);badOpen.open[badOpen.path[2]]=true;check(!validate(badOpen));
-  const badUp=clone(g.s);badUp.upgrades.soldier=99;check(!validate(badUp));
+test('中途保存保留整批抽牌随机序列、战斗计时和攻击结果，拒绝路上放牌的存档',()=>{
+  const g=new Game(821);assert.ok(g.start());advance(g,6);
+  const save=clone(g.s);assert.ok(validate(save));
+  const h=new Game(1,()=>{},save);
+  g.recruit();h.recruit();advance(g,5);advance(h,5);assert.deepEqual(g.s,h.s);
+  const invalid=clone(g.s);invalid.open[invalid.path[3]]=true;assert.equal(validate(invalid),false);
+  g.s.life=1;g.s.slots.fill(null);g.rebuild();g.s.mobs[0].d=g.s.path.length-1.001;
+  g.tick();assert.equal(g.s.phase,'ended');const stop=clone(g.s);advance(g,1);assert.deepEqual(g.s,stop);
 });
-
-console.log(tests+' 组规则测试全部通过。');
+console.log('全部通过，共 '+count+' 组。');

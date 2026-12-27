@@ -1,7 +1,7 @@
 /* 字阵显示层。地图只在开局和缩放时绘制，战斗坐标始终以格为单位。 */
 (function(C) {
   'use strict';
-  const {COLS,ROWS,FIELD,point,bosses,foes}=C;
+  const {COLS,ROWS,FIELD,point,bosses,foes,pathAt}=C;
   const el=id=>document.getElementById(id);
   const P=96, W=COLS*P, H=ROWS*P, tau=2*Math.PI;
   const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
@@ -105,20 +105,22 @@
       for(const ctx of [this.map,this.aim,this.fg])setCanvas(ctx,scale);
       boardArt(this.map,this.game);this.preview(this.range);this.draw(0);
     }
-    preview(t) {
-      this.range=t;
+    preview(input) {
+      this.range=input;
       const c=this.aim;c.clearRect(0,0,W,H);
-      if(!t)return;
-      const {x,y}=xy(t),r=t.range*P;
-      c.save();
-      const ok=t.coverage.length>0;
-      c.setLineDash([8,6]);
-      circle(c,x,y,r,ok?'#40836628':'#b3352323',ok?'#156855cc':'#b33622',3.1);
-      c.setLineDash([]);
-      c.beginPath();c.arc(x,y,r,0,tau);c.clip();
-      road(c,this.game.s.path,58,'#399e7361');
-      road(c,this.game.s.path,5,'#13745ee6');
-      c.restore();
+      const list=Array.isArray(input)?input:input?[input]:[];
+      for(const t of list){
+        const {x,y}=xy(t),r=t.range*P;
+        c.save();
+        const ok=t.coverage.length>0;
+        c.setLineDash([8,6]);
+        circle(c,x,y,r,ok?'#40836621':'#b3352323',ok?'#156855cc':'#b33622',3.1);
+        c.setLineDash([]);
+        c.beginPath();c.arc(x,y,r,0,tau);c.clip();
+        road(c,this.game.s.path,54,'#399e7355');
+        road(c,this.game.s.path,5,'#13745ee6');
+        c.restore();
+      }
     }
     bursts(p,n,color) {
       if (this.reduced)return;
@@ -145,13 +147,31 @@
         const src=xy(t);
         this.add('skillTag',src,.95,{text:skillName,color:t.def.color});
         if(!this.reduced && ['roar','quake','pillar','crescent'].includes(skillStyle)) this.shake=Math.max(this.shake,.22);
-        if(skillStyle==='dash') {
+        if(['dash','raid','rush'].includes(skillStyle)) {
           const pts=(p.points||[]).map(xy);
           if(pts.length) this.add('dashTrail',src,.48,{pts:[src,...pts],color:'#36c6e8'});
           pts.forEach(pt=>this.bursts(pt,7,'#59d2f2'));
         } else if(skillStyle==='roar') {
           for(let k=0;k<3;k++) this.add('ring',src,.45+k*.12,{color:'#d13b26',span:(t.range+.35)*P});
           this.bursts(src,18,'#ea6233');
+        } else if(skillStyle==='thunder') {
+          for(const m of targets)this.add('dashTrail',src,.42,{pts:[{x:m.x*P+25,y:0},{x:m.x*P-20,y:m.y*P*.57},{x:m.x*P+21,y:m.y*P*.56},xy(m)],color:'#915dda'});
+        } else if(skillStyle==='hammer'){
+          const spot=xy(p.center);
+          this.add('quake',spot,.58,{r:1.6*P});this.add('pillar',spot,.36,{});
+        } else if(skillStyle==='poem'){
+          for(let n=0;n<5;n++)this.add('crescent',src,.34+n*.064,{r:(.64+n*.09)*t.range*P,angle:n*tau/5,color:'#289ca7'});
+        } else if(['order','spring','breach','fire','reap'].includes(skillStyle)){
+          const color=t.def.color;
+          this.add('ring',src,.6,{color,span:(skillStyle==='order'?2.6:t.range)*P});
+          for(const m of targets.slice(0,7)){
+            this.bursts(xy(m),7,color);
+            if(skillStyle==='fire')this.add('ring',xy(m),.42,{color:'#db491e',span:45});
+            if(skillStyle==='reap')this.add('slash',src,.29,{q:xy(m),special:true,color});
+            if(skillStyle==='breach')this.add('tag',xy(m),.5,{text:'破'});
+          }
+          if(skillStyle==='spring')this.add('rain',src,.7,{r:t.range*P});
+          if(skillStyle==='order')for(const ally of this.game.towers)if(ally.clock.rapid)this.add('dashLine',src,.44,{to:xy(ally),color:'#ba872a'});
         } else if(skillStyle==='pillar') {
           const tgt=xy(p.target||targets[0]||t);
           this.add('pillar',tgt,.52,{execute:!!p.execute});
@@ -174,6 +194,10 @@
           this.add('rain',ctr,.55,{r:(p.r||1.8)*P});
           this.bursts(ctr,16,'#40b384');
         }
+      } else if(ev==='heal'){
+        this.add('ring',xy(p.m),.6,{color:'#669e38',span:P*2});
+      } else if(ev==='warning'){
+        this.add('ring',xy(p.boss),.55,{color:'#b62826',span:P});
       } else if(ev==='bossSkill') {
         const b=p.boss,pt=xy(b);
         this.add('skillTag',pt,1.1,{text:p.name,bad:true});
@@ -188,7 +212,7 @@
           for(const c of p.cells||[]) {
             this.add('freezeBolt',pt,.5,{to:at(c)});
           }
-        } else if(p.skill==='baiqi') {
+        } else if(p.skill==='qin') {
           for(const ln of p.lines||[]) {
             this.add('dashLine',xy(ln),.46,{to:pt,color:'#b81d2c'});
           }
@@ -231,12 +255,36 @@
         c.restore();
       }
     }
+    drawWarnings(c) {
+      const s=this.game.s;
+      for(const boss of s.mobs){
+        if(!boss.prep)continue;
+        const def=bosses[boss.boss],part=1-boss.prep/def.wind;
+        c.save();
+        if(def.skill==='lubu'){
+          c.beginPath();
+          for(let d=0;d<=3.31;d+=.1){
+            const a=xy(pathAt(s.path,boss.d+d));
+            if(d===0)c.moveTo(a.x,a.y);else c.lineTo(a.x,a.y);
+          }
+          c.strokeStyle='#a8212377';c.lineWidth=44;c.stroke();
+        }
+        for(const i of boss.cells){
+          const {x,y}=at(i);
+          circle(c,x,y,43,'#c2222544','#ad271c',5);
+          c.beginPath();c.arc(x,y,37,-tau*.25,tau*(part-.25));
+          c.strokeStyle='#fff8d3';c.lineWidth=6;c.stroke();
+          text(c,x,y,Math.ceil(boss.prep*10)/10,30,'#fffbe8','#8c1210','Georgia');
+        }
+        c.restore();
+      }
+    }
     enemy(c,m) {
       const {x,y}=xy(m),boss=m.k==='将',def=foes[m.k],info=bosses[m.boss];
       const k=boss?info.name:m.k;
       const r=boss?34:m.k==='盾'?28:24,wide=boss?(k.length===3?86:76):r*2;
       c.save();c.translate(x,y);
-      if(m.dashPrep>0) {
+      if(m.prep>0) {
         circle(c,0,0,r+12+Math.sin(this.t*28)*4,'#e03e2230','#ff4d2e',4);
       } else if(m.rage>0||(boss&&info.skill==='lubu'&&m.hp<=m.max*.5)) {
         circle(c,0,0,r+8,'#c924182a','#ff5e3a',3);
@@ -253,6 +301,7 @@
         if (m.k==='盾')circle(c,0,0,r-5,null,'#d4bc7a',1.8);
       }
       text(c,0,1,k,boss?(k.length===3?24:31):33,'#fff4cf');
+      if(m.burn>0)circle(c,0,0,r+5,null,'#f8752c',4);
       if(m.stun>0)text(c,0,-r-20,'晕',22,'#fff385','#682c17');
       else if(m.armorBreak>0)text(c,0,-r-20,'破',20,'#ffd270','#5c2610');
       if(m.hp<m.max||m.shield>0||boss) {
@@ -314,9 +363,9 @@
         circle(c,x,y,95*(1-(1-r)**2),null,f.execute?'#ff4d2e':'#ffcf5c',6*(1-r)+2);
         if(f.execute) text(c,x,y-24,'斩',52,'#ffdf6b','#75160e');
       } else if(f.type==='crescent') {
-        c.translate(x,y);c.rotate(-1.3+r*3.8);
+        c.translate(x,y);c.rotate((f.angle||0)-1.3+r*3.8);
         c.beginPath();c.arc(0,0,f.r,-1.15,1.15);
-        c.strokeStyle='#159e6ecc';c.lineWidth=22*(1-r)+4;c.stroke();
+        c.strokeStyle=f.color+'cc';c.lineWidth=22*(1-r)+4;c.stroke();
         c.strokeStyle='#fff4b8ee';c.lineWidth=6*(1-r)+2;c.stroke();
       } else if(f.type==='quake') {
         circle(c,x,y,f.r*(1-(1-r)**2),'#d4832422','#c9731e',7*(1-r)+2);
@@ -347,6 +396,7 @@
         c.translate((Math.random()-.5)*mag,(Math.random()-.5)*mag);
       }
       this.drawZones(c);
+      this.drawWarnings(c);
       for (let n=s.mobs.length-1;n>=0;n--)this.enemy(c,s.mobs[n]);
       for(const f of this.fx) {
         const r=Math.min(1,f.t/f.d);
@@ -406,7 +456,7 @@
         case 'skill': this.tone(620,260,.095,.28,'sawtooth');this.noiseHit(2400,600,.14,.22);break;
         case 'bossSkill': this.tone(190,68,.16,.38,'sawtooth');this.noiseHit(900,180,.20,.28);break;
         case 'kill':this.tone(470,130,.026,.092,'triangle');break;
-        case 'draw':case 'swap':case 'move':case 'upgrade':case 'buyShovel':
+        case 'draw':case 'swap':case 'move':
           this.tone(334,142,.072,.11,'triangle');this.noiseHit(1670,570,.103,.076);break;
         case 'merge':case 'dig':this.tone(550,1200,.077,.24);this.tone(1930,2240,.02,.27);break;
         case 'boss':case 'start':this.tone(161,43,.2,.49);this.noiseHit(756,141,.3,.27);break;

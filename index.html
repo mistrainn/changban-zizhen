@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#eee7d3">
+  <meta name="theme-color" content="#133630">
   <title>长坂字阵 · 赵云与阿斗 / 随机无尽塔防</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='1' y='1' width='62' height='62' rx='9' fill='%23a83122' stroke='%23eac47a' stroke-width='2'/%3E%3Ctext x='32' y='48' font-size='45' fill='%23fff3d9' text-anchor='middle'%3E%E9%98%B5%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -35,68 +35,52 @@
   <main id="app">
     <header>
       <div class="brand"><h1>长坂字阵</h1><i>无尽</i></div>
-      <div class="health"><b>阿斗</b><div id="hearts"></div></div>
       <nav>
-        <button id="book" title="兵书" aria-label="打开兵书"><svg><use href="#i-book"/></svg><span>兵书</span></button>
+        <button id="book" title="玩法" aria-label="玩法"><svg><use href="#i-book"/></svg></button>
         <button id="sound" title="音效" aria-label="音效"><svg><use href="#i-speaker"/></svg></button>
-        <button id="menu" title="设置、存档与重开" aria-label="设置与存档"><svg><use href="#i-settings"/></svg></button>
+        <button id="menu" title="设置与存档" aria-label="设置与存档"><svg><use href="#i-settings"/></svg></button>
       </nav>
     </header>
-    <div class="arena">
-      <section id="frame" aria-label="长坂战场">
-        <div id="board">
-          <canvas id="map" aria-hidden="true"></canvas>
-          <canvas id="aim" aria-hidden="true"></canvas>
-          <div id="land" aria-label="战场阵位"></div>
-          <canvas id="battle" aria-hidden="true"></canvas>
-          <div id="notice" aria-live="polite" hidden></div>
-        </div>
-      </section>
-      <section id="report">
-        <div class="metrics">
-          <div><span id="stateTitle">坚守时间</span><b id="time">00:00</b></div>
-          <div><span>击破</span><b id="kills">0</b></div>
-          <div><span>最久坚守</span><b id="record">00:00</b></div>
-          <button id="swapmap" title="重新随机路线和开地"><svg><use href="#i-shuffle"/></svg><span>换图</span></button>
-        </div>
-        <div id="alarm">
-          <svg><use href="#i-flag"/></svg><span id="leader"></span><span id="trait"></span><b id="eta"></b><i></i>
-        </div>
-      </section>
-      <section id="intel" aria-label="布阵信息">
-        <div class="cap"><h2 id="intelName">布阵</h2><span id="tag"></span><button id="unpick" aria-label="取消选择" hidden><svg><use href="#i-cross"/></svg></button></div>
-        <div id="summary"></div>
-        <div id="tools"></div>
-      </section>
-      <section id="barracks" aria-label="兵营和征兵">
-        <div class="cap">
-          <h2>兵营</h2><span id="capacity">2 / 5</span>
-          <span class="supplies" title="击败敌军获得馒头，战斗中每 4.5 秒额外补给 1 个"><svg><use href="#i-bun"/></svg>馒头 <b id="food">36</b></span>
-        </div>
-        <div id="bench"></div>
-        <div id="sellZone" role="region" aria-label="拖动字牌到此遣返">
-          <svg class="symbol" aria-hidden="true"><use href="#i-bun"/></svg>
-          <span id="sellText">拖动字牌到此遣返</span>
-        </div>
-        <div class="upgrades" role="group" aria-label="军费支出">
-          <button id="upSoldier" class="up-btn" data-up="soldier" title="提升全体兵牌攻击与攻速">练兵<small><b id="upSoldierLv">Lv.0</b> · <b id="upSoldierCost">18</b></small></button>
-          <button id="upHero" class="up-btn" data-up="hero" title="提升全体武将攻击与技能充能">砺将<small><b id="upHeroLv">Lv.0</b> · <b id="upHeroCost">26</b></small></button>
-          <button id="buyShovel" class="up-btn" title="花费馒头直接购买一把铲子">购铲<small><b id="buyShovelCost">24</b> 馒头</small></button>
-        </div>
-        <div class="actions">
-          <button id="recruit" class="btn green" title="随机抽取士兵、将字或铲子">征兵<small><svg><use href="#i-bun"/></svg><b id="cost">10</b></small></button>
-          <button id="primary" class="btn red" title="点击开战、暂停或继续"><svg><use href="#i-play"/></svg><span>开战</span></button>
-        </div>
-        <div id="speed" role="group" aria-label="战斗倍速">
-          <span>倍速</span>
-          <button data-rate="1">1×</button><button data-rate="2">2×</button>
-          <button data-rate="3">3×</button><button data-rate="5">5×</button>
-        </div>
-      </section>
-    </div>
-    <div class="tail">
-      <span id="stat"></span><span id="tip">拖动或点选布阵　·　同字同星叠放升级</span>
-    </div>
+    <section id="report" aria-label="军情">
+      <div class="health"><b>阿斗</b><div id="hearts"></div>
+        <button id="swapmap"><svg><use href="#i-shuffle"/></svg>换图</button>
+      </div>
+      <div class="metrics">
+        <div><span id="stateTitle">坚守</span><b id="time">00:00</b></div>
+        <div><span>击破</span><b id="kills">0</b></div>
+        <div><span>最佳</span><b id="record">00:00</b></div>
+      </div>
+      <button id="alarm" aria-label="查看敌将">
+        <svg><use href="#i-flag"/></svg><b id="leader"></b><span id="trait"></span><b id="eta"></b><i></i>
+      </button>
+    </section>
+    <section id="frame" aria-label="战场">
+      <div id="board">
+        <canvas id="map" aria-hidden="true"></canvas>
+        <canvas id="aim" aria-hidden="true"></canvas>
+        <div id="land" aria-label="战场阵位"></div>
+        <div id="links" aria-hidden="true"></div>
+        <canvas id="battle" aria-hidden="true"></canvas>
+        <div id="notice" aria-live="polite" hidden></div>
+      </div>
+    </section>
+    <section id="lineup" aria-label="布阵">
+      <span id="stat"></span>
+      <button id="undo" disabled><svg><use href="#i-back"/></svg>撤销</button>
+    </section>
+    <section id="barracks" aria-label="征兵">
+      <div class="cap"><h2>兵营</h2><span id="hint">长按查看</span><span class="supplies"><svg><use href="#i-bun"/></svg><b id="food"></b></span></div>
+      <div id="bench"></div>
+      <div class="actions">
+        <button id="recruit" class="btn gold"><span>换五张</span><small><svg><use href="#i-bun"/></svg><b id="cost"></b></small></button>
+        <button id="primary" class="btn red"><svg><use href="#i-play"/></svg><span>开战</span></button>
+      </div>
+      <div id="speed" role="group" aria-label="战斗倍速">
+        <span>倍速</span>
+        <button data-rate="1">1×</button><button data-rate="2">2×</button>
+        <button data-rate="3">3×</button><button data-rate="5">5×</button>
+      </div>
+    </section>
   </main>
   <div id="ghost" hidden></div>
   <div id="vignette"></div>
@@ -104,8 +88,10 @@
     <section id="sheet" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"></section>
   </div>
   <noscript>请启用 JavaScript 后打开游戏。</noscript>
-  <script src="src/rules.js"></script>
-  <script src="src/render.js"></script>
-  <script src="src/play.js"></script>
+  <script src="src/field.js?v=4"></script>
+  <script src="src/units.js?v=4"></script>
+  <script src="src/rules.js?v=4"></script>
+  <script src="src/render.js?v=4"></script>
+  <script src="src/play.js?v=4"></script>
 </body>
 </html>
