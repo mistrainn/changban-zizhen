@@ -1,0 +1,152 @@
+/* demo-art.css · 案头宣纸沙盘 · 金石笔墨（离线美术演示页专用）
+   全部规则以 .demo- / body.demo 开头，不覆盖正式 style.css；手机优先，桌面居中。 */
+
+body.demo {
+  margin: 0;
+  min-height: 100vh;
+  color: #f7f0d6;
+  font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+  line-height: 1.5;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(35, 107, 88, 0.26), transparent 62%),
+    radial-gradient(90% 60% at 50% 100%, rgba(0, 0, 0, 0.45), transparent 70%),
+    #1d2824;
+}
+
+/* 案头 */
+.demo-shell {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  width: min(100%, 64rem);
+  margin: 0 auto;
+  padding: 1rem 0.875rem 2rem;
+}
+.demo-title { margin: 0; text-align: center; font-size: 1.375rem; letter-spacing: 0.3em; text-indent: 0.3em; }
+.demo-title::after { content: ""; display: block; width: 4rem; height: 2px; margin: 0.625rem auto 0; background: linear-gradient(90deg, transparent, #d49a38, transparent); }
+
+/* 宣纸舞台：10:9 自适应，画布 960×864 居中 */
+.demo-stage {
+  position: relative;
+  box-sizing: content-box;
+  width: calc(100% - 1.5rem);
+  max-width: max(17.5rem, calc((100vh - 12rem) * 10 / 9));
+  aspect-ratio: 10 / 9;
+  container-type: inline-size;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 0.5rem solid #d5c297;
+  border-radius: 0.25rem;
+  background:
+    repeating-linear-gradient(0deg, rgba(29, 40, 36, 0.03) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(213, 194, 151, 0.2) 0 1px, transparent 1px 6px),
+    #e8dbb8;
+  box-shadow:
+    inset 0 0 0 1px rgba(180, 51, 34, 0.35),
+    inset 0 0 2.5rem rgba(180, 51, 34, 0.08),
+    0 1.25rem 2.5rem rgba(0, 0, 0, 0.45);
+  animation: demo-settle 0.6s ease-out both;
+}
+.demo-stage::before { /* 四角泥金包角 */
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, #d49a38 0 50%, transparent 50%) top left / 1rem 1rem no-repeat,
+    linear-gradient(225deg, #d49a38 0 50%, transparent 50%) top right / 1rem 1rem no-repeat,
+    linear-gradient(45deg, #d49a38 0 50%, transparent 50%) bottom left / 1rem 1rem no-repeat,
+    linear-gradient(315deg, #d49a38 0 50%, transparent 50%) bottom right / 1rem 1rem no-repeat;
+}
+.demo-canvas { display: block; width: auto; height: 100%; max-width: 100%; aspect-ratio: 960 / 864; box-shadow: 0 0 0 1px rgba(29, 40, 36, 0.28); }
+.demo-caption { margin: 0; text-align: center; font-size: 0.8125rem; letter-spacing: 0.08em; color: rgba(247, 240, 214, 0.78); }
+
+/* 控制栏：古籍木牌；按钮选中态为朱砂印 */
+.demo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem;
+  border: 1px solid #d49a38;
+  border-radius: 0.375rem;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.14) 0 1px, transparent 1px 7px),
+    linear-gradient(180deg, rgba(212, 154, 56, 0.3), rgba(212, 154, 56, 0.14)),
+    #1d2824;
+  box-shadow: inset 0 0 0 3px rgba(29, 40, 36, 0.6), 0 0.5rem 1.25rem rgba(0, 0, 0, 0.4);
+}
+.demo-controls button,
+.demo-controls select {
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.875rem;
+  font: inherit;
+  font-size: 0.875rem;
+  letter-spacing: 0.1em;
+  color: #f7f0d6;
+  background-color: rgba(247, 240, 214, 0.08);
+  border: 1px solid rgba(212, 154, 56, 0.55);
+  border-radius: 0.25rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.demo-controls button[aria-pressed="true"],
+.demo-controls button[aria-selected="true"],
+.demo-controls button.is-active,
+.demo-controls button.is-selected {
+  color: #f7f0d6;
+  background-color: #b43322;
+  border-color: #d49a38;
+  box-shadow: inset 0 0 0 1px rgba(247, 240, 214, 0.35);
+}
+@media (hover: hover) {
+  .demo-controls button:hover,
+  .demo-controls select:hover { border-color: #f7f0d6; }
+}
+.demo-controls button:focus-visible,
+.demo-controls select:focus-visible { outline: 2px solid #f7f0d6; outline-offset: 2px; }
+.demo-controls select {
+  padding-right: 1.875rem;
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, #d49a38 50%) right 0.9375rem center / 0.375rem 0.375rem no-repeat,
+    linear-gradient(135deg, #d49a38 50%, transparent 50%) right 0.5625rem center / 0.375rem 0.375rem no-repeat,
+    rgba(247, 240, 214, 0.08);
+}
+.demo-controls select option { color: #f7f0d6; background: #1d2824; }
+
+/* 色牌与标签 */
+.demo-palette { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.demo-palette > * {
+  flex: 1 1 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid rgba(247, 240, 214, 0.3);
+  border-radius: 0.25rem;
+  background: var(--demo-swatch, #d5c297);
+}
+.demo-palette > :nth-child(1) { --demo-swatch: #b43322; }
+.demo-palette > :nth-child(2) { --demo-swatch: #1e5f74; }
+.demo-palette > :nth-child(3) { --demo-swatch: #d49a38; }
+.demo-palette > :nth-child(4) { --demo-swatch: #236b58; }
+.demo-palette > :nth-child(5) { --demo-swatch: #6c3b7a; }
+.demo-palette > :nth-child(6) { --demo-swatch: #f7f0d6; }
+.demo-pill { align-self: center; padding: 0.125rem 0.625rem; font-size: 0.75rem; letter-spacing: 0.12em; color: #f7f0d6; background: #1e5f74; border-radius: 999px; }
+
+@keyframes demo-settle {
+  from { opacity: 0; transform: translateY(0.375rem); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (min-width: 48rem) {
+  .demo-shell { gap: 1.125rem; padding: 2.5rem 2rem 3.5rem; }
+  .demo-title { font-size: 1.75rem; }
+  .demo-stage { border-width: 0.75rem; }
+  .demo-caption { font-size: 0.875rem; }
+  .demo-controls { justify-content: center; padding: 0.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .demo-stage { animation: none; }
+  .demo-controls button, .demo-controls select { transition: none; }
+}

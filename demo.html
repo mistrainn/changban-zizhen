@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>字镇山河 · 金石笔墨离线演示</title>
+  <link rel="icon" href="assets/shanhe.svg">
+  <link rel="stylesheet" href="demo-art.css">
+  <link rel="stylesheet" href="tiles.css">
+  <link rel="stylesheet" href="mounts.css">
+  <link rel="stylesheet" href="demo.css">
+</head>
+<body class="demo">
+  <main class="demo-shell">
+    <h1 class="demo-title">案头宣纸沙盘 · 金石笔墨</h1>
+    <p class="demo-caption">离线美术演示 · 固定种子 · 不写入存档</p>
+
+    <div id="board" class="demo-stage" aria-label="离线美术演示棋盘">
+      <canvas id="map" class="demo-canvas" width="960" height="864"></canvas>
+      <canvas id="residue" class="demo-canvas" width="960" height="864"></canvas>
+      <div id="mounts" aria-hidden="true"></div>
+      <canvas id="aim" class="demo-canvas" width="960" height="864"></canvas>
+      <div id="land" aria-hidden="true"></div>
+      <div id="links" aria-hidden="true"></div>
+      <canvas id="battle" class="demo-canvas" width="960" height="864"></canvas>
+    </div>
+
+    <section class="demo-cardcase" aria-label="字牌材质阶梯">
+      <div class="demo-cardline" id="demoCards"></div>
+      <span class="demo-pill" id="demoState">待命 · 点击播放完整演示</span>
+    </section>
+
+    <div class="demo-controls" role="toolbar" aria-label="演示控制">
+      <button id="play" type="button">播放完整演示</button>
+      <button id="pause" type="button">暂停</button>
+      <button id="step" type="button">下一幕</button>
+      <label>战场
+        <select id="field">
+          <option value="官渡">官渡 · 秋赭旧宣</option>
+          <option value="八卦阵">八卦阵 · 冷青竹笺</option>
+          <option value="虎牢关">虎牢关 · 苍灰玄石</option>
+        </select>
+      </label>
+      <button id="motion" type="button" aria-pressed="false">低动效</button>
+    </div>
+    <ul class="demo-palette" aria-label="传统矿物色板">
+      <li title="朱砂"></li><li title="石青"></li><li title="藤黄泥金"></li>
+      <li title="花青"></li><li title="绛紫"></li><li title="月白"></li>
+    </ul>
+    <p class="demo-caption">所有绘制来自本地 Canvas 2D、CSS 和项目自带字体，不需要网络。</p>
+  </main>
+
+  <script src="src/field.js"></script>
+  <script src="src/units.js"></script>
+  <script src="src/camps.js"></script>
+  <script src="src/court.js"></script>
+  <script src="src/war.js"></script>
+  <script src="src/progress.js"></script>
+  <script src="src/expedition.js"></script>
+  <script src="src/generals.js"></script>
+  <script src="src/battle.js"></script>
+  <script src="src/rules.js"></script>
+  <script src="src/archive.js"></script>
+  <script src="src/landscape.js"></script>
+  <script src="src/pieces.js"></script>
+  <script src="src/ink.js"></script>
+  <script src="src/render.js"></script>
+  <script src="demo.js"></script>
+</body>
+</html>

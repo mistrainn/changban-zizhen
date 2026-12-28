@@ -34,7 +34,7 @@
     const rng={v:s.seed^0x62f15538},random=()=>stepRandom(rng,'v');
     const free=i=>!s.open[i]&&!s.ground[i];
     if(s.run.trials.includes('rock')){
-      const safe=land.filter(i=>free(i)&&!gold.includes(i));
+      const safe=land.filter(i=>free(i)&&!gold.includes(i)&&!C.near[i].some(j=>s.slots[j]?.stele));
       const away=safe.filter(i=>!C.near[i].some(j=>s.open[j]));
       const pool=away.length?away:safe;
       const far=pool.filter(i=>!edge.includes(i));

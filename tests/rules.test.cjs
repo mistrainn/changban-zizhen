@@ -158,14 +158,17 @@ test('每个技能都由独立倒计时触发。检查蓄力、异能和真实�
     advance(g,.05);assert.equal(events.length,0);
     advance(g,.1);assert.equal(events.length,1,name);assert.ok(t.clock.skill>t.skillCd-.1);
     if(name==='张良')assert.ok(t.clock.rapid>3);
-    else if(name==='杜牧')assert.ok(m.burn>4&&m.hp<m.max);
+    else if(name==='杜牧')assert.ok(m.flame.left>4&&m.hp<m.max);
+    else if(name==='李白')assert.ok(t.clock.drunk>3.4&&C.attackRate(t)===2);
+    else if(name==='杜甫')assert.equal(s.frozen[0],0);
+    else if(name==='韩信')assert.ok(s.zones.some(z=>z.style==='mine')||s.war.韩信.feat===1);
     else assert.ok(n.hp+m.hp+n.shield<total,name);
-    if(name==='白起'||name==='岳飞')assert.ok(m.hp<=0);
+    if(name==='白起')assert.equal(m.hp,0);
+    if(name==='岳飞')assert.equal(m.hp,600-t.damage*6-2400*.12);
     if(name==='赵云')assert.equal(events[0].points.length,7);
     if(name==='岳云')assert.ok(!n.shield&&n.stun>0);
     if(name==='张飞')assert.ok(m.armorBreak&&m.stun);
-    if(name==='杜甫')assert.equal(s.frozen[0],0);
-    if(name==='韩信'||name==='李牧')assert.equal(s.zones.length,1);
+    if(name==='李牧')assert.equal(s.zones[0].style,'rain');
     advance(g,.27);assert.equal(events.length,1);
   }
 });
@@ -443,7 +446,7 @@ test('春雨会推进异名将领的技能，不会通过多个杜甫互相刷�
   assert.equal(poets.length,2);
   for(const t of g.towers)t.clock.skill=5;
   g.castSkill(poets[0],[target()]);
-  assert.equal(poets[1].clock.skill,5);assert.equal(zhao.clock.skill,3);
+  assert.equal(poets[1].clock.skill,5);assert.equal(zhao.clock.skill,2.5);
 });
 test('伏击和易伤无法把火攻叠成秒杀，后段比例伤害递减，常规技能不受牵连',()=>{
   for(const time of [180,1320]){
@@ -632,9 +635,9 @@ test('属性标记按同星基础值显示连营、羁绊、聚灵和临时攻�
   const hero=()=>g.towers.find(t=>t.k==='李白');
   const attrs=()=>Object.fromEntries(C.bonuses(hero()).map(x=>[x.label,x.value]));
   assert.deepEqual(attrs(),{攻击:'+28%',攻速:'+100%',技能冷却:'−17%',无视护甲:''});
-  hero().clock.rapid=1;
+  hero().clock.drunk=1;
   assert.equal(attrs().攻速,'+300%');
-  hero().clock.rapid=0;
+  hero().clock.drunk=0;
   s.frozen[k]=2;g.rebuild();
   assert.deepEqual(attrs(),{攻速:'+100%',技能冷却:'−17%'});
   assert.deepEqual(C.bonuses(g.byCell[k][0]),[]);
@@ -669,5 +672,6 @@ test('部署时首页、脚本、字体和样式的版本号与包和锁文件�
 require('./progression.cjs')(test);
 require('./tutorial.cjs')(test);
 require('./royal.cjs')(test);
+require('./generals.cjs')(test);
 
 console.log('全部通过，共 '+count+' 组。');

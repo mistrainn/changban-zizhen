@@ -1,4 +1,4 @@
-@font-face{font-family:Zhen;src:url('assets/brush.woff2?v=1.6.0') format('woff2');font-display:swap;font-weight:100 1000}
+@font-face{font-family:Zhen;src:url('assets/brush.woff2?v=1.7.0') format('woff2');font-display:swap;font-weight:100 1000}
 :root{
   --ink:#21332c;--tide:#18564b;--rust:#a33020;--brown:#80582d;--muted:#736b59;
   --paper:#f5efdc;--stroke:#9d86585e;--gold:#c59643;
@@ -21,8 +21,15 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
 .brand i{writing-mode:vertical-rl;background:#ad3423;color:#fff6dc;line-height:1;font:normal calc(.223*var(--p))/1 var(--brush);border-radius:2px;padding:.08em .06em;letter-spacing:.08em;box-shadow:0 0 0 1px #faebd1,0 0 0 2px #a02c1d;rotate:5deg}
 #frame{grid-row:1 / 5;grid-column:1;position:relative;align-self:center;padding:calc(var(--p)*.074);border:1px solid #665333;border-radius:.55em;box-shadow:inset 0 0 0 2px #efe1ba,inset 0 0 0 3px #b69761,0 .16em .05em #ad9362,0 .33em .9em #5a3a1520;background:linear-gradient(135deg,#f1e2bb,#c7ac78)}
 #board{position:relative;isolation:isolate;overflow:hidden;width:calc(10*var(--p));height:calc(9*var(--p));outline:1px solid #94794c;background:#dfd5bb;touch-action:none;border-radius:2px}
-#map,#aim,#battle,#land{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#map,#residue,#aim,#battle,#land{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #map{z-index:0}
+#residue{z-index:0}
+#mounts{position:absolute;inset:0;z-index:1;pointer-events:none;font-size:var(--p)}
+.camp-base{position:absolute;translate:-50% -50%;width:1.99em;height:.99em}
+.camp-base.vertical{width:.99em;height:1.99em}
+.terrain-base{position:absolute;inset:0;pointer-events:none;z-index:0}
+#land .slot:is(.camped,:has(.terrain-base)) .piece{inset:6% 8% 11%;z-index:1}
+#land .slot:has(.terrain-base) .pad{inset:10%;z-index:1}
 #aim{z-index:1}
 #land{z-index:2;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(9,1fr)}
 #battle{z-index:4}
@@ -65,8 +72,8 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
 .piece.word .letter{color:#936327}
 .word .rank{color:#ffefbf;background:#967442}
 .word .rank:before{content:'待';font:600 .91em/1 var(--body);margin-right:.16em}
-.word.awake{--paint:#703e12;--face:#f9ce67;background:linear-gradient(165deg,#fff0b7,#f7cd69 58%,#efb847);border-color:#754610;box-shadow:0 .038em 0 -.001em #b47328,0 .057em 0 -.005em #69380c,0 .093em .068em #5538134a,inset 0 .016em #fff7bb,inset 0 -.024em .029em #89531347}
-.word.awake .letter{color:#512409}
+.word.awake:where([data-lv="1"],[data-lv="2"]){--paint:#703e12;--face:#f9ce67;background:linear-gradient(165deg,#fff0b7,#f7cd69 58%,#efb847);border-color:#754610;box-shadow:0 .038em 0 -.001em #b47328,0 .057em 0 -.005em #69380c,0 .093em .068em #5538134a,inset 0 .016em #fff7bb,inset 0 -.024em .029em #89531347}
+.word.awake:where([data-lv="1"],[data-lv="2"]) .letter{color:#512409}
 .word.awake .rank{background:#803813}
 .word.awake .rank:before{content:none}
 .piece.tool{--paint:#5a4c38;--face:#d3d8cf;background:linear-gradient(155deg,#f2f3e7,#b6b6a6);border-color:#5d5848}
@@ -81,6 +88,10 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
 .slot.bounce .piece{animation:bounce .25s ease-out}
 .slot.flash .piece{animation:combine .38s ease-out}
 .slot.shoot .piece{animation:shoot .15s ease-out}
+.slot.pressed .piece{animation:paperPress .42s ease-out}
+.bond.stamping{animation:sealPress .36s ease-out}
+.merge-flight{position:fixed;pointer-events:none;z-index:22;width:1em;height:1em;animation:converge .19s ease-in both}
+@keyframes converge{to{translate:var(--tx) var(--ty);scale:.48;opacity:.25}}
 .slot.frozen .piece{filter:saturate(.45) brightness(.85);box-shadow:0 0 0 .035em #7ecbff,inset 0 0 .18em #2178b8cc}
 .slot.frozen:after{content:'封';position:absolute;inset:0;display:grid;place-items:center;font:700 .38em/1 var(--brush);color:#e6f6ff;text-shadow:0 1px 4px #0e3859;background:#1e6ea84d;border-radius:12%;z-index:8;pointer-events:none}
 @keyframes shoot{45%{translate:var(--dx) var(--dy)}}
@@ -159,7 +170,7 @@ noscript{position:fixed;inset:0;display:grid;place-items:center;z-index:56;backg
 }
 body{position:relative;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;isolation:isolate;touch-action:manipulation;overflow:hidden;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  font:500 var(--f)/1.45 var(--body);color:var(--light);background:url("assets/shanhe.svg?v=1.6.0") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 25%,#23534a,#103936 61%,#082828)}
+  font:500 var(--f)/1.45 var(--body);color:var(--light);background:url("assets/shanhe.svg?v=1.7.0") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 25%,#23534a,#103936 61%,#082828)}
 .noise{opacity:.055;mix-blend-mode:screen}
 button{touch-action:manipulation}
 button:focus-visible{outline-color:#f6c569}
@@ -330,7 +341,7 @@ nav button svg{width:1.23em;height:1.23em}
 #bench .stash.voided:before{content:"留";border:0;transform:none;width:auto;height:auto;color:#edd39d90;font:.51em/1 var(--brush)}
 #bench .stash:not(.voided):before{content:"留";position:absolute;top:-.35em;right:0;font:.23em/1 var(--brush);z-index:3;padding:.13em .22em;background:#a1371e;color:#ffe8bc;border-radius:2px}
 .piece.shadow{--paint:#554793;--face:#d6cff1;border-color:#5b437f}
-/* 地形未开时用小幅浮雕，开地后缩成左上角文字印。 */
+/* 地形未开时显示舆图符号，开启后由地格底座承载。 */
 .slot[data-ground]:not([data-ground=""]) .earth{display:none}
 .landmark{position:absolute;display:grid;place-items:center;width:100%;height:100%;color:#544535;pointer-events:none}
 .landmark svg{position:absolute;top:2%;width:82%;height:78%;stroke:none;filter:drop-shadow(0 .02em .018em #694a273a)}
@@ -340,26 +351,24 @@ nav button svg{width:1.23em;height:1.23em}
 .slot[data-ground=focus] .landmark{color:#20546b}
 .slot[data-ground=chest] .landmark{color:#934219}
 .slot[data-ground=chest] .landmark b{background:#ffe59d}
-.slot.opened .landmark svg,.slot.diggable .landmark svg{display:none}
-.slot.opened .landmark b,.slot.diggable .landmark b{left:3%;top:4%;bottom:auto;font-size:max(.193em,8px);z-index:3}
+.slot.diggable .landmark svg{display:none}
+.slot.diggable .landmark b{left:3%;top:4%;bottom:auto;font-size:max(.193em,8px);z-index:3}
 .slot[data-ground=focus] .landmark b{background:#dbf5ee}
 .slot[data-ground=high] .landmark b{background:#e4f0ca}
 .slot[data-ground=rock]{background:#876e3b15}
 .slot[data-ground=focus]:not(.opened) .landmark svg{animation:lotus 3.4s ease-in-out infinite}
 @keyframes lotus{50%{translate:0 -.025em;filter:drop-shadow(0 0 .07em #73cad8) brightness(1.13)}}
 .slot.supported .piece:before{border-color:#39388d;opacity:1;border-style:dashed}
-.slot.divine .piece{box-shadow:0 0 0 .03em #e8ac2e,0 0 .2em #ffffc0,inset 0 .01em .13em #fffcc6}
+.slot.divine .piece:where([data-lv="1"],[data-lv="2"]){box-shadow:0 0 0 .03em #e8ac2e,0 0 .2em #ffffc0,inset 0 .01em .13em #fffcc6}
 .slot.blessed .word.awake:before{border-color:#9f1d0c;opacity:.82}
 .bond.chain{background:#095743;border-color:#98edc3}
-.slot.conduit .word.awake{background:linear-gradient(145deg,#fff3b2,#f4b046);border-color:#436445}
-.slot.divine .word.awake{background:linear-gradient(140deg,#fff1c5,#f4d2f1 55%,#d1a1df);border-color:#694283;color:#68417b}
-.slot.divine .word.awake .letter{color:#502857}
+.slot.conduit .word.awake:where([data-lv="1"],[data-lv="2"]){background:linear-gradient(145deg,#fff3b2,#f4b046);border-color:#436445}
+.slot.divine .word.awake:where([data-lv="1"],[data-lv="2"]){background:linear-gradient(140deg,#fff1c5,#f4d2f1 55%,#d1a1df);border-color:#694283;color:#68417b}
+.slot.divine .word.awake:where([data-lv="1"],[data-lv="2"]) .letter{color:#502857}
 .slot.divine .word.awake .rank{background:#663469}
 .slot.pressing:not(.locked) .piece{animation:hold .28s .16s ease-out both}
 @keyframes hold{from{scale:1}to{scale:.94}}
 .slot.held .piece{opacity:.39}
-.bond.chain:after{content:"";position:absolute;width:.4em;height:.07em;background:#40896f;z-index:-1;box-shadow:0 0 0 1px #f4e0a7;pointer-events:none}
-.bond.chain.vertical:after{rotate:90deg;width:.34em}
 .slot.join-down .rank{left:3.2%;min-width:1.7em;padding-inline:.18em}
 .bond:before{content:attr(data-king)}
 .bond.sealed{filter:grayscale(.85);opacity:.6}
@@ -548,10 +557,7 @@ body.quiet *,body.quiet *:before,body.quiet *:after{animation-duration:.01ms!imp
 .knot svg{width:.259em;height:.259em;color:#fff1b1}
 .piece .rise{display:none;position:absolute;right:-.055em;top:-.064em;z-index:2;place-items:center;color:#eeffcd;background:#166856;box-shadow:0 0 0 .014em #fbf0ba;width:.237em;height:.253em;border-radius:.06em .06em .1em .1em}
 .piece .rise svg{width:.206em;height:.206em}
-.powered .rise,.rushing .rise{display:grid}
-.rushing .rise{color:#fff5a5;background:#ba4e1d}
-.rushing .rise svg{animation:powerUp .62s ease-in-out infinite}
-@keyframes powerUp{50%{translate:0 -.04em}}
+.rushing .rise{display:grid}
 .slot.blessed .word.awake:before{border-color:#ae2c16;opacity:1;border-width:max(1px,.021em)}
 .slot.supported .piece:before{border-color:#664192}
 .slot.divine .word.awake:after{content:'';position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,transparent 40%,#fffde773 50%,transparent 60%) 140% 0/350% 100%;animation:glint 4.6s linear infinite}
@@ -587,3 +593,66 @@ body:not(.quiet) #bench .writ-mark{animation:stamp-in .35s ease-out both}
 #links .bond[data-ink].ready{box-shadow:0 0 0 .061em var(--ink-shadow),0 0 .15em .077em #ffe37c}
 #links .bond[data-ink] i{background:conic-gradient(#fffde9 var(--fill,0%),#4d2d09b8 0)}
 @media(prefers-reduced-motion:reduce){body:not(.quiet) #bench .writ-mark{animation:none}}
+
+/* 古碑在阵中保留石青底签，成将后仍能一眼认出固定字。 */
+#land .stele .word .rank{background:#174c47;color:#fff2be;letter-spacing:.04em}
+#land .stele .word .rank:before{content:'碑';font:650 1em/1 var(--body);margin-right:.14em}
+#land .stele .rank svg{display:none}
+#land .slot[data-seal]{--seal-ink:#fff4a9;--seal-deep:#8b5016}
+#land .slot[data-seal="朱砂"]{--seal-ink:#b12518;--seal-deep:#fff4ba}
+.seal-corners{position:absolute;inset:.036em;pointer-events:none}
+.seal-corners:before,.seal-corners:after{content:"";position:absolute;width:23%;height:23%;border:0 solid var(--seal-ink);
+  border-width:max(1.7px,.044em) 0 0 max(1.7px,.044em);border-radius:.067em 0 0;top:0;left:0;
+  filter:drop-shadow(.015em .012em 0 var(--seal-deep)) drop-shadow(-.01em -.01em 0 var(--seal-deep))}
+.seal-corners:after{top:auto;left:auto;bottom:0;right:0;transform:rotate(180deg)}
+#land .slot[data-seal="朱砂"] .letter:after{content:'';position:absolute;right:-.05em;bottom:.32em;
+  width:.13em;height:.13em;transform:rotate(7deg);background:#af2719;box-shadow:0 0 0 .025em #fff2bf}
+
+/* 两处战功榜共用同一套控件。标题和返回按钮不随列表滚走。 */
+.hero-role{display:block;font-size:.96em;color:#883f20;font-weight:600;margin-top:.45em}
+#sheet .war-tabs{display:flex;align-items:stretch;flex:none;gap:.56em;margin:.65em 0 .78em;
+  border-bottom:1px solid var(--stroke)}
+.war-tabs button{position:relative;flex:1;min-height:max(40px,2.84em);font-weight:600;color:#7d6849;border-radius:.3em;
+  display:flex;align-items:center;justify-content:center;gap:.42em;touch-action:manipulation}
+.war-tabs button svg{width:1.12em;height:1.12em}
+.war-tabs button[aria-pressed=true]{color:#18503f;background:linear-gradient(0deg,#4c8c6720,transparent)}
+.war-tabs button[aria-pressed=true]:after{content:'';position:absolute;inset:auto 8% -1px;height:3px;background:#19604a;border-radius:4px}
+.war-tabs button:focus-visible,.war-panel:focus-visible,.army-report .roster:focus-visible{outline:2px solid var(--tide);outline-offset:-2px}
+#sheet.army-report>.dialog-actions{margin:.8em auto .1em}
+.war-panel{font-variant-numeric:tabular-nums;color:#493f2b}
+.war-panel ol{padding:0;margin:0;list-style:none}
+.war-leader{position:relative;isolation:isolate;overflow:hidden;display:flex;justify-content:space-between;align-items:center;
+  gap:.45em;padding:.82em 1.16em .75em;border:1px solid #194938;border-radius:.38em;color:#ffdb87;
+  background:linear-gradient(115deg,#194d40,#255c4c 56%,#123e35);box-shadow:inset 0 0 0 .2em #19483a,inset 0 0 0 calc(.2em + 1px) #e6c4837a}
+.war-leader:before{content:'功';position:absolute;left:29%;top:-.12em;font:8.5em/1 var(--brush);color:#c6e5be10;transform:rotate(-9deg);z-index:-1}
+.war-leader small{display:block;letter-spacing:.04em;font-size:.84em;color:#ffefce}
+.war-leader strong{display:block;font:2.21em/1.15 var(--brush);margin-top:.07em}
+.war-leader>div+div{text-align:right}
+.war-leader>div+div strong{font:600 1.63em/1.35 Georgia,var(--body);margin-top:.22em;color:#ffedc9}
+#sheet .war-total{text-align:center;font-size:.93em;color:#765326;margin:.74em 0 .3em}
+.war-row{padding:.88em .16em .78em;border-top:1px solid #b290584a;break-inside:avoid}
+.war-row:first-child{border:none}
+.war-entry{display:flex;gap:.54em;align-items:center}
+.war-entry i{display:grid;place-items:center;font:600 .87em/1 Georgia;color:#fff5d2;background:#76694c;height:1.48em;width:1.48em;border-radius:.22em}
+.war-entry b{font:1.55em/1.12 var(--brush);color:#174939;white-space:nowrap}
+.war-entry strong{margin-left:auto;font:600 1.15em/1.2 Georgia,var(--body);color:#174939}
+.war-feat{color:#7c481c;background:#ead4a77a;font-size:.83em;padding:.15em .51em;border-radius:.26em}
+.war-bar{margin:.47em 0 .36em;height:.39em;background:#dac69d70;border-radius:.12em;overflow:hidden}
+.war-bar i{display:block;height:100%;background:linear-gradient(90deg,#1a5544,#44896c);border-radius:inherit}
+.war-row:first-child .war-bar i{background:linear-gradient(90deg,#8b331e,#ca692d)}
+.war-row:first-child .war-entry i{background:#a0381d}
+.war-row:first-child .war-entry strong,.war-row:first-child .war-entry b{color:#9a371a}
+.war-figures{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.2em .44em;font-size:.86em;color:#685336}
+.war-figures span:empty{display:none}
+#sheet .war-empty{margin:1.8em auto 2em;text-align:center;color:#755e3b;max-width:18em}
+.war-empty svg{display:block;width:2.45em;height:2.45em;margin:0 auto .53em;color:#b1945f}
+@media(max-width:378px){
+  #sheet.final-report{padding-inline:1.08em}
+  .war-entry{gap:.33em}
+  .war-feat{padding-inline:.29em}
+}
+@media(max-height:480px){
+  #sheet .war-tabs{margin:.17em 0 .35em}
+  .war-tabs button{min-height:34px}
+  #sheet.army-report>.dialog-actions{margin:.35em auto 0}
+}

@@ -1,6 +1,7 @@
 /* 山河字谱、军功与备战。永久进度只在结算和军府操作时写入，战斗读一份开局快照。 */
 (function(root){
   'use strict';
+  const W=typeof module!=='undefined'&&module.exports?require('./war.js'):root.Changban;
   const common=typeof module!=='undefined'&&module.exports;
   const C=common?{...require('./field.js'),...require('./units.js'),...require('./camps.js'),...require('./court.js')}:root.Changban;
   const {rulers,battlefields,names,bonds,bosses,glyphs,has}=C;
@@ -135,6 +136,8 @@
   // 仅在战斗帧采样；预览、暂停试摆、撤销和冻结中的名字都不会增加出战。
   function noteFormation(game){
     const log=game.s.run?.log;
+    const s=game.s;
+    for(const t of game.towers)if(!t.disabled&&!s.war[t.k])W.tally(s,t.k);
     if(!log)return;
     let found=false;
     for(const t of game.towers)if(t.hero&&!t.disabled){

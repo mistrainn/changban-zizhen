@@ -10,3 +10,7 @@ package-lock.json
 wrangler.jsonc
 README.md
 .DS_Store
+demo.html
+demo.js
+demo.css
+demo-art.css
