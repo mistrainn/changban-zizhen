@@ -102,8 +102,8 @@
       this.resize();
     }
     resize() {
-      const box=el('board').getBoundingClientRect();
-      this.p=box.width/COLS;
+      const board=el('board'),box=board.getBoundingClientRect();
+      this.p=(board.offsetWidth||box.width)/COLS;
       const scale=Math.min(2.65,this.p/P*Math.max(1.5,devicePixelRatio||1));
       for(const ctx of [this.map,this.ground,this.aim,this.fg])setCanvas(ctx,scale);
       C.boardArt(this.map,this.game);this.preview(this.range);this.draw(0);

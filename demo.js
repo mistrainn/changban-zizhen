@@ -165,6 +165,16 @@
   });
   $('field').addEventListener('change',e=>build(e.target.value));
   $('motion').addEventListener('click',()=>{low=!low;motion();});
+  function setTilt(deg){
+    const frame=$('frame'),val=$('tiltVal');
+    if(frame&&frame.style&&frame.style.setProperty)frame.style.setProperty('--tilt',deg+'deg');
+    if(val)val.textContent=deg+'°';
+  }
+  const tilt=$('tilt');
+  if(tilt){
+    tilt.addEventListener('input',e=>setTilt(Number(e.target.value)||0));
+    setTilt(Number(tilt.value)||14);
+  }
   window.addEventListener('resize',()=>scene.resize());
   cards();motion();build($('field').value);
 })();

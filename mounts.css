@@ -13,7 +13,16 @@
 #land .join-t{--in-t:0%;--tl:0;--tr:0;--mortise-y:max(1px,.017em)}
 #land .join-b{--in-b:0%;--bl:0;--br:0}
 #land .joined .piece:before{inset:0;border:none;outline:none;border-radius:inherit;box-shadow:none;
-  background:linear-gradient(145deg,#ffefc020,transparent 40%,#1d282426);animation:none}
+  background:linear-gradient(145deg,#ffefc020,transparent 40%,#1d282426)}
+#land .joined .piece:where([data-lv="3"],[data-lv="4"])::before{
+  background:
+    linear-gradient(108deg,rgba(247,240,214,0) 40%,rgba(247,240,214,.28) 48%,rgba(212,154,56,.14) 51%,rgba(247,240,214,0) 56%) 100% 0 / 300% 100% no-repeat,
+    linear-gradient(145deg,#ffefc014,transparent 45%,#1d282422) 0 0 / 100% 100% no-repeat}
+#land .joined .piece:where([data-lv="7"])::before{
+  background:
+    linear-gradient(112deg,rgba(212,154,56,0) 36%,rgba(212,154,56,.26) 47%,rgba(247,240,214,.20) 50%,rgba(212,154,56,0) 60%) 100% 0 / 320% 100% no-repeat,
+    linear-gradient(74deg,rgba(247,240,214,0) 42%,rgba(247,240,214,.14) 50%,rgba(247,240,214,0) 58%) 0% 0 / 260% 100% no-repeat,
+    radial-gradient(90% 70% at 50% 20%,rgba(247,240,214,.12),rgba(247,240,214,0) 70%) 0 0 / 100% 100% no-repeat}
 #land .joined .piece:where([data-lv="1"],[data-lv="2"]){
   background:linear-gradient(145deg,#fff5d9,transparent 55%,#a7652240),repeating-linear-gradient(92deg,#cdab6924 0 1px,transparent 1px .135em),#edd3a0}
 #land .joined .piece[data-lv="2"]{background-color:#e6c78e}
@@ -59,24 +68,24 @@
 .bond.sealed{filter:grayscale(.9);opacity:.64}
 .bond.stamping:before{animation:sealPress .36s .08s both}
 
-/* 立面、台阶和地标以左上方为受光面。 */
+/* 立面、台阶和地标以左上方为受光面，配合沙盘微微后倾拉出高低错落。 */
 #land .slot.opened:not(:has(.terrain-base)) .pad{
   inset:3% 6% 11%;box-shadow:inset .018em .024em #fff9e9,inset -.025em -.04em .05em #95663130,
-    0 .035em #b29465,0 .065em #786348,.055em .105em .066em #37251463}
+    0 .04em #b29465,0 .075em #786348,.055em .115em .07em #37251463}
 .terrain-base{position:absolute;inset:0;pointer-events:none}
 .terrain-base.high{
-  inset:-.17em .025em .21em;border-radius:.068em;
-  background:radial-gradient(circle at 50% 50%,transparent 28%,#3e59563d 29% 31%,transparent 32%),
-    repeating-linear-gradient(116deg,#ffffff0e 0 .01em,transparent .01em .08em),linear-gradient(145deg,#c7d2bc,#6e8c8a 62%,#46676c);
-  box-shadow:inset 0 0 0 .018em #263f44,inset 0 0 0 .045em #d4dec4,inset 0 0 0 .068em #537372,
-    0 .046em #436164,0 .075em #b4c0a9,0 .125em #3e5758,0 .15em #8ba49b,0 .202em #30484d,.14em .275em .095em #221c1287}
-.terrain-base.high:before{content:'';position:absolute;inset:auto 12% -.2em;height:.2em;
-  background:repeating-linear-gradient(180deg,#cad2b7 0 .015em,#78918b .015em .038em,#344943 .038em .067em);
-  clip-path:polygon(12% 0,88% 0,100% 100%,0 100%)}
+  inset:-.19em .025em .22em;border-radius:.07em;
+  background:radial-gradient(circle at 50% 48%,transparent 28%,#2f4c4a33 29% 31%,transparent 32%),
+    linear-gradient(150deg,#d8e0c9,#7e9b97 58%,#4b6d72);
+  box-shadow:inset 0 1px 0 rgba(255,250,226,.72),inset 0 0 0 .022em #274145,inset 0 0 0 .052em #cad6be,
+    0 .055em #47666a,0 .088em #8ba49b,0 .175em #2f464b,0 .22em #1d2e31,.15em .30em .11em #1a160f8f}
+.terrain-base.high:before{content:'';position:absolute;inset:auto 13% -.22em;height:.22em;
+  background:repeating-linear-gradient(180deg,#d8dfc6 0 .018em,#78918b .018em .044em,#2e423e .044em .073em);
+  clip-path:polygon(12% 0,88% 0,100% 100%,0 100%);filter:drop-shadow(.04em .04em .02em rgba(24,18,10,.45))}
 .terrain-base.high:after{content:'';position:absolute;left:.02em;top:0;width:.12em;height:.12em;border-radius:18%;
-  background:#e3e3bf;box-shadow:0 .05em #385058,.79em 0 #b1c3ab,.79em .05em #385058,0 .79em #c6d0b6,0 .85em #385058,.79em .79em #99afa4,.79em .85em #385058}
-#land .slot.opened[data-ground=high]:not(.joined) .piece{--lift:-.145em;translate:0 var(--lift);inset:6% 10% 15%;
-  box-shadow:inset 0 0 0 .03em #d5ba7a,0 .057em #57462c,.069em .124em .06em #16232177}
+  background:#e7e7c5;box-shadow:0 .055em #354c54,.79em 0 #b7c8b0,.79em .055em #354c54,0 .79em #ccd6bc,0 .855em #354c54,.79em .79em #9cb2a6,.79em .855em #354c54}
+#land .slot.opened[data-ground=high]:not(.joined) .piece{--lift:-.165em;translate:0 var(--lift);inset:6% 10% 15%;
+  box-shadow:inset 0 0 0 .03em #d5ba7a,0 .065em #57462c,.075em .14em .07em #1623217d}
 #land .slot.opened[data-ground=focus]:not(.joined) .piece{inset:6% 9% 13%}
 #land .slot[data-ground=high] .pad{translate:0 -.17em}
 #land .slot.top-row[data-ground=high]:not(.joined) :is(.terrain-base,.pad){margin-top:.16em}
@@ -102,12 +111,12 @@
   background:linear-gradient(#b2c7b2 0 18%,#52797a 18% 34%,#ccdcc3 34% 52%,#52797a 52% 68%,#c3d5bb 68% 86%,#426267 86%) .03em calc(100% - .04em)/.18em .11em no-repeat;
 }
 #land .slot[data-ground=rock]{background:none}
-#land .slot[data-ground=rock] .landmark svg{top:-24%;width:110%;height:128%;filter:drop-shadow(.09em .135em .039em #2e281f85)}
-#land .slot.stele:not(.joined) .piece{inset:-12% 13% 14% 9%;filter:drop-shadow(.048em .02em #354e4d) drop-shadow(.085em .13em .052em #261d1670)}
+#land .slot[data-ground=rock] .landmark svg{top:-26%;width:112%;height:130%;transform-origin:center 86%;transform:perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.45));filter:drop-shadow(.095em .145em .042em #2e281f8c)}
+#land .slot.stele:not(.joined) .piece{inset:-14% 13% 14% 9%;transform-origin:center 90%;transform:perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.38));filter:drop-shadow(.048em .02em #354e4d) drop-shadow(.09em .14em .055em #261d1678)}
 #land .stele:not(.joined):before{content:'';position:absolute;inset:78% 4% 9%;border-radius:10%;
   background:linear-gradient(#b0baa5,#7a8d83 46%,#485550 47%);box-shadow:0 .048em #233635,.055em .087em .035em #241b1475}
-#capital .palace{inset:-15% 0 auto;height:115%;filter:drop-shadow(.064em .099em .038em #221b16a8)}
-#capital.top-row .palace{inset:0;height:100%}
+#capital .palace{inset:-17% 0 auto;height:117%;transform-origin:center 90%;transform:perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.42));filter:drop-shadow(.07em .11em .044em #221b16b0)}
+#capital.top-row .palace{inset:-4% 0 auto;height:104%}
 #land .slot.opened:is(.picked,.pressing):not(.held,.locked) .piece,#bench .slot:is(.picked,.pressing):not(.held) .piece,#ghost .piece{
   translate:0 calc(var(--lift,0em) - .14em);scale:1.06;box-shadow:0 0 0 .028em #ffe69c,0 0 0 .052em #9d341e;
   filter:drop-shadow(.105em .18em .102em #28190fa3)}

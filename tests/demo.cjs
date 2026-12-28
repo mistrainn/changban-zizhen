@@ -8,7 +8,7 @@ const pending=new Map(),handlers=new Map();
 global.requestAnimationFrame=callback=>{pending.set(++id,callback);return id;};
 global.cancelAnimationFrame=key=>pending.delete(key);
 global.addEventListener=(ev,fn)=>handlers.set(ev,fn);
-for(const key of ['play','pause','step','field','motion']){
+for(const key of ['play','pause','step','field','motion','tilt']){
   $(key).addEventListener=(ev,fn)=>handlers.set(key,fn);
 }
 const act=key=>handlers.get(key)({target:$(key),currentTarget:$(key)});
@@ -19,11 +19,15 @@ function frame(){
   fn(now+=40);
 }
 $('field').value='官渡';
+$('tilt').value='14';
+let lastTilt='';
+$('frame').style={setProperty(k,v){if(k==='--tilt')lastTilt=v;}};
 $('links').replaceChildren=$('land').replaceChildren=$('demoCards').replaceChildren=()=>{};
 $('links').append=$('land').append=$('demoCards').append=()=>{};
 document.createElement=tag=>tag==='canvas'?makeCanvas():{classList:{toggle(){},add(){}},dataset:{},style:{setProperty(){}},append(){}};
 C.Scene=class extends C.Scene{constructor(...args){super(...args);scene=this;}};
 require('../demo.js');
+assert.equal(lastTilt,'14deg');
 assert.equal(pending.size,0,'待机不应持续重绘');
 for(const field of ['官渡','八卦阵','虎牢关']){
   $('field').value=field;
@@ -62,4 +66,6 @@ assert.equal(scene,lastScene,'暂停在最后一幕时继续应播完收尾');
 for(let i=0;i<100&&pending.size;i++)frame();
 assert.equal(pending.size,0);
 assert.match($('demoState').textContent,/已完成/);
-console.log('通过 · 三战场播放、暂停、重播、换场、低动效与单步 21 幕');
+$('tilt').value='16';act('tilt');
+assert.equal(lastTilt,'16deg');assert.equal($('tiltVal').textContent,'16°');
+console.log('通过 · 三战场播放、暂停、重播、换场、低动效、倾角滑块与单步 21 幕');

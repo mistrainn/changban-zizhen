@@ -15,6 +15,7 @@
     <h1 class="demo-title">案头宣纸沙盘 · 金石笔墨</h1>
     <p class="demo-caption">离线美术演示 · 固定种子 · 不写入存档</p>
 
+    <div id="frame" class="demo-frame">
     <div id="board" class="demo-stage" aria-label="离线美术演示棋盘">
       <canvas id="map" class="demo-canvas" width="960" height="864"></canvas>
       <canvas id="residue" class="demo-canvas" width="960" height="864"></canvas>
@@ -58,6 +59,8 @@
       <div id="links" aria-hidden="true"></div>
       <canvas id="battle" class="demo-canvas" width="960" height="864"></canvas>
     </div>
+    <div class="tray-lip" aria-hidden="true"></div>
+    </div>
 
     <section class="demo-cardcase" aria-label="字牌材质阶梯">
       <div class="demo-cardline" id="demoCards"></div>
@@ -76,6 +79,10 @@
         </select>
       </label>
       <button id="motion" type="button" aria-pressed="false">低动效</button>
+      <label class="demo-tilt">倾角
+        <input id="tilt" type="range" min="0" max="22" step="1" value="14">
+        <output id="tiltVal">14°</output>
+      </label>
     </div>
     <ul class="demo-palette" aria-label="传统矿物色板">
       <li title="朱砂"></li><li title="石青"></li><li title="藤黄泥金"></li>

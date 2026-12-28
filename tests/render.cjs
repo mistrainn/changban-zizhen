@@ -197,3 +197,23 @@ console.log('通过 · 十字、T、L、混星、高台、冻结拆营、单字�
   assert.ok(ctxs.every(c=>c.depth()===0));
 }
 console.log('通过 · 兵棋纵深与同排敌将、击飞单次绘制、抛射顶点与着地');
+
+{
+  const w=600,h=540,ox=420,oy=340;
+  for(const [tilt,depth] of [[0,1480],[9,1180],[13,1480],[14,1480],[14,1180],[22,1200]]){
+    const rad=tilt*Math.PI/180,sin=Math.sin(rad),cos=Math.cos(rad);
+    const project=(cx,cy)=>{
+      const u=(cx/C.COLS-.5)*w,v=(cy/C.ROWS-.5)*h;
+      const s=tilt?depth/(depth-v*sin):1;
+      return {x:ox+u*s,y:oy+v*cos*s};
+    };
+    const tl=project(0,0),br=project(C.COLS,C.ROWS),bl=project(0,C.ROWS);
+    const rect={left:bl.x,right:br.x,top:tl.y,bottom:br.y,width:br.x-bl.x,height:br.y-tl.y};
+    const view={rect,w,h,tilt,depth};
+    for(const [cx,cy] of [[0,0],[10,0],[0,9],[10,9],[5,4.5],[2.3,1.7],[8.6,7.4]]){
+      const p=project(cx,cy),got=C.plaque.unproject(p.x,p.y,view);
+      assert.ok(Math.abs(got.cx-cx)<1e-6&&Math.abs(got.cy-cy)<1e-6,`tilt=${tilt} (${cx},${cy})`);
+    }
+  }
+}
+console.log('通过 · 沙盘 0°~22° 透视逆投影命中精度');

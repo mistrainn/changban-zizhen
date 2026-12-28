@@ -286,7 +286,12 @@
     const safe=aimed&&!C.atRisk(s.slots,info.skill,boss.cells).length;
     $('alarm').classList.toggle('avoided',!!safe);
     set('order',aimed?(safe?'已避开':'移出红圈'):'');
-    $('alarm').style.setProperty('--hp',warning?1-boss.prep/info.wind:frac);
+    // 未到场时按开局倒计时或后续最长间隔显示，读条期间保留真实血量。
+    const alarm=$('alarm');
+    alarm.style.setProperty('--hp',boss?frac:Math.min(1,game.risk/(s.bossAt<=62?s.bossAt:68)));
+    if(boss)alarm.style.setProperty('--cast',1-(warning?boss.prep/info.wind:boss.bossCd/game.bossDelay(info)));
+    const bossLabel=[info.name,info.tag,$('eta').textContent,$('order').textContent,'查看敌将'].filter(Boolean).join('，');
+    if(alarm.getAttribute('aria-label')!==bossLabel)alarm.setAttribute('aria-label',bossLabel);
     const cmd=s.phase==='setup'?'开战':paused?'继续':'暂停';
     if(cmd!==cmdPrev){
       cmdPrev=cmd;set('stateTitle',paused?'暂停':'坚守');
@@ -309,19 +314,24 @@
       $('tactic').classList.toggle('urgent',!!danger);
       $('capital').classList.toggle('peril',danger==='敌军逼城');
     }
-    set('fieldName',danger?(danger==='打断敌将'?'打断':'救急'):s.field);
-    set('tacticState',danger?'点'+tactic.name:tactic.name+(s.tactic?' '+Math.ceil(s.tactic)+'s':''));
+    const available=s.phase==='fight'&&s.tactic<=0&&s.mobs.length>0;
+    set('fieldName',danger||s.field);
+    set('tacticState',danger?({官渡:'即刻放火',八卦阵:'急施定军',虎牢关:'速降落石'})[s.field]:tactic.name);
+    set('tacticClock',danger?'急令':s.tactic?Math.ceil(s.tactic)+' 秒':available?'就绪':'待敌');
     const action=danger?danger+'，立即点按'+tactic.name:s.field+' · '+tactic.name+'，长按查看战法';
-    if($('tactic').getAttribute('aria-label')!==action)$('tactic').setAttribute('aria-label',action);
+    const labelText=action+'，'+$('tacticClock').textContent;
+    if($('tactic').getAttribute('aria-label')!==labelText)$('tactic').setAttribute('aria-label',labelText);
     $('tactic').style.setProperty('--charge',Math.min(1,1-s.tactic/tactic.cd));
-    $('tactic').classList.toggle('available',s.phase==='fight'&&s.tactic<=0&&s.mobs.length>0);
+    $('tactic').classList.toggle('available',available);
     const focus=slowMotion()&&pref.speed>1&&!paused;
     $('speed').classList.toggle('caution',focus);
     const caption=focus?(game.s.court.line!==null?'出击 1×':aiming()?'拖动 1×':'避险 1×'):'倍速';
     const label=$('speed').firstElementChild;
     if(label.textContent!==caption)label.textContent=caption;
     $('recruit').style.setProperty('--funds',Math.min(1,s.food/game.cost));
-    $('recruit').classList.toggle('dim',s.food<game.cost);
+    const recruit=$('recruit'),poor=s.food<game.cost;
+    if(!poor&&recruit.classList.contains('dim')&&s.phase==='fight'&&!pref.quietFX)blink(recruit,'funded');
+    recruit.classList.toggle('dim',poor);
     for(const link of links){
       const {node,t}=link,ready=t.clock.skill<=0;
       if(ready&&!link.ready&&!t.disabled)lightPlaque(t);
@@ -335,9 +345,13 @@
   function updateDiscoveries(){
     const s=game.s,unread=s.phase==='fight'&&!replayed?C.totalFinds(C.firstFinds(profile,s.run.log)):0;
     const office=$('office');
+    const affordable=cost=>cost!==null&&cost<=profile.merit;
+    const upgrade=affordable(C.priceFor(profile,'slots'))||['rulers','fields'].some(kind=>
+      Object.keys(profile[kind]).some(id=>affordable(C.priceFor(profile,kind,id))));
+    office.classList.toggle('upgrade',upgrade&&!unread);
     office.classList.toggle('new-find',unread>0);
     office.dataset.finds=unread;
-    office.title=unread?'军府 · '+unread+' 项字谱新发现':'军府 · 备战与山河字谱';
+    office.title=unread?'军府 · '+unread+' 项字谱新发现':upgrade?'军府 · 军功可用，前往解锁或升级':'军府 · 备战与山河字谱';
     office.setAttribute('aria-label',office.title);
   }
   function lightPlaque(t){
@@ -514,15 +528,21 @@
     else if(game.s.open[i])notice('先点牌，再点空位');
     else notice('抽到「铲」后可开格');
   }
-  // 用同一份布局判断手势路径和落点。触屏在相邻两格边界保留少许容差。
+  // 用同一份布局判断手势路径和落点。沙盘透视倾斜时按逆投影反算格坐标。
+  function boardView(){
+    const board=$('board'),frame=$('frame'),cs=frame?getComputedStyle(frame):null;
+    const tilt=cs?parseFloat(cs.getPropertyValue('--tilt'))||0:0;
+    const depth=cs?parseFloat(cs.getPropertyValue('--depth'))||0:0;
+    return {rect:board.getBoundingClientRect(),w:board.offsetWidth,h:board.offsetHeight,tilt,depth};
+  }
   function bounds(){
-    return {board:$('board').getBoundingClientRect(),
+    return {board:boardView(),
       hand:slots.slice(FIELD).map(n=>n.getBoundingClientRect())};
   }
   function hit(x,y,touch=false,rects=drag?.rects){
-    const r=rects?.board||$('board').getBoundingClientRect();
-    const dx=r.width/COLS,dy=r.height/ROWS;
-    const cx=(x-r.left)/dx,cy=(y-r.top)/dy;
+    const view=rects?.board||boardView();
+    const {cx,cy}=C.plaque.unproject(x,y,view);
+    const dx=(view.w||view.rect.width)/COLS;
     if(touch&&previewIndex>=0&&previewIndex<FIELD&&!slots[previewIndex].classList.contains('invalid')){
       const c=C.point(previewIndex);
       if(Math.abs(cx-c.x)<=.61&&Math.abs(cy-c.y)<=.61)return previewIndex;
@@ -632,6 +652,7 @@
     if(!overlay)lastFocus=document.activeElement;
     overlay=type;pressedInDialog=false;$('modal').hidden=false;
     const close=['end','stale','intro'].includes(type)?'':`<button class="close" data-do="back" aria-label="关闭">${icon('cross')}</button>`;
+    $('sheet').dataset.page=type;
     $('sheet').className=wide?'wide':type==='end'?'final-report':'';
     $('sheet').innerHTML=`${close}<h2 id="dlgTitle">${title}</h2>${content}`;
     $('sheet').scrollTop=0;
@@ -666,8 +687,8 @@
       </div>
       ${C.lessons.entry}
       <p class="small">${canSave?'军府和战局保存在当前浏览器。换设备前请导出全档。':'自动保存不可用，请导出存档。'}</p>
-      <div class="dialog-actions">${button('reset','随机新局')}<button data-focus class="btn green" data-do="back">返回战场</button></div>
-      <div class="footlinks"><button data-do="guide">兵书</button><button data-do="hall">军府</button><button data-do="export">导出全档</button><button data-do="import">导入存档</button></div>
+      <div class="dialog-actions">${button('reset','换图重开')}<button data-focus class="btn green" data-do="back">返回战场</button></div>
+      <div class="footlinks"><button data-do="guide">玩法兵书</button><button data-do="hall">军府</button><button data-do="export">导出全档</button><button data-do="import">导入存档</button></div>
       <p class="small" id="release">字镇山河 · 无尽 v${release}</p>
       <input type="file" accept=".json,application/json" id="file" hidden><p id="feedback" class="feedback" hidden></p>`);
   }
@@ -714,12 +735,17 @@
     previous='';
     const s=game.s;
     const lessonReport=T.hallPage(lesson);
+    const record=!practice&&!replayed&&Math.floor(s.time)>lastBest;
+    const top=C.ranking(s).find(r=>C.names.includes(r.name)&&r.damage>0);
+    const merit=top?`<button class="first-merit" data-do="first-merit" aria-controls="battle-rank">
+      ${icon('flag')}<span>本局首功</span><b>${top.name}</b><strong>${battleNumber(top.damage)}</strong><span>会心 ${top.crits}</span>${icon('next')}</button>`:'';
     const next=lessonReport?'学用军府':'前往军府';
     const subtitle=practice?'演练已推演到失守，军功只供本次练习。':
       lessonReport?'首战军功已到账。去军府看看能解锁什么。':
       !replayed&&Math.floor(s.time)>lastBest?'本局刷新了坚守纪录！':game.ruler.name+'体力耗尽，城门失守。';
-    modal('end',practice?'演练战报':'山河战报',`${warTabs('战绩与军功')}
-      <div id="formation-info" class="report-details" data-report="overview" tabindex="0" role="region" aria-label="战绩与军功"><p class="subtitle">${subtitle}</p>
+    const seal=record?'<i class="result-seal record">新捷</i>':'<i class="result-seal">苦战</i>';
+    modal('end',(practice?'演练战报':'山河战报')+seal,`${warTabs('战绩与军功')}
+      <div id="formation-info" class="report-details" data-report="overview" tabindex="0" role="region" aria-label="战绩与军功">${merit}<p class="subtitle">${subtitle}</p>
       ${stats()}${C.recap(receipt,profile,s)}
       <p class="recap">${s.peakCamp?'最长连营 <b>'+s.peakCamp+' 将</b>':'本局未连营'}　${s.peakAwake?'同时觉醒 <b>'+s.peakAwake+' 将</b>':'尚未觉醒'}</p>
       <p class="small">最久坚守 ${strTime(best())}　换牌 ${s.draws} 次　升星 ${s.merges} 次</p>
@@ -730,7 +756,7 @@
         <button class="btn green" data-do="hall" ${lessonReport?'data-focus':''}>${next}${lessonReport?icon('next'):''}</button>
         ${practice?button('leave','退出演练'):`<button ${lessonReport?'':'data-focus'} class="btn ${lessonReport?'':'red'}" data-do="fresh">${icon('shuffle')}再战</button>`}
       </div>
-      ${practice?'':'<div class="footlinks"><button data-do="lessons">新手教程</button><button data-do="guide">兵书</button><button data-do="export">导出全档</button></div>'}`);
+      ${practice?'':'<div class="footlinks"><button data-do="lessons">新手教程</button><button data-do="guide">玩法兵书</button><button data-do="export">导出全档</button></div>'}`);
   }
   const planChanged=()=>C.planChanged(game.s,profile);
   function applyToEmptyBoard(){
@@ -768,7 +794,7 @@
     navigate:tab=>{if(T.hallPage(lesson)){lesson=T.hallStep(tab);save();}},
     commit:paid=>{
       if(game.s.phase==='setup'&&!changed&&planChanged())applyToEmptyBoard();
-      save();if(paid)sfx.play('seal');
+      save();if(paid){updateDiscoveries();sfx.play('seal');}
     }});
   function openHall(){
     previous=game.s.phase==='ended'?'end':overlay==='menu'?'menu':'';
@@ -837,9 +863,25 @@
       <div class="dialog-actions">${button('back','取消')}${button('load-all','确认替换','red')}</div>`);
   }
 
+  function folio(image,name,role,values){
+    const rows=values.map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+    return `<div class="folio-head">${image}<div class="folio-info">
+      <h3>${name}<span>${role}</span></h3><dl>${rows}</dl></div></div>`;
+  }
+  function miniature(units,hero){
+    return '<div class="miniature'+(hero?' double':'')+'" aria-hidden="true">'+
+      units.map(u=>face(u,hero?[hero]:[])).join('')+'</div>';
+  }
+  function unitHead(t,units){
+    const d=t.def,range=+t.range.toFixed(2)+'格';
+    const values=d.support?[['作用范围',range],['类型','辅助']]:[
+      ['攻击',Math.round(t.damage*(1+C.furyBonus(t)))],['攻速',(C.attackRate(t)/t.cd).toFixed(2)+'/秒'],
+      ['射程',range],t.hero?['技能冷却',+t.skillCd.toFixed(2)+'秒']:['攻击间隔',t.cd.toFixed(2)+'秒']];
+    return folio(miniature(units,t.hero?t:null),d.title||t.k,d.role||d.tag,values);
+  }
   function spec(t) {
     const d=t.def;
-    const notes=[];
+    const notes=[],sources=[];
     if(t.hero){
       const record=profile.book.heroes[t.k],now=game.s.run.log.heroes[t.k]||0;
       if(record||C.has(game.s.run.log.heroes,t.k)){
@@ -861,10 +903,15 @@
     if(t.clock.order)notes.push('敕令在身 · 下一次出招免冷却');
     if(t.royal&&!t.disabled)notes.push(game.ruler.name+' · '+t.royal+' 生效中');
     if(t.disabled)notes.push('本阵位被封冻，暂停出战和连营。');
-    if(t.camp>1)notes.push(`连营 ${t.camp} 将 · 伤害 ×${t.mult.toFixed(2)}`);
-    if(t.advice)notes.push(`${t.advice} 星谋士支援 · 攻击 +${20+6*(t.advice-1)}%，攻速 +${15+4*(t.advice-1)}%`);
-    for(const g of t.ground)if(!t.def.support||g==='high')notes.push(C.terrain[g].title+'加成');
-    for(const bond of t.bonds)notes.push(`${bond.name} · ${bond.a}与${bond.b}，${bond.desc}`);
+    if(t.camp>1)sources.push(['camp',t.camp+' 将连营 ×'+t.mult.toFixed(2)]);
+    if(t.advice)sources.push(['aid',t.advice+' 星谋士']);
+    for(const g of t.ground)if(!t.def.support||g==='high')sources.push(['land',C.terrain[g].title]);
+    for(const bond of t.bonds){
+      sources.push(['kin',bond.name]);
+      notes.push(bond.a+'与'+bond.b+' · '+bond.desc);
+    }
+    if(t.awake)sources.push(['awake','觉醒 · '+t.awake[0]]);
+    const chips=sources.map(([type,label])=>`<span class="${type}">${label}</span>`).join('');
     if(!t.awake&&t.hubs.length)notes.push(t.hubs.map(i=>{
       const u=game.s.slots[i];return `共享字「${u.k}」${u.lv} 星，升到 ${game.terms.hubStar} 星可觉醒`;
     }).join('　'));
@@ -872,10 +919,12 @@
     if(t.def.style==='rope')notes.push(`已架索 ${game.ropes.filter(r=>r.start===t.left||r.end===t.left).length} 条`);
     const skill=t.hero?`<small>${d.skillName} · 每 ${+t.skillCd.toFixed(2)} 秒　${t.clock.skill?'还需 '+t.clock.skill.toFixed(1)+' 秒':'已就绪'}</small>
       <div class="meter"><i style="width:${100*Math.max(0,1-t.clock.skill/t.skillCd)}%"></i></div>`:'';
-    return `<div class="spec"><h3>${d.title||t.k}　${t.hero?(t.vertical?'纵列':'横排'):d.tag}</h3>
-      ${d.role?'<strong class="hero-role">'+d.role+'</strong>':''}
-      <small>${t.def.support?'作用距离 '+(+t.range.toFixed(2))+' 格':`攻击 ${Math.round(t.damage*(1+C.furyBonus(t)))}　间隔 ${(t.cd/C.attackRate(t)).toFixed(2)} 秒　射程 ${+t.range.toFixed(2)}　覆盖 ${t.coverage.length} 格`}</small>
-      ${C.boostList(t)}<p>${d.desc}</p>${skill}${notes.map(n=>'<p class="bonus">'+n+'</p>').join('')}</div>`;
+    const units=(t.hero?[t.left,t.right]:[t.left]).map(i=>game.s.slots[i]);
+    const summary=t.def.support?'':(t.hero?(t.vertical?'纵列':'横排')+' · 攻击间隔 '+(t.cd/C.attackRate(t)).toFixed(2)+' 秒 · ':'')+'覆盖 '+t.coverage.length+' 格';
+    return `<div class="spec unit-spec">${unitHead(t,units)}
+      ${chips?'<div class="source-tags">'+chips+'</div>':''}${C.boostList(t)}
+      ${summary?'<small>'+summary+'</small>':''}<p>${d.desc}</p>${skill}
+      ${notes.map(n=>'<p class="bonus">'+n+'</p>').join('')}</div>`;
   }
   function troop(k){
     const d=soldiers[k];
@@ -903,11 +952,14 @@
     return tags.length?`<div class="spec">${tags.map(n=>'<p class="bonus">'+n+'</p>').join('')}</div>`:'';
   }
   function bossInfo(m=game.telegraph||game.boss){
-    const d=bosses[m?m.boss:game.s.bossId];
+    const id=m?m.boss:game.s.bossId,d=bosses[id];
     const stats=m?`生命 ${shorten(m.hp)} / ${shorten(m.max)}　护盾 ${shorten(m.shield)}`:`${Math.ceil(game.risk)} 秒后到达 · 漏过损失 3 点体力`;
-    const details=`<p class="subtitle">${stats}</p><div class="spec"><h3>${d.tag}</h3>
-      <small>冷却 ${+game.bossDelay(d).toFixed(2)} 秒　预警 ${d.wind} 秒　护甲 ${d.armor}</small><p>${d.desc}</p></div>`;
-    detailModal(d.name,details+(m?statusNotes(m):''));
+    const image='<canvas class="boss-portrait" width="288" height="240" aria-hidden="true"></canvas>';
+    const header=folio(image,d.name,d.tag,[['护甲',m?(m.armorBreak||m.chaos?0:m.armor):d.armor],
+      ['预警',d.wind+'秒'],['冷却',+game.bossDelay(d).toFixed(2)+'秒'],
+      [m?.prep?'蓄力':'下次施放',m?(m.prep||m.bossCd).toFixed(1)+'秒':'未至']]);
+    detailModal('敌将战令',`<div class="spec unit-spec">${header}<small>${stats}</small><p>${d.desc}</p></div>`+(m?statusNotes(m):''));
+    C.bossPortrait($('sheet').querySelector('.boss-portrait'),id);
   }
   function detailModal(title,body){
     previous='';
@@ -939,7 +991,11 @@
     }else{
       title=`${u.k} · ${u.lv} 星`;
       if(ts.length)html=ts.map(spec).join('');
-      else if(soldiers[u.k])html=troop(u.k);
+      else if(soldiers[u.k]){
+        // 用空阵推算当前星级，不把已上阵的增益算入兵营牌。
+        const preview=C.formation(Object.assign(Array(C.FIELD).fill(null),{0:u}),game.s.path).towers[0];
+        html='<div class="spec unit-spec">'+unitHead(preview,[u])+'<p>'+preview.def.desc+'</p></div>';
+      }
       else html='<p class="copy">未激活的字牌不会攻击。与另一字左右或上下紧邻，按从左到右、从上到下的顺序拼出姓名。一个字可以同时连出多个名字。</p>';
       if(s.frozen[i]>0)html=`<p class="subtitle">此阵位还会封冻 ${s.frozen[i].toFixed(1)} 秒</p>`+html;
     }
@@ -1091,7 +1147,7 @@
     });
     for(const e of ['pointerup','pointercancel','pointerleave'])$('tactic').addEventListener(e,()=>clearTimeout(tacticTimer));
     $('tactic').addEventListener('contextmenu',e=>e.preventDefault());
-    const buttons={office:openHall,capital:courtInfo,tactic:activate,roster:showRoster,book:guide,menu,sound,swapmap:requestReset,recruit:drawCard,primary,undo:revert,alarm:bossInfo};
+    const buttons={office:openHall,capital:courtInfo,tactic:activate,roster:showRoster,menu,sound,recruit:drawCard,primary,undo:revert,alarm:bossInfo};
     $('coachSound').addEventListener('click',()=>{if(!overlay&&!drag)sound();});
     $('coachExit').addEventListener('click',()=>{if(!overlay&&!drag)exitLesson();});
     for(const [id,fn] of Object.entries(buttons))$(id).addEventListener('click',()=>{
@@ -1099,6 +1155,7 @@
       if(!T.accepts(currentTask(),id)){coach.nudge();return;}
       fn();
     });
+    $('recruit').addEventListener('animationend',()=>$('recruit').classList.remove('funded'));
     $('speed').addEventListener('click',e=>{
       const b=e.target.closest('[data-rate]');
       if(!b||overlay||drag)return;
@@ -1116,6 +1173,10 @@
       if(overlay==='hall'&&b.dataset.h){hall.handle(b);return;}
       switch(b.dataset.do){
         case 'war-tab':switchWarTab(b);break;
+        case 'first-merit':{
+          const tab=$('sheet').querySelector('.war-tabs [data-view="rank"]');
+          switchWarTab(tab);$('battle-rank').scrollTop=0;tab.focus({preventScroll:true});break;
+        }
         case 'deploy':startLesson();break;
         case 'skip-intro':exitLesson();break;
         case 'old-player':exitLesson();menu();$('file').click();break;

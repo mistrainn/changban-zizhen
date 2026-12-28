@@ -93,5 +93,25 @@
     node.innerHTML='<i></i>';root.append(node);
     return node;
   }
-  C.plaque={layout,mount,decorate,seal};
+  // 棋盘绕中心作 perspective(depth) rotateX(tiltDeg) 透视倾倒后的精确逆投影。
+  // view={rect,w,h,tilt,depth}，返回局部棋盘格坐标 {cx,cy}；tilt=0 时退化为线性映射。
+  function unproject(x,y,view){
+    const r=view.rect,w=view.w||r.width,h=view.h||r.height;
+    const deg=Number.isFinite(view.tilt)?view.tilt:0,D=Number.isFinite(view.depth)?view.depth:0;
+    if(!deg||D<=0){
+      return {cx:(x-r.left)/(r.width/C.COLS),cy:(y-r.top)/(r.height/C.ROWS)};
+    }
+    const rad=deg*Math.PI/180,sin=Math.sin(rad),cos=Math.cos(rad);
+    const halfH=h/2;
+    const topY=(-halfH*cos*D)/(D+halfH*sin);
+    const originX=(r.left+r.right)/2,originY=r.top-topY;
+    const sx=x-originX,sy=y-originY;
+    const denom=D*cos+sy*sin;
+    if(denom<=1e-3)return {cx:-1,cy:-1};
+    const v=(sy*D)/denom;
+    const scale=D/(D-v*sin);
+    const u=sx/scale;
+    return {cx:(u+w/2)/(w/C.COLS),cy:(v+halfH)/(h/C.ROWS)};
+  }
+  C.plaque={layout,mount,decorate,seal,unproject};
 })(window.Changban);

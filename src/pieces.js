@@ -327,6 +327,14 @@
       face:faceOf(kind),hd:heading(scene,m),flash:0,shield:m.shield>0?clamp(m.shield/m.max,0,1):0};
   }
 
+  // 详情图鉴复用战场木匾，省去血条、抖动和临时状态。
+  C.bossPortrait=function(canvas,boss){
+    const c=canvas.getContext('2d');
+    c.save();c.clearRect(0,0,canvas.width,canvas.height);
+    c.translate(canvas.width/2,canvas.height/2-5);c.scale(canvas.width/112,canvas.width/112);
+    piece(c,setup({k:'将',boss},STILL));c.restore();
+  };
+
   /* ---------- 敌军 ---------- */
   C.drawEnemy=function(c,m,scene,air){
     const sc=scene||STILL, q=setup(m,sc);
