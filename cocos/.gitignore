@@ -1,0 +1,7 @@
+temp/
+library/
+local/
+build/
+profiles/
+!profiles/project/
+*.log

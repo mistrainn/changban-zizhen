@@ -1,0 +1,13 @@
+{
+  "general": {
+    "design-resolution-width": 750,
+    "design-resolution-height": 1334,
+    "fit-width": true,
+    "fit-height": true,
+    "orientation": {
+      "landscape": false,
+      "portrait": true,
+      "auto": false
+    }
+  }
+}

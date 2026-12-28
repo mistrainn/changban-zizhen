@@ -1,5 +1,9 @@
 # 字镇山河部署
 
+## Cocos Creator 2D 重写
+
+`feat/cocos-creator-2d` 分支新增了独立的 Cocos Creator 2D 工程，目录为 [`cocos/`](cocos/)。它使用 TypeScript 规则层、动态 2D 沙盘和平台适配器，首版已包含拖放布阵、升星、自动战斗、落石、击破奖励与本地存档。使用 Cocos Creator 3.8.x 打开 `cocos/` 即可运行 `assets/main.scene`，微信小游戏构建说明见 [`cocos/README.md`](cocos/README.md)。
+
 生产地址为 [zhaoyun.hongshuytao.icu](https://zhaoyun.hongshuytao.icu)。Cloudflare Workers 静态资源项目为 `changban-zizhen`，生产分支为 `main`。
 
 ## 自动部署
