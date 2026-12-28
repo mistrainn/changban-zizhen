@@ -1,0 +1,504 @@
+/* 敌军兵棋、敌将木匾、敌将预警与劈裂残骸。案头宣纸沙盘 · 金石笔墨，全程序化 Canvas 2D，无贴图。 */
+(function(root){
+  'use strict';
+  const C=root.Changban=root.Changban||{};
+  const P=C.P||96, tau=Math.PI*2;
+  // 统一色板：松烟墨 熟宣 古绢 朱砂 石青 藤黄泥金 花青 绛紫 月白
+  const INK='#1d2824', XUAN='#e8dbb8', SILK='#d5c297', ZHU='#b43322', QING='#1e5f74', JIN='#d49a38',
+        HUA='#236b58', JIANG='#6c3b7a', YUE='#f7f0d6',
+        IRON='#2c2b2a', OCHRE='#8c3a26', JADE='#1f6f68', DRED='#5a1711', FROST='#9fd0da', BURNT='#151b19';
+  const FONT="Zhen, 'STKaiti', 'KaiTi', serif";
+  const STILL={t:0,reduced:true,damaged:null,game:null};
+  const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
+  const hash=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s);};
+  const xy=q=>({x:q.x*P,y:q.y*P});
+
+  function mix(a,b,t){
+    const pa=parseInt(a.slice(1),16), pb=parseInt(b.slice(1),16);
+    const ch=(s)=>Math.round((pa>>s&255)+((pb>>s&255)-(pa>>s&255))*t);
+    return '#'+((1<<24)+(ch(16)<<16)+(ch(8)<<8)+ch(0)).toString(16).slice(1);
+  }
+  function rgba(hex,a){
+    const p=parseInt(hex.slice(1),16);
+    return 'rgba('+(p>>16)+','+(p>>8&255)+','+(p&255)+','+a+')';
+  }
+  function rr(c,x,y,w,h,r){
+    c.beginPath();
+    if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);
+  }
+  function txt(c,str,x,y,size,color,edge,edgeW){
+    c.textAlign='center';c.textBaseline='middle';c.font=size+'px '+FONT;
+    if(edge){c.lineJoin='round';c.lineWidth=edgeW||size*.13;c.strokeStyle=edge;c.strokeText(str,x,y);}
+    c.fillStyle=color;c.fillText(str,x,y);
+  }
+
+  /* ---------- 兵棋轮廓 ---------- */
+  function arrowShape(c,r){
+    c.beginPath();
+    c.moveTo(r*1.25,0);c.lineTo(r*.05,r*.88);c.lineTo(-r*.92,r*.3);c.lineTo(-r*.7,0);
+    c.lineTo(-r*.92,-r*.3);c.lineTo(r*.05,-r*.88);c.closePath();
+  }
+  function hexShape(c,r){
+    c.beginPath();
+    for(let i=0;i<6;i++){
+      const a=-Math.PI/2+i*tau/6;
+      if(i)c.lineTo(Math.cos(a)*r,Math.sin(a)*r);else c.moveTo(Math.cos(a)*r,Math.sin(a)*r);
+    }
+    c.closePath();
+  }
+  function pouchShape(c,r){
+    const rb=r*.88, cy=3, hw=6, a=Math.asin(hw/rb);
+    c.beginPath();
+    c.arc(0,cy,rb,-Math.PI/2+a,Math.PI*1.5-a);
+    c.lineTo(-hw-2.5,-r+1);c.lineTo(hw+2.5,-r+1);c.closePath();
+  }
+  // 帅旗木匾：两端翘燕尾，中段内凹成燕尾缺口。
+  function plaqueShape(c,w,h){
+    c.beginPath();
+    c.moveTo(0,-h+5);
+    c.lineTo(w-15,-h+5);c.quadraticCurveTo(w-5,-h+5,w+3,-h-5);
+    c.quadraticCurveTo(w-9,-h*.4,w-8,0);
+    c.quadraticCurveTo(w-9,h*.4,w+1,h+1);
+    c.quadraticCurveTo(w-4,h-5,w-15,h-5);
+    c.lineTo(0,h-5);
+    c.lineTo(-w+15,h-5);c.quadraticCurveTo(-w+4,h-5,-w-1,h+1);
+    c.quadraticCurveTo(-w+9,h*.4,-w+8,0);
+    c.quadraticCurveTo(-w+9,-h*.4,-w-3,-h-5);
+    c.quadraticCurveTo(-w+5,-h+5,-w+15,-h+5);
+    c.closePath();
+  }
+  // 卷云角：向内收的小螺旋。
+  function scroll(c,x,y,sx,sy){
+    c.beginPath();
+    for(let i=0;i<=14;i++){
+      const a=i/14*Math.PI*2.5, d=4.8*(1-i/16);
+      const px=x+sx*Math.cos(a)*d, py=y+sy*Math.sin(a)*d;
+      if(i)c.lineTo(px,py);else c.moveTo(px,py);
+    }
+    c.stroke();
+  }
+  // 木兵棋：下层墨色侧壁表现厚度，上层为棋面与厚边。
+  function token(c,shape,face,edge,ew,thick,rot){
+    c.save();c.translate(0,thick);if(rot)c.rotate(rot);shape(c);c.fillStyle=INK;c.fill();c.restore();
+    c.save();if(rot)c.rotate(rot);shape(c);c.fillStyle=face;c.fill();
+    c.lineJoin='round';c.lineWidth=ew;c.strokeStyle=edge;c.stroke();c.restore();
+  }
+
+  /* ---------- 单枚兵棋 ---------- */
+  function piece(c,q){
+    const {r,wide,k,kind,hd,id,t,still}=q;
+    const face=q.flash>0?mix(q.face,YUE,.55*q.flash):q.face;
+    const edge=q.flash>0?mix(INK,YUE,q.flash*.85):INK;
+    if(kind==='将'){
+      const w=wide/2, h=r;
+      c.save();
+      c.shadowColor='rgba(29,40,36,.5)';c.shadowBlur=still?0:12;c.shadowOffsetX=4;c.shadowOffsetY=8;
+      c.translate(0,6);plaqueShape(c,w,h);c.fillStyle=INK;c.fill();
+      c.restore();
+      plaqueShape(c,w,h);c.fillStyle=face;c.fill();
+      c.lineJoin='round';c.lineWidth=2.6;c.strokeStyle=q.flash>0?mix(JIN,YUE,q.flash):JIN;c.stroke();
+      // 双金线刻边
+      c.save();c.scale((w-7)/w,(h-9)/h);plaqueShape(c,w,h);
+      c.lineWidth=1.2;c.strokeStyle=rgba(JIN,.78);c.stroke();c.restore();
+      // 卷云角
+      c.lineWidth=1.25;c.strokeStyle=JIN;c.lineCap='round';
+      for(const a of [-1,1])for(const b of [-1,1])scroll(c,a*(w-21),b*(h-14),-a,-b);
+      txt(c,k,0,1,k.length===3?24:31,YUE,INK,3.4);
+      return;
+    }
+    if(kind==='疾'){
+      token(c,c2=>arrowShape(c2,r),face,edge,4.5,4,hd);
+      c.save();c.rotate(hd);
+      c.beginPath();c.moveTo(r*.9,0);c.lineTo(-r*.02,r*.6);c.moveTo(r*.9,0);c.lineTo(-r*.02,-r*.6);
+      c.lineCap='round';c.strokeStyle=rgba(YUE,.34);c.lineWidth=1.2;c.stroke();
+      c.restore();
+      txt(c,k,Math.cos(hd)*r*.14,Math.sin(hd)*r*.14+1,30,YUE,INK,3.2);
+      return;
+    }
+    if(kind==='盾'){
+      token(c,c2=>hexShape(c2,r),face,edge,5,6,0);
+      hexShape(c,r-6.5);c.strokeStyle=rgba(SILK,.22);c.lineWidth=1.2;c.stroke();
+      c.fillStyle=rgba(SILK,.5);
+      for(let i=0;i<6;i++){
+        const a=-Math.PI/2+i*tau/6;
+        c.beginPath();c.arc(Math.cos(a)*(r-6.5),Math.sin(a)*(r-6.5),1.5,0,tau);c.fill();
+      }
+      // 有盾时沿六角包一圈月白甲片，盾越薄甲片越少。
+      const n=Math.ceil(6*clamp(q.shield,0,1)-1e-6), R=r+4;
+      if(n>0){
+        c.lineCap='butt';
+        for(let pass=0;pass<2;pass++){
+          c.strokeStyle=pass?YUE:INK;c.lineWidth=pass?4.2:6.6;
+          c.beginPath();
+          for(let i=0;i<n;i++){
+            const a0=-Math.PI/2+(i+.1)*tau/6, a1=-Math.PI/2+(i+.9)*tau/6;
+            c.moveTo(Math.cos(a0)*R,Math.sin(a0)*R);c.lineTo(Math.cos(a1)*R,Math.sin(a1)*R);
+          }
+          c.stroke();
+        }
+      }
+      txt(c,k,0,1,33,SILK,INK,3.2);
+      return;
+    }
+    if(kind==='医'){
+      const jade=q.flash>0?mix(JADE,YUE,q.flash*.85):JADE, rb=r*.88;
+      token(c,c2=>pouchShape(c2,r),face,jade,4.5,4.5,0);
+      c.beginPath();c.arc(0,3,rb-5,-Math.PI/2+.55,Math.PI*1.5-.55);
+      c.strokeStyle=rgba(JADE,.5);c.lineWidth=1.1;c.stroke();
+      // 束口朱绳
+      const py=3-Math.sqrt(rb*rb-36)-.4;
+      c.lineCap='round';
+      c.beginPath();c.moveTo(-9,py);c.lineTo(9,py);
+      c.strokeStyle=INK;c.lineWidth=4.4;c.stroke();
+      c.strokeStyle=ZHU;c.lineWidth=2.4;c.stroke();
+      txt(c,k,0,4,31,YUE,INK,3.2);
+      return;
+    }
+    // 步卒：暗铁厚边赭红木兵棋
+    token(c,c2=>{c2.beginPath();c2.arc(0,0,r,0,tau);},face,edge,5,5,0);
+    c.beginPath();c.arc(0,0,r-6.5,0,tau);c.strokeStyle=rgba(SILK,.3);c.lineWidth=1.1;c.stroke();
+    txt(c,k,0,1,33,YUE,INK,3.2);
+  }
+
+  /* ---------- 状态：霜纱、火星、裂痕、索、印 ---------- */
+  function veil(c,r,id,strong,rx){
+    rx=rx||r;
+    c.save();
+    c.rotate((hash(id)-.5)*.5);
+    const n=7;
+    c.beginPath();
+    for(let i=0;i<n;i++){
+      const a=i/n*tau, d=1+hash(id*1.7+i)*.12, x=Math.cos(a)*(rx+3)*d, y=Math.sin(a)*(r+3)*d*.94-2;
+      if(i)c.lineTo(x,y);else c.moveTo(x,y);
+    }
+    c.closePath();
+    c.fillStyle=rgba(FROST,strong?.34:.24);c.fill();
+    c.strokeStyle=rgba(YUE,.5);c.lineWidth=1;c.stroke();
+    c.beginPath();
+    c.moveTo(-rx*.7,-r*.3);c.quadraticCurveTo(-rx*.1,0,rx*.75,-r*.45);
+    c.moveTo(-rx*.6,r*.4);c.quadraticCurveTo(0,r*.65,rx*.7,r*.25);
+    c.strokeStyle=rgba(QING,.45);c.lineWidth=1;c.stroke();
+    c.restore();
+  }
+  function sparks(c,r,id,t,still,trueFire,rx){
+    rx=rx||r;
+    const n=still?4:6;
+    for(let i=0;i<n;i++){
+      const ph=still?hash(id+i)*.6:(t*(1.1+hash(id+i)*.9)+hash(id*3+i))%1;
+      const x=(hash(id*7+i)-.5)*2*rx*(1-ph*.45), y=-r*.25-ph*(r+10);
+      const sz=1.2+hash(id*11+i)*1.3;
+      c.fillStyle=rgba(ph<.45?(trueFire?YUE:JIN):ZHU,(1-ph)*.95);
+      c.fillRect(x-sz, y-sz, sz*2, sz*2);
+    }
+  }
+  function cracks(c,r,id,rx){
+    rx=rx||r;
+    const dir=id%2?1:-1, n=5;
+    c.save();c.lineCap='round';c.lineJoin='round';
+    for(let j=0;j<3;j++){
+      const off=(j-1)*r*.52;
+      c.beginPath();
+      for(let s=0;s<=n;s++){
+        const p=s/n, x=dir*(-rx*.85+p*rx*1.7),
+          y=-r*.8+p*r*1.6+off+((s===0||s===n)?0:(hash(id+j*5+s)-.5)*r*.34);
+        if(s)c.lineTo(x,y);else c.moveTo(x,y);
+      }
+      c.strokeStyle=INK;c.lineWidth=j===1?3:2.2;c.stroke();
+      c.strokeStyle=rgba(JIN,.7);c.lineWidth=.9;c.stroke();
+    }
+    c.restore();
+  }
+  function cord(c,r,rx){
+    rx=rx||r;
+    c.save();c.lineCap='round';
+    c.beginPath();c.moveTo(-rx-3,r*.3);c.quadraticCurveTo(0,r*.85,rx+3,r*.25);
+    c.strokeStyle=INK;c.lineWidth=4.6;c.stroke();
+    c.strokeStyle=SILK;c.lineWidth=2.4;c.stroke();
+    c.beginPath();c.arc(rx*.5+2,r*.48,3.2,0,tau);c.fillStyle=SILK;c.fill();
+    c.lineWidth=1.2;c.strokeStyle=INK;c.stroke();
+    c.restore();
+  }
+  function haste(c,back,r,hd){
+    const fx=Math.cos(hd), fy=Math.sin(hd), px=-fy, py=fx;
+    c.lineCap='round';c.strokeStyle=rgba(INK,.55);c.lineWidth=2;
+    c.beginPath();
+    for(const s of [-1,1]){
+      const bx=-fx*(back+5)+px*s*r*.5, by=-fy*(back+5)+py*s*r*.5;
+      c.moveTo(bx,by);c.lineTo(bx-fx*9,by-fy*9);
+    }
+    c.stroke();
+  }
+  function dress(c,m,q){
+    const {r,id,t,still}=q, back=q.boss?q.wide/2:r, rx=q.boss?q.wide*.5:r;
+    if(m.armorBreak>0)cracks(c,r,id,rx);
+    if(m.slow>0||m.dread||m.chill)veil(c,r,id,!!m.dread,rx);
+    if(m.burn>0||m.fireLeft>0||m.flame)sparks(c,r,id,t,still,!!(m.flame&&m.flame.trueFire),rx);
+    if(m.snare>0)cord(c,r,rx);
+    if(m.aura==='ward'){
+      c.beginPath();c.arc(0,0,r+7,Math.PI*.2,Math.PI*.8);
+      c.lineCap='round';c.strokeStyle=JIN;c.lineWidth=2.4;c.stroke();
+    } else if(m.aura==='haste')haste(c,back,r,q.hd);
+    if(m.mark){
+      const mx=r*.74, my=r*.74;
+      c.beginPath();c.moveTo(mx,my-5);c.lineTo(mx+4.5,my);c.lineTo(mx,my+5);c.lineTo(mx-4.5,my);c.closePath();
+      c.fillStyle=JIN;c.fill();c.lineWidth=1.2;c.strokeStyle=INK;c.stroke();
+    }
+    if(m.wounds)for(let j=0;j<m.wounds;j++){
+      const a=tau*(.06+j*.08);
+      c.beginPath();c.arc(Math.cos(a)*(r+4),Math.sin(a)*(r+4),3.8,0,tau);
+      c.fillStyle=HUA;c.fill();c.lineWidth=1.1;c.strokeStyle=JIN;c.stroke();
+    }
+  }
+  function seal(c,ch,x,y,size,rot){
+    const h=size/2;
+    c.save();c.translate(x,y);c.rotate(rot);
+    rr(c,-h,-h,size,size,3);c.fillStyle=ZHU;c.fill();
+    rr(c,-h+2,-h+2,size-4,size-4,1.5);c.strokeStyle=rgba(YUE,.85);c.lineWidth=1;c.stroke();
+    txt(c,ch,0,.5,size*.68,YUE);
+    c.restore();
+  }
+  // 血条与盾留在原位，不随兵棋颠簸；头顶至多一方小朱印。
+  function plate(c,m,q,top){
+    const {wide,id}=q, boss=q.boss;
+    if(m.hp<m.max||m.shield>0||boss){
+      rr(c,-wide/2-1.5,top-1.5,wide+3,10,3);c.fillStyle=INK;c.fill();
+      rr(c,-wide/2,top,wide,7,2);c.fillStyle=rgba(XUAN,.16);c.fill();
+      const hw=wide*clamp(m.hp/m.max,0,1);
+      if(hw>0){rr(c,-wide/2,top,Math.max(2,hw),7,2);c.fillStyle=boss?JIN:ZHU;c.fill();}
+      if(m.shield>0){
+        const sw=wide*clamp(m.shield/m.max,0,1);
+        rr(c,-wide/2,top,Math.max(2,sw),3.4,1.6);c.fillStyle=YUE;c.fill();
+      }
+    }
+    const ch=m.stun>0?'晕':m.chaos?'乱':m.dread?'寒':m.exposed?'伏':m.flame?'燃':m.armorBreak>0?'破':'';
+    if(ch)seal(c,ch,0,top-13,20,(hash(id)-.5)*.3);
+  }
+
+  /* ---------- 墨气 ---------- */
+  // 蓄力：暗红墨气随读条向匾身收缩，越收越浓。
+  function inkAura(c,q,part){
+    const n=14, w=q.wide/2, r=q.r;
+    for(let i=0;i<n;i++){
+      const wob=q.still?0:Math.sin(q.t*3+i*1.7)*.12, a=i/n*tau+q.id;
+      const grow=(1-part)*30+4, sz=(5+hash(q.id+i)*6)*(1.25-part*.6);
+      c.beginPath();c.arc(Math.cos(a+wob)*(w+grow*.8),Math.sin(a+wob)*(r+grow*.8),sz,0,tau);
+      c.fillStyle=rgba(i%3?DRED:ZHU,.14+.3*part);c.fill();
+    }
+  }
+  function rageWisps(c,q){
+    const w=q.wide/2-16, y=-q.r+6;
+    for(let i=0;i<5;i++){
+      const x=-w+i*(2*w)/4, hgt=8+(q.still?2:3+3*Math.sin(q.t*8+i*1.3))+hash(q.id+i)*4;
+      const tip=x+(q.still?0:Math.sin(q.t*6+i)*3);
+      c.beginPath();c.moveTo(x-5,y);c.quadraticCurveTo(x-2,y-hgt*.6,tip,y-hgt);
+      c.quadraticCurveTo(x+3,y-hgt*.5,x+5,y);c.closePath();
+      c.fillStyle=rgba(i%2?ZHU:DRED,.55);c.fill();
+    }
+  }
+  // 疾兵蹄尘：淡墨小团，随行军距离向后飘散。
+  function dust(c,m,r,hd,id){
+    const fx=Math.cos(hd), fy=Math.sin(hd), px=-fy, py=fx;
+    for(let i=0;i<4;i++){
+      const ph=(m.d*2.4+i*.25+hash(id)*.3)%1;
+      const back=r*1.05+ph*r*1.3, side=(hash(id+i*3.1)-.5)*r*.9, sz=3+ph*5;
+      c.beginPath();c.arc(-fx*back+px*side,-fy*back+py*side+r*.35,sz,0,tau);
+      c.fillStyle=rgba(INK,.26*(1-ph));c.fill();
+    }
+  }
+
+  function heading(scene,m){
+    const p=scene&&scene.game&&scene.game.s&&scene.game.s.path;
+    if(!p||!C.pathAt)return 0;
+    const a=C.pathAt(p,m.d-.04), b=C.pathAt(p,m.d+.04);
+    return Math.atan2(b.y-a.y,b.x-a.x);
+  }
+  const FACE={};
+  function faceOf(k){
+    if(FACE[k])return FACE[k];
+    const col=(C.foes[k]||C.foes.卒).color;
+    return FACE[k]=k==='盾'?IRON:k==='医'?mix(col,SILK,.2):k==='将'?mix(col,INK,.16):k==='卒'?mix(col,OCHRE,.35):col;
+  }
+  function setup(m,scene){
+    const boss=m.k==='将', info=boss?C.bosses[m.boss]:null;
+    if(boss&&!info)return null;
+    const kind=C.foes[m.k]?m.k:'卒', k=boss?info.name:m.k;
+    const r=boss?34:kind==='盾'?28:24, wide=boss?(k.length===3?86:76):r*2;
+    return {kind,boss,info,k,r,wide,id:m.id||0,t:scene.t||0,still:!!scene.reduced,
+      face:faceOf(kind),hd:heading(scene,m),flash:0,shield:m.shield>0?clamp(m.shield/m.max,0,1):0};
+  }
+
+  /* ---------- 敌军 ---------- */
+  C.drawEnemy=function(c,m,scene){
+    const sc=scene||STILL, q=setup(m,sc);
+    if(!q)return;
+    const {r,wide,id,t,still,kind,boss,info}=q;
+    const x=m.x*P, y=m.y*P;
+    // 受击：约 0.1 秒内 1.16×0.86 挤压后回弹。
+    const hitAt=sc.damaged&&typeof sc.damaged.get==='function'?sc.damaged.get(id):undefined;
+    const age=hitAt===undefined?9:t-hitAt, u=age>=0&&age<.11?age/.11:1;
+    const kk=u<1?Math.exp(-3.2*u)*Math.cos(5.2*u)*(1-u):0;
+    q.flash=u<1?1-u:0;
+    const prep=boss&&m.prep>0?clamp(1-m.prep/info.wind,0,1):0;
+    const rage=m.rage>0||(boss&&info.skill==='lubu'&&m.hp<=m.max*.5);
+    const moving=!still&&!(m.stun>0);
+    const step=Math.abs(Math.sin(m.d*Math.PI));
+    const hop=moving?step*(kind==='疾'?2.4:kind==='盾'?1.3:boss?1.6:3):0;
+    const tilt=moving?Math.sin(m.d*Math.PI*2)*(kind==='疾'?.1:kind==='盾'?.025:boss?.03:.055):0;
+    const amp=prep>0&&!still?1.5*(.35+prep):0;
+
+    c.save();
+    c.translate(x+(amp?Math.sin(t*93+id)*amp:0),y+(amp?Math.cos(t*81+id*1.7)*amp:0));
+    if(kind==='疾'&&moving)dust(c,m,r,q.hd,id);
+    c.beginPath();c.ellipse(0,r*.62+5,wide*.42*(1-hop*.03),r*.3,0,0,tau);
+    c.fillStyle='rgba(29,40,36,.2)';c.fill();
+    c.save();
+    c.translate(0,-hop);c.rotate(tilt);c.scale(1+.16*kk,1-.14*kk);
+    if(prep>0)inkAura(c,q,prep);
+    if(rage)rageWisps(c,q);
+    piece(c,q);
+    dress(c,m,q);
+    c.restore();
+    plate(c,m,q,boss?-r-19:-r-11);
+    c.restore();
+  };
+
+  /* ---------- 劈裂残骸 ---------- */
+  C.drawRemains=function(c,f,r){
+    const m=f&&f.m;
+    if(!m)return;
+    const q=setup(m,f.scene||STILL);
+    if(!q)return;
+    r=clamp(+r||0,0,1);
+    const id=q.id, boss=q.boss, e=1-(1-r)*(1-r);
+    const th=(id%2?1:-1)*(.55+hash(id)*.35);
+    const slide=boss?26:16, spin=boss?.75:.6, alpha=clamp(1-r*r,0,1);
+    c.save();c.translate(f.x,f.y);
+    for(const side of [1,-1]){
+      c.save();
+      c.rotate(th);
+      c.beginPath();c.rect(-300,side>0?0:-300,600,300);c.clip();
+      c.translate(side*3*e,side*(2+slide*e));
+      c.rotate(side*spin*e);
+      c.rotate(-th);
+      c.globalAlpha=alpha;
+      piece(c,q);
+      c.restore();
+    }
+    if(f.cut){
+      const L=(q.wide*.5+q.r)*1.15+10, w=(1-r)*6+.8;
+      c.save();c.rotate(th);
+      c.beginPath();c.moveTo(-L,0);c.quadraticCurveTo(0,-w*1.6,L,0);c.quadraticCurveTo(0,w*1.6,-L,0);c.closePath();
+      c.fillStyle=rgba(ZHU,1-r);c.fill();
+      if(r<.5){
+        c.beginPath();c.moveTo(-L*.8,0);c.lineTo(L*.8,0);
+        c.strokeStyle=rgba(YUE,1-r*2);c.lineWidth=1.6;c.stroke();
+      }
+      c.restore();
+    }
+    if(boss){
+      // 帅旗折断化墨：断口处墨团洇开，随进度淡去。
+      const reach=q.wide/2+4, co=Math.cos(th), si=Math.sin(th);
+      for(let i=0;i<9;i++){
+        const p=(hash(id+i*2.3)-.5)*2*reach, n=(hash(id*5+i)-.5)*14*(1-e);
+        c.beginPath();c.arc(co*p-si*n,si*p+co*n-e*10*hash(i+id),(3+hash(id+i*7)*6)*(.5+e*1.5),0,tau);
+        c.fillStyle=rgba(INK,.62*(1-r));c.fill();
+      }
+    }
+    c.restore();
+  };
+
+  /* ---------- 敌将预警 ---------- */
+  // 朱砂手绘圈：起笔收笔有提按，圈尾略叠出锋。
+  function brushRing(c,x,y,rad,seed){
+    const a0=-Math.PI*.6+hash(seed)*tau, total=tau+.42, n=56;
+    const rw=a=>2.6+4.6*clamp(Math.min(1,a/.5)*Math.min(1,(total-a)/.7),0,1)*(.72+.28*Math.sin(a*2.3+seed));
+    const rd=a=>rad+Math.sin(a*3+seed*1.3)*1.3+Math.sin(a*7+seed*2.1)*.6;
+    c.beginPath();
+    for(let i=0;i<=n;i++){
+      const a=i/n*total, d=rd(a)+rw(a)/2, px=x+Math.cos(a0+a)*d, py=y+Math.sin(a0+a)*d;
+      if(i)c.lineTo(px,py);else c.moveTo(px,py);
+    }
+    for(let i=n;i>=0;i--){
+      const a=i/n*total, d=rd(a)-rw(a)/2;
+      c.lineTo(x+Math.cos(a0+a)*d,y+Math.sin(a0+a)*d);
+    }
+    c.closePath();
+    c.fillStyle=rgba(ZHU,.92);c.fill();
+    c.beginPath();
+    for(let i=0;i<=20;i++){
+      const a=a0+total*(.55+i/20*.3), d=rd(a)+4.2, px=x+Math.cos(a)*d, py=y+Math.sin(a)*d;
+      if(i)c.lineTo(px,py);else c.moveTo(px,py);
+    }
+    c.lineCap='round';c.strokeStyle=rgba(ZHU,.5);c.lineWidth=1.3;c.stroke();
+  }
+  // 焦墨裂纹：从圈沿向外渗开，随读条变长变浓。
+  function warnCracks(c,x,y,rad,seed,part){
+    const n=6;
+    c.save();c.lineCap='round';c.lineJoin='round';
+    for(let i=0;i<n;i++){
+      const a=i/n*tau+hash(seed+i)*.7, len=6+(6+hash(seed*3+i)*8)*part;
+      let px=x+Math.cos(a)*(rad-3), py=y+Math.sin(a)*(rad-3);
+      c.beginPath();c.moveTo(px,py);
+      for(let s=1;s<=4;s++){
+        const aa=a+(hash(seed+i*7+s)-.5)*.9;
+        px+=Math.cos(aa)*len/4;py+=Math.sin(aa)*len/4;c.lineTo(px,py);
+      }
+      c.strokeStyle=rgba(BURNT,.4+.45*part);c.lineWidth=1.1+hash(seed*9+i)*1.1;c.stroke();
+      c.beginPath();c.arc(x+Math.cos(a)*(rad+1),y+Math.sin(a)*(rad+1),1.6+2.6*part,0,tau);
+      c.fillStyle=rgba(BURNT,.18+.2*part);c.fill();
+    }
+    c.restore();
+  }
+  C.drawWarnings=function(c,scene){
+    const sc=scene||STILL, s=sc.game.s, t=sc.t||0, still=!!sc.reduced;
+    for(const boss of s.mobs){
+      if(!boss.prep)continue;
+      const def=C.bosses[boss.boss], part=clamp(1-boss.prep/def.wind,0,1);
+      c.save();
+      if(def.skill==='lubu'){
+        // 吕布冲锋路线：朱砂宽带 + 虚线引路 + 箭头。
+        const pts=[];
+        for(let d=0;d<=3.31;d+=.1)pts.push(xy(C.pathAt(s.path,boss.d+d)));
+        c.lineCap='butt';c.lineJoin='round';
+        c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));
+        c.strokeStyle=rgba(ZHU,.26);c.lineWidth=44;c.stroke();
+        c.setLineDash([12,9]);c.strokeStyle=rgba(ZHU,.75);c.lineWidth=2.4;c.stroke();c.setLineDash([]);
+        const e=pts[pts.length-1], p=pts[pts.length-2];
+        if(Math.hypot(e.x-p.x,e.y-p.y)>.5){
+          c.save();
+          c.translate(e.x,e.y);c.rotate(Math.atan2(e.y-p.y,e.x-p.x));
+          c.beginPath();c.moveTo(14,0);c.lineTo(-10,-13);c.lineTo(-4,0);c.lineTo(-10,13);c.closePath();
+          c.fillStyle=rgba(ZHU,.85);c.fill();
+          c.restore();
+        }
+      }
+      const targets=C.atRisk(s.slots,def.skill,boss.cells);
+      for(const i of boss.cells){
+        const {x,y}=xy(C.point(i));
+        if(!targets.includes(i)){
+          // 已避开：花青虚圈与对勾。
+          c.save();c.setLineDash([7,6]);
+          c.beginPath();c.arc(x,y,41,0,tau);c.fillStyle=rgba(HUA,.09);c.fill();
+          c.strokeStyle=HUA;c.lineWidth=4;c.stroke();
+          c.restore();
+          const px=x+26, py=y-27;
+          c.beginPath();c.arc(px,py,14,0,tau);c.fillStyle=HUA;c.fill();
+          c.strokeStyle=YUE;c.lineWidth=2;c.stroke();
+          c.beginPath();c.moveTo(px-6,py);c.lineTo(px-1,py+5);c.lineTo(px+6,py-5);
+          c.lineCap='round';c.lineJoin='round';c.strokeStyle=YUE;c.lineWidth=3;c.stroke();
+          continue;
+        }
+        // 中央留给牌面与星级，倒计时沿外圈收缩，数值由军情栏显示。
+        const pulse=still?0:Math.sin(t*11)*2, rad=41+pulse, seed=boss.id*31+i;
+        c.beginPath();c.arc(x,y,rad,0,tau);c.fillStyle=rgba(ZHU,.09);c.fill();
+        warnCracks(c,x,y,rad,seed,part);
+        brushRing(c,x,y,rad,seed);
+        c.beginPath();c.arc(x,y,rad,-tau*.25,tau*(.75-part));
+        c.lineCap='round';c.strokeStyle=rgba(INK,.5);c.lineWidth=5.6;c.stroke();
+        c.strokeStyle=YUE;c.lineWidth=3.4;c.stroke();
+        seal(c,'危',x-32,y-32,26,-.14);
+      }
+      c.restore();
+    }
+  };
+})(typeof window!=='undefined'?window:globalThis);

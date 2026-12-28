@@ -80,7 +80,7 @@
       else if(f.tick<1e-8){f.tick+=1;this.spread(m);}
     }
     shatter(m,t){
-      if(m.shield>0){tally(this.s,t.k).damage+=m.shield;m.shield=0;}
+      if(m.shield>0){tally(this.s,t.k).damage+=m.shield;m.shield=0;this.emit('shieldBreak',{m});}
     }
     damageMob(m,raw,t,pierce=false,bonus=1,execute=false,owner='',periodic=false,shieldMult=1){
       if(!alive(m))return false;
@@ -109,7 +109,7 @@
       if(this.s.zones.some(z=>z.style==='ambush'&&inside(m,z,z.r)))amount*=1.25;
       if(shieldMult>1&&m.shield)amount+=Math.min(amount*(shieldMult-1),m.shield*(1-1/shieldMult));
       if(execute)amount=m.hp+m.shield;
-      return this.applyDamage(m,amount,t,bonus,t?.k||owner||'战法',crit);
+      return this.applyDamage(m,amount,t,bonus,t?.k||owner||'战法',crit,execute);
     }
     damageByLife(m,amount,owner='战法'){
       if(!alive(m))return false;
@@ -117,14 +117,19 @@
       if(owner==='战法')amount*=(m.aura==='ward'?.7:1)*(1-.5*veteran(this.s.time));
       return this.applyDamage(m,amount,null,1,owner);
     }
-    applyDamage(m,amount,t=null,bonus=1,owner='',crit=false){
+    applyDamage(m,amount,t=null,bonus=1,owner='',crit=false,execute=false){
       if(!alive(m))return false;
-      const s=this.s,isBoss=m.k==='将',before=m.hp+m.shield;
+      const s=this.s,isBoss=m.k==='将',before=m.hp+m.shield,hadShield=m.shield>0;
       const key=t?.k||owner||'战法',row=tally(s,key);
       const absorbed=Math.min(m.shield,amount);
       m.shield-=absorbed;
       m.hp=Math.max(0,m.hp-(amount-absorbed));
-      if(t?.k==='白起'&&t.awake&&m.hp/m.max<=(isBoss?.2:.4)){m.hp=0;m.shield=0;}
+      if(t?.k==='白起'&&t.awake&&m.hp/m.max<=(isBoss?.2:.4)){
+        execute=execute||m.hp>0;
+        m.hp=0;m.shield=0;
+      }
+      // 护盾由有到无的瞬间只报一次，含直接碎盾、伤害打穿与斩杀，供画面播放碎盾。不参与任何结算。
+      if(hadShield&&m.shield===0)this.emit('shieldBreak',{m});
       // 盾和血分别按实际扣除量入账，包括斩杀的余血，不记录过量输出。
       const dealt=Math.max(0,before-(m.hp+m.shield));
       row.damage+=dealt;
@@ -153,7 +158,7 @@
         if(this.terms.cut)s.tactic=Math.max(0,s.tactic-this.terms.cut);
       }
       C.noteKill(s,m,key);
-      this.emit('kill',{m,gain,recover});
+      this.emit('kill',{m,gain,recover,cut:!!(crit||execute),source:key});
       // 先记本次击破，再逐个结算殉爆。被多团火覆盖的目标只死亡一次。
       if(m.flame){
         if(this.detonations)this.detonations.push(m);

@@ -21,8 +21,15 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
 .brand i{writing-mode:vertical-rl;background:#ad3423;color:#fff6dc;line-height:1;font:normal calc(.223*var(--p))/1 var(--brush);border-radius:2px;padding:.08em .06em;letter-spacing:.08em;box-shadow:0 0 0 1px #faebd1,0 0 0 2px #a02c1d;rotate:5deg}
 #frame{grid-row:1 / 5;grid-column:1;position:relative;align-self:center;padding:calc(var(--p)*.074);border:1px solid #665333;border-radius:.55em;box-shadow:inset 0 0 0 2px #efe1ba,inset 0 0 0 3px #b69761,0 .16em .05em #ad9362,0 .33em .9em #5a3a1520;background:linear-gradient(135deg,#f1e2bb,#c7ac78)}
 #board{position:relative;isolation:isolate;overflow:hidden;width:calc(10*var(--p));height:calc(9*var(--p));outline:1px solid #94794c;background:#dfd5bb;touch-action:none;border-radius:2px}
-#map,#aim,#battle,#land{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#map,#residue,#aim,#battle,#land{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #map{z-index:0}
+#residue{z-index:0}
+#mounts{position:absolute;inset:0;z-index:1;pointer-events:none;font-size:var(--p)}
+.camp-base{position:absolute;translate:-50% -50%;width:1.99em;height:.99em}
+.camp-base.vertical{width:.99em;height:1.99em}
+.terrain-base{position:absolute;inset:0;pointer-events:none;z-index:0}
+#land .slot:is(.camped,:has(.terrain-base)) .piece{inset:6% 8% 11%;z-index:1}
+#land .slot:has(.terrain-base) .pad{inset:10%;z-index:1}
 #aim{z-index:1}
 #land{z-index:2;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(9,1fr)}
 #battle{z-index:4}
@@ -65,8 +72,8 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
 .piece.word .letter{color:#936327}
 .word .rank{color:#ffefbf;background:#967442}
 .word .rank:before{content:'待';font:600 .91em/1 var(--body);margin-right:.16em}
-.word.awake{--paint:#703e12;--face:#f9ce67;background:linear-gradient(165deg,#fff0b7,#f7cd69 58%,#efb847);border-color:#754610;box-shadow:0 .038em 0 -.001em #b47328,0 .057em 0 -.005em #69380c,0 .093em .068em #5538134a,inset 0 .016em #fff7bb,inset 0 -.024em .029em #89531347}
-.word.awake .letter{color:#512409}
+.word.awake:where([data-lv="1"],[data-lv="2"]){--paint:#703e12;--face:#f9ce67;background:linear-gradient(165deg,#fff0b7,#f7cd69 58%,#efb847);border-color:#754610;box-shadow:0 .038em 0 -.001em #b47328,0 .057em 0 -.005em #69380c,0 .093em .068em #5538134a,inset 0 .016em #fff7bb,inset 0 -.024em .029em #89531347}
+.word.awake:where([data-lv="1"],[data-lv="2"]) .letter{color:#512409}
 .word.awake .rank{background:#803813}
 .word.awake .rank:before{content:none}
 .piece.tool{--paint:#5a4c38;--face:#d3d8cf;background:linear-gradient(155deg,#f2f3e7,#b6b6a6);border-color:#5d5848}
@@ -81,6 +88,10 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
 .slot.bounce .piece{animation:bounce .25s ease-out}
 .slot.flash .piece{animation:combine .38s ease-out}
 .slot.shoot .piece{animation:shoot .15s ease-out}
+.slot.pressed .piece{animation:paperPress .42s ease-out}
+.bond.stamping{animation:sealPress .36s ease-out}
+.merge-flight{position:fixed;pointer-events:none;z-index:22;width:1em;height:1em;animation:converge .19s ease-in both}
+@keyframes converge{to{translate:var(--tx) var(--ty);scale:.48;opacity:.25}}
 .slot.frozen .piece{filter:saturate(.45) brightness(.85);box-shadow:0 0 0 .035em #7ecbff,inset 0 0 .18em #2178b8cc}
 .slot.frozen:after{content:'封';position:absolute;inset:0;display:grid;place-items:center;font:700 .38em/1 var(--brush);color:#e6f6ff;text-shadow:0 1px 4px #0e3859;background:#1e6ea84d;border-radius:12%;z-index:8;pointer-events:none}
 @keyframes shoot{45%{translate:var(--dx) var(--dy)}}
@@ -330,7 +341,7 @@ nav button svg{width:1.23em;height:1.23em}
 #bench .stash.voided:before{content:"留";border:0;transform:none;width:auto;height:auto;color:#edd39d90;font:.51em/1 var(--brush)}
 #bench .stash:not(.voided):before{content:"留";position:absolute;top:-.35em;right:0;font:.23em/1 var(--brush);z-index:3;padding:.13em .22em;background:#a1371e;color:#ffe8bc;border-radius:2px}
 .piece.shadow{--paint:#554793;--face:#d6cff1;border-color:#5b437f}
-/* 地形未开时用小幅浮雕，开地后缩成左上角文字印。 */
+/* 地形未开时显示舆图符号，开启后由地格底座承载。 */
 .slot[data-ground]:not([data-ground=""]) .earth{display:none}
 .landmark{position:absolute;display:grid;place-items:center;width:100%;height:100%;color:#544535;pointer-events:none}
 .landmark svg{position:absolute;top:2%;width:82%;height:78%;stroke:none;filter:drop-shadow(0 .02em .018em #694a273a)}
@@ -340,26 +351,24 @@ nav button svg{width:1.23em;height:1.23em}
 .slot[data-ground=focus] .landmark{color:#20546b}
 .slot[data-ground=chest] .landmark{color:#934219}
 .slot[data-ground=chest] .landmark b{background:#ffe59d}
-.slot.opened .landmark svg,.slot.diggable .landmark svg{display:none}
-.slot.opened .landmark b,.slot.diggable .landmark b{left:3%;top:4%;bottom:auto;font-size:max(.193em,8px);z-index:3}
+.slot.diggable .landmark svg{display:none}
+.slot.diggable .landmark b{left:3%;top:4%;bottom:auto;font-size:max(.193em,8px);z-index:3}
 .slot[data-ground=focus] .landmark b{background:#dbf5ee}
 .slot[data-ground=high] .landmark b{background:#e4f0ca}
 .slot[data-ground=rock]{background:#876e3b15}
 .slot[data-ground=focus]:not(.opened) .landmark svg{animation:lotus 3.4s ease-in-out infinite}
 @keyframes lotus{50%{translate:0 -.025em;filter:drop-shadow(0 0 .07em #73cad8) brightness(1.13)}}
 .slot.supported .piece:before{border-color:#39388d;opacity:1;border-style:dashed}
-.slot.divine .piece{box-shadow:0 0 0 .03em #e8ac2e,0 0 .2em #ffffc0,inset 0 .01em .13em #fffcc6}
+.slot.divine .piece:where([data-lv="1"],[data-lv="2"]){box-shadow:0 0 0 .03em #e8ac2e,0 0 .2em #ffffc0,inset 0 .01em .13em #fffcc6}
 .slot.blessed .word.awake:before{border-color:#9f1d0c;opacity:.82}
 .bond.chain{background:#095743;border-color:#98edc3}
-.slot.conduit .word.awake{background:linear-gradient(145deg,#fff3b2,#f4b046);border-color:#436445}
-.slot.divine .word.awake{background:linear-gradient(140deg,#fff1c5,#f4d2f1 55%,#d1a1df);border-color:#694283;color:#68417b}
-.slot.divine .word.awake .letter{color:#502857}
+.slot.conduit .word.awake:where([data-lv="1"],[data-lv="2"]){background:linear-gradient(145deg,#fff3b2,#f4b046);border-color:#436445}
+.slot.divine .word.awake:where([data-lv="1"],[data-lv="2"]){background:linear-gradient(140deg,#fff1c5,#f4d2f1 55%,#d1a1df);border-color:#694283;color:#68417b}
+.slot.divine .word.awake:where([data-lv="1"],[data-lv="2"]) .letter{color:#502857}
 .slot.divine .word.awake .rank{background:#663469}
 .slot.pressing:not(.locked) .piece{animation:hold .28s .16s ease-out both}
 @keyframes hold{from{scale:1}to{scale:.94}}
 .slot.held .piece{opacity:.39}
-.bond.chain:after{content:"";position:absolute;width:.4em;height:.07em;background:#40896f;z-index:-1;box-shadow:0 0 0 1px #f4e0a7;pointer-events:none}
-.bond.chain.vertical:after{rotate:90deg;width:.34em}
 .slot.join-down .rank{left:3.2%;min-width:1.7em;padding-inline:.18em}
 .bond:before{content:attr(data-king)}
 .bond.sealed{filter:grayscale(.85);opacity:.6}
@@ -548,10 +557,7 @@ body.quiet *,body.quiet *:before,body.quiet *:after{animation-duration:.01ms!imp
 .knot svg{width:.259em;height:.259em;color:#fff1b1}
 .piece .rise{display:none;position:absolute;right:-.055em;top:-.064em;z-index:2;place-items:center;color:#eeffcd;background:#166856;box-shadow:0 0 0 .014em #fbf0ba;width:.237em;height:.253em;border-radius:.06em .06em .1em .1em}
 .piece .rise svg{width:.206em;height:.206em}
-.powered .rise,.rushing .rise{display:grid}
-.rushing .rise{color:#fff5a5;background:#ba4e1d}
-.rushing .rise svg{animation:powerUp .62s ease-in-out infinite}
-@keyframes powerUp{50%{translate:0 -.04em}}
+.rushing .rise{display:grid}
 .slot.blessed .word.awake:before{border-color:#ae2c16;opacity:1;border-width:max(1px,.021em)}
 .slot.supported .piece:before{border-color:#664192}
 .slot.divine .word.awake:after{content:'';position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,transparent 40%,#fffde773 50%,transparent 60%) 140% 0/350% 100%;animation:glint 4.6s linear infinite}
@@ -589,13 +595,9 @@ body:not(.quiet) #bench .writ-mark{animation:stamp-in .35s ease-out both}
 @media(prefers-reduced-motion:reduce){body:not(.quiet) #bench .writ-mark{animation:none}}
 
 /* 古碑在阵中保留石青底签，成将后仍能一眼认出固定字。 */
-#land .stele .word:not(.awake){--paint:#29534e;--face:#c0d6c5;border-color:#30574b;
-  background:linear-gradient(138deg,#f3f1d8,#c9ded0 34%,#99b6a5 95%);border-radius:24% 24% 9% 9%}
-#land .stele .word:not(.awake) .letter{color:#214f48}
 #land .stele .word .rank{background:#174c47;color:#fff2be;letter-spacing:.04em}
 #land .stele .word .rank:before{content:'碑';font:650 1em/1 var(--body);margin-right:.14em}
 #land .stele .rank svg{display:none}
-#land .stele .piece:before{border-style:double;border-width:max(1px,.037em);opacity:.72}
 #land .slot[data-seal]{--seal-ink:#fff4a9;--seal-deep:#8b5016}
 #land .slot[data-seal="朱砂"]{--seal-ink:#b12518;--seal-deep:#fff4ba}
 .seal-corners{position:absolute;inset:.036em;pointer-events:none}

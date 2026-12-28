@@ -92,9 +92,9 @@
     const cls=tool?'tool':k===SHADOW?'shadow':d?'basic':ts.length?'word awake'+(ts.length>1?' hub':''):'word';
     const rank=tool?'开格':(d||ts.length?icon('star'):'')+u.lv;
     const art=({'弓':'inkbow','刀':'blade','枪':'lance','骑':'steed','谋':'fan','索':'camp','铲':'shovel','影':'knot'})[k]||'scroll';
-    return `<span class="piece ${cls}" ${d?'style="--paint:'+d.color+'"':''}>${icon(art,'watermark')}<span class="letter">${k}</span><span class="rank">${rank}</span></span>`;
+    return `<span class="piece ${cls}" ${tool?'':'data-lv="'+u.lv+'"'} ${d?'style="--paint:'+d.color+'"':''}>${icon(art,'watermark')}<span class="letter">${k}</span><span class="rank">${rank}</span></span>`;
   }
-  function drawGrid(){
+  function drawGrid(moveResult){
     const s=game.s;
     for(const [i,b] of slots.entries()){
       const field=i<FIELD,u=s.slots[i],ts=game.byCell[i]||[],road=game.road.has(i);
@@ -106,6 +106,7 @@
       b.dataset.ground=s.ground[i]||'';
       b.classList.toggle('stash',i===STASH);
       b.classList.toggle('join-down',ts.some(t=>t.vertical&&t.left===i));
+      b.classList.toggle('camped',ts.some(t=>t.camp>1));
       b.classList.toggle('blessed',ts.some(t=>t.bonds.length));
       b.classList.toggle('divine',ts.some(t=>t.awake));
       b.classList.toggle('supported',ts.some(t=>t.advice));
@@ -127,12 +128,16 @@
       b.innerHTML=road?'':u?face(u,ts):!field?'':s.open[i]?'<span class="pad"></span>':'<span class="earth"></span>'+icon('shovel','dig');
       if(ink)b.querySelector('.piece').insertAdjacentHTML('beforeend','<i class="seal-corners" aria-hidden="true"></i>');
       if(marked)b.querySelector('.piece').insertAdjacentHTML('beforeend','<i class="writ-mark" aria-hidden="true">钦</i>');
-      if(ground)b.insertAdjacentHTML('beforeend',`<span class="landmark">${icon(s.ground[i])}<b>${ground.mark}</b></span>`);
+      if(ground&&s.open[i]&&(s.ground[i]==='high'||s.ground[i]==='focus')){
+        b.insertAdjacentHTML('afterbegin',`<span aria-hidden="true" class="terrain-base ${s.ground[i]}"></span>`);
+      }else if(ground)b.insertAdjacentHTML('beforeend',`<span class="landmark">${icon(s.ground[i])}<b>${ground.mark}</b></span>`);
     }
     emblems.board(game);
     set('modeTag',C.stampText(s));
     $('office').classList.toggle('has-trials',!!s.run.trials.length);
     $('links').replaceChildren();
+    $('mounts').replaceChildren();
+    const awakeBefore=new Set(links.filter(l=>l.t.awake).map(l=>l.t.key));
     links=game.towers.filter(t=>t.hero).map(t=>{
       const node=document.createElement('span');
       node.className='bond'+(t.vertical?' vertical':'')+(t.camp>1?' chain':'')+(t.disabled?' sealed':'')+(t.awake?' ascended':'');
@@ -141,6 +146,16 @@
       if(ink){node.dataset.ink=ink;node.title=t.k+' · '+ink+'印';}
       node.classList.toggle('tied',!!t.bonds.length);
       node.style.left=t.x/COLS*100+'%';node.style.top=t.y/ROWS*100+'%';
+      if(t.camp>1){
+        // 每段只连接同一武将的首尾字，共用字使转角与分叉自然相交。
+        const base=document.createElement('span');
+        base.className='camp-base'+(t.vertical?' vertical':'');
+        base.style.left=node.style.left;base.style.top=node.style.top;
+        $('mounts').append(base);
+      }
+      if(moveResult&&!pref.quietFX&&(moveResult.formed?.includes(t)||t.awake&&!awakeBefore.has(t.key))){
+        node.classList.add('stamping');
+      }
       node.innerHTML='<i></i>'+(t.bonds.length?'<b class="knot">'+icon('knot')+'</b>':'');$('links').append(node);
       return {node,t};
     });
@@ -386,6 +401,18 @@
       updateDiscoveries();save();endReport();
     }
   }
+  function converge(a,b){
+    const start=slots[a].getBoundingClientRect(),end=slots[b].getBoundingClientRect();
+    const flight=document.createElement('span');
+    flight.className='merge-flight';
+    flight.setAttribute('aria-hidden','true');
+    flight.append(slots[a].querySelector('.piece').cloneNode(true));
+    Object.assign(flight.style,{left:start.left+'px',top:start.top+'px',fontSize:start.width+'px'});
+    flight.style.setProperty('--tx',end.left-start.left+(end.width-start.width)/2+'px');
+    flight.style.setProperty('--ty',end.top-start.top+(end.height-start.height)/2+'px');
+    flight.addEventListener('animationend',e=>{if(e.target===flight)flight.remove();});
+    document.body.append(flight);
+  }
   function move(a,b){
     if(a===b||!game.s.slots[a])return;
     const step=currentTask();
@@ -394,7 +421,8 @@
     const r=game.put(a,b);
     if(r.error){notice(r.error,1050);return;}
     if(snapshot){undo.push(snapshot);if(undo.length>24)undo.shift();}
-    changed=true;select(-1);drawGrid();updateHUD();save();
+    if(r.type==='merge'&&!pref.quietFX)converge(a,b);
+    changed=true;select(-1);drawGrid(r);updateHUD();save();
     $('notice').hidden=true;
     if(r.type==='dig'){
       if(r.treasure)notice(`藏宝 · 桃子 +${r.treasure}，战法冷却 −8 秒`);
@@ -406,13 +434,15 @@
       notice('影已化为「'+game.s.slots[a].k+'」',1000);
       blink(slots[a],'flash');
     }
-    if(r.type==='merge')notice(`${game.s.slots[b].k} · ${game.s.slots[b].lv} 星`,820);
+    if(r.type==='merge'){
+      notice(`${game.s.slots[b].k} · ${game.s.slots[b].lv} 星`,820);
+      if(!pref.quietFX)blink(slots[b],'pressed');
+    }
     if(r.formed.length){
-      for(const t of r.formed){blink(slots[t.left],'flash');blink(slots[t.right],'flash');}
       if(r.formed.some(t=>!t.coverage.length))notice('已成将，射程未覆盖道路');
       else if(game.terms.couplet&&r.formed.some(t=>t.camp>1))notice('对句 · 攻速 +25% 射程 +0.4',1400);
     }else if(r.lost.length)notice(r.lost.map(t=>t.k).join('、')+' 离阵',900);
-    else blink(slots[b],r.type==='merge'?'flash':'bounce');
+    else if(r.type!=='merge')blink(slots[b],'bounce');
   }
   function revert(){
     if(selected>=0){select(-1);return;}
@@ -573,7 +603,7 @@
       if(i<FIELD){n.style.gridRow=C.row(i)+1;n.style.gridColumn=C.col(i)+1;}
       n.addEventListener('click',e=>{if(!e.detail&&!e.pointerType&&started&&!overlay)clickSlot(i);});
       n.addEventListener('animationend',e=>{
-        const cls={combine:'flash',bounce:'bounce',shoot:'shoot'}[e.animationName];if(cls)n.classList.remove(cls);
+        const cls={combine:'flash',bounce:'bounce',shoot:'shoot',paperPress:'pressed'}[e.animationName];if(cls)n.classList.remove(cls);
       });
       $(i<FIELD?'land':'bench').append(n);slots.push(n);
     }
@@ -1133,9 +1163,15 @@
   }
   function loop(now) {
     requestAnimationFrame(loop);
-    const real=Math.max(0,Math.min(.18,(now-lastFrame)/1000));
+    let real=Math.max(0,Math.min(.18,(now-lastFrame)/1000));
     lastFrame=now;
     if(overlay||document.hidden||!started)return;
+    // 击退主将或虎符出城时短暂停在冲击帧。只推迟下一次固定步进，输入照常响应。
+    if(scene.impact>0){
+      const hold=Math.min(real,scene.impact);
+      scene.impact-=hold;real-=hold;
+      if(!real)return;
+    }
     const fighting=game.s.phase==='fight'&&!paused;
     if(fighting){
       const slow=slowMotion();
@@ -1144,6 +1180,7 @@
       delta+=real*(slow?1:pref.speed);
       while(delta>=STEP&&game.active){
         game.tick();delta-=STEP;
+        if(scene.impact>0)break;
         if(lesson==='board'&&game.s.tactic===0&&game.s.mobs.length){
           paused=true;delta=0;save();break;
         }
@@ -1178,7 +1215,7 @@
     paused=game.s.phase==='fight';
     preferences();drawGrid();updateHUD();updateDiscoveries();
     await document.fonts.ready;
-    scene=new Scene(game);scene.reduced=pref.quietFX;coach=new C.Coach();bind();started=true;save();teach();
+    scene=new Scene(game,pref.quietFX);coach=new C.Coach();bind();started=true;save();teach();
     if(lesson==='welcome')modal('intro','初战守城',C.lessons.intro);
     else if(T.hallPage(lesson))openHall();
     else if(!currentTask()&&paused)notice('已恢复上局，点击继续后敌军才会移动',2700);

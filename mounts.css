@@ -1,0 +1,78 @@
+/* mounts.css — 案头宣纸沙盘 · 金石笔墨｜连营底座 / 高台 / 聚灵地 / 冲锋箭纹（纯美术，无绑定、零贴图）
+   色板：松烟墨#1d2824 熟宣#e8dbb8 古绢#d5c297 朱砂#b43322 石青#1e5f74 泥金#d49a38 花青#236b58 绛紫#6c3b7a 月白#f7f0d6
+   约定：1em=1格；.camp-base、.terrain-base.* 的尺寸与定位由业务侧给，本文件只管颜色与动效（伪元素依附其定位） */
+
+/* 1）连营底座：圆角连通深青墨玉 · 鎏金边 · 细金嵌线 · 低投影；长边各嵌两枚小金菱铆钉 */
+.camp-base{
+  border-radius:.32em;
+  background:
+    radial-gradient(130% 150% at 15% 0%,rgba(30,95,116,.6),transparent 60%),
+    radial-gradient(120% 130% at 90% 100%,rgba(35,107,88,.3),transparent 55%),
+    linear-gradient(165deg,#21454e,#1a353b 50%,#1d2824);
+  box-shadow:
+    inset 0 1px 0 rgba(247,240,214,.5),inset 0 -1px 0 rgba(29,40,36,.45),
+    inset 0 0 0 1px #d49a38,inset 0 0 0 2px rgba(29,40,36,.6),
+    inset 0 0 0 3px rgba(29,40,36,.3),inset 0 0 0 4px rgba(212,154,56,.65),
+    0 1px 1px rgba(29,40,36,.4),0 .1em .28em -.05em rgba(29,40,36,.4);
+}
+.camp-base::after{content:"";position:absolute;left:50%;top:50%;width:0;height:0;transform:rotate(45deg);
+  box-shadow:
+    .658em -.05em 0 .024em rgba(212,154,56,.9),-.658em .05em 0 .024em rgba(212,154,56,.9),
+    -.05em .658em 0 .024em rgba(212,154,56,.9),.05em -.658em 0 .024em rgba(212,154,56,.9),
+    .658em -.05em 0 .04em rgba(29,40,36,.4),-.658em .05em 0 .04em rgba(29,40,36,.4),
+    -.05em .658em 0 .04em rgba(29,40,36,.4),.05em -.658em 0 .04em rgba(29,40,36,.4)}
+.camp-base.vertical::after{transform:rotate(-45deg)}
+
+/* 2）高台：四边抬高的青石台阶与投影（墨线勾边、外阶受光、内阶压暗、牌下留一线阴） */
+.terrain-base.high{
+  border-radius:.06em;
+  background:
+    radial-gradient(90% 70% at 25% 15%,rgba(247,240,214,.2),transparent 60%),
+    radial-gradient(80% 90% at 85% 90%,rgba(29,40,36,.28),transparent 60%),
+    linear-gradient(160deg,#7a9aa1,#557780 48%,#35525b);
+  box-shadow:
+    inset 0 0 0 1px rgba(29,40,36,.62),
+    inset 0 1px 0 rgba(247,240,214,.55),inset 1px 0 0 rgba(247,240,214,.3),
+    inset 0 -1px 0 rgba(29,40,36,.32),inset -1px 0 0 rgba(29,40,36,.22),
+    inset 0 0 0 .035em rgba(247,240,214,.18),inset 0 0 0 .05em rgba(29,40,36,.35),
+    inset 0 0 .1em .06em rgba(29,40,36,.4),
+    0 .05em .1em rgba(29,40,36,.45),0 .2em .4em -.12em rgba(29,40,36,.35);
+}
+
+/* 3）聚灵地：石青勾边 + 四朵莲瓣灵纹环（缓转，掠过四角与四边）+ 呼吸灵光 */
+.terrain-base.focus{
+  overflow:hidden;border-radius:.08em;
+  background:radial-gradient(circle at 50% 50%,rgba(30,95,116,.1),rgba(30,95,116,.3));
+  box-shadow:inset 0 0 0 1px rgba(30,95,116,.9),inset 0 0 0 .04em rgba(30,95,116,.22),
+    inset 0 0 0 calc(.04em + 1px) rgba(247,240,214,.6),0 0 .28em rgba(30,95,116,.3);
+}
+.terrain-base.focus::before{
+  content:"";position:absolute;inset:-.24em;border-radius:50%;animation:mount-spin 26s linear infinite;
+  background:
+    radial-gradient(circle,transparent .45em,rgba(30,95,116,.6) .455em .47em,transparent .475em),
+    repeating-conic-gradient(from 39deg,rgba(30,95,116,.8) 0 12deg,transparent 12deg 13deg,rgba(35,107,88,.6) 13deg 21deg,transparent 21deg 81deg,rgba(35,107,88,.6) 81deg 89deg,transparent 89deg 90deg);
+  -webkit-mask:radial-gradient(circle,transparent .41em,#000 .44em .66em,transparent .74em);
+  mask:radial-gradient(circle,transparent .41em,#000 .44em .66em,transparent .74em);
+}
+.terrain-base.focus::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 .45em .02em rgba(30,95,116,.45);animation:mount-breathe 3.6s ease-in-out infinite}
+
+/* 4）冲锋：右上双箭纹，火金流光（只改颜色与动效，不动定位与尺寸） */
+.slot.rushing .rise,.slot.rushing .rise svg{color:#d49a38}
+.slot.rushing .rise svg{
+  filter:drop-shadow(0 0 .05em rgba(212,154,56,.9)) drop-shadow(0 0 .22em rgba(180,51,34,.6));
+  animation:mount-rush 1.2s ease-in-out infinite;
+}
+
+@keyframes mount-spin{to{transform:rotate(360deg)}}
+@keyframes mount-breathe{50%{opacity:.3}}
+@keyframes mount-rush{
+  0%,100%{color:#b43322;opacity:.86;scale:1;filter:drop-shadow(0 0 .04em #d49a38) drop-shadow(0 0 .14em rgba(180,51,34,.6))}
+  45%{color:#d49a38;opacity:1;scale:1.06;filter:drop-shadow(0 0 .07em #f7f0d6) drop-shadow(0 0 .3em rgba(212,154,56,.8))}
+}
+
+/* 低特效与系统减动效：一律静止，只留静态配色 */
+body.quiet .terrain-base.focus::before,body.quiet .terrain-base.focus::after,body.quiet .slot.rushing .rise svg{animation:none}
+body.quiet .slot.rushing .rise svg{filter:none}
+@media (prefers-reduced-motion:reduce){
+  .terrain-base.focus::before,.terrain-base.focus::after,.slot.rushing .rise svg{animation:none}
+}

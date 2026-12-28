@@ -1,0 +1,467 @@
+/* ============================================================
+   tiles.css —— 案头宣纸沙盘 · 金石笔墨 · 牌面材质
+   纯美术层：只画，不绑定。加载在 style.css 之后做精炼覆盖。
+
+   约定
+   - 1em = 一格。所有纹理、厚度、线宽用 em，随格缩放（38~80px）。
+   - 不改字号与排版：.letter / .rank / .watermark 只给颜色与阴影。
+   - 不在 .piece 本体写 animation / transform / filter / border / outline，
+     动效一律挂在 ::before 上，方便你自由绑定 paperPress / sealPress。
+   - 不用 ::after。::before 沿用现有“内框”，只重着色与加光。
+   - 降权：材质 = .piece:where([data-lv="N"]) → (0,1,0)；
+     子元素 = .piece[data-lv="N"] :where(.x) → (0,2,0)。
+     因此 .slot.picked .piece、.word.awake .rank、.piece.word .letter、
+     以及任何双类状态（.piece.frozen 等）一律优先于材质。
+   - 等级：1 素木 · 2 竹简浅宣 · 3 乌金 · 4 青铜 · 5 紫檀描金 · 6 赤漆描金 · 7 玄玉
+     1~2 保留兵种字色 var(--paint)；3~7 深色牌一律月白字。
+   ============================================================ */
+
+:root{
+  --tk-ink:#1d2824;       /* 松烟墨 */
+  --tk-xuan:#e8dbb8;      /* 熟宣 */
+  --tk-silk:#d5c297;      /* 古绢 */
+  --tk-cinnabar:#b43322;  /* 朱砂 */
+  --tk-azurite:#1e5f74;   /* 石青 */
+  --tk-gold:#d49a38;      /* 藤黄泥金 */
+  --tk-indigo:#236b58;    /* 花青 */
+  --tk-purple:#6c3b7a;    /* 绛紫 */
+  --tk-moon:#f7f0d6;      /* 月白 */
+}
+
+/* ---------- 通用绘制变量（各等级覆写） ---------- */
+.piece{
+  --tk-letter:var(--paint, var(--tk-ink));
+  --tk-letter-sh:0 .035em 0 rgba(247,240,214,.55);
+  --tk-rank:#a83222;
+  --tk-rank-sh:none;
+  --tk-mark:rgba(29,40,36,.10);
+  --tk-frame:rgba(29,40,36,.26);
+  --tk-panel:none;
+  --tk-frame-sh:none;
+  --tk-seal:var(--tk-cinnabar);
+}
+
+.piece :where(.letter){ color:var(--tk-letter); text-shadow:var(--tk-letter-sh); }
+.piece :where(.rank){ color:var(--tk-rank); text-shadow:var(--tk-rank-sh); }
+.piece :where(.watermark){ color:var(--tk-mark); }
+
+/* 内框：无论现有实现用 border 还是 inset shadow，都得到 1px 细线 */
+.piece::before{
+  border-color:var(--tk-frame);
+  outline:1px solid var(--tk-frame);
+  outline-offset:-1px;
+  background:var(--tk-panel);
+  box-shadow:var(--tk-frame-sh);
+}
+
+.piece:where([data-lv]){
+  background-repeat:no-repeat;
+  background-position:0 0;
+  background-size:100% 100%;
+}
+
+/* ---------- 1 · 素木 ---------- */
+.piece:where([data-lv="1"]){
+  background-color:#dcc797;
+  background-image:
+    linear-gradient(180deg, rgba(247,240,214,.5), rgba(247,240,214,0) 36%),
+    repeating-linear-gradient(177deg, rgba(110,80,36,.13) 0 .05em, rgba(110,80,36,0) .05em .36em),
+    repeating-linear-gradient(184deg, rgba(110,80,36,.07) 0 .04em, rgba(110,80,36,0) .04em .22em),
+    linear-gradient(168deg, #e6d3a8, #dcc797 52%, #cdb582);
+  box-shadow:
+    inset 0 0 0 1px rgba(29,40,36,.22),
+    inset 0 -.12em .16em rgba(29,40,36,.14),
+    0 0 0 1px rgba(29,40,36,.40),
+    0 .1em 0 #a48b58,
+    0 .26em .34em rgba(29,40,36,.26);
+  --tk-panel:linear-gradient(180deg, rgba(247,240,214,.28), rgba(247,240,214,.08));
+}
+
+/* ---------- 2 · 竹简浅宣 ---------- */
+.piece:where([data-lv="2"]){
+  background-color:#e8dbb8;
+  background-image:
+    linear-gradient(180deg, rgba(247,240,214,.55), rgba(247,240,214,0) 38%),
+    linear-gradient(180deg, rgba(180,51,34,0) 11%, rgba(180,51,34,.58) 11% 15%, rgba(180,51,34,0) 15% 84%, rgba(180,51,34,.58) 84% 88%, rgba(180,51,34,0) 88%),
+    repeating-linear-gradient(90deg, rgba(29,40,36,0) 0 calc(25% - 1px), rgba(29,40,36,.22) calc(25% - 1px) 25%),
+    repeating-linear-gradient(90deg, rgba(213,194,151,.6) 0 12.5%, rgba(213,194,151,0) 12.5% 25%),
+    linear-gradient(172deg, #f0e5c6, #e8dbb8 54%, #d9c9a0);
+  box-shadow:
+    inset 0 0 0 1px rgba(29,40,36,.18),
+    inset 0 -.12em .16em rgba(29,40,36,.12),
+    0 0 0 1px rgba(29,40,36,.36),
+    0 .09em 0 #b9a678,
+    0 .24em .32em rgba(29,40,36,.24);
+  --tk-frame:rgba(180,51,34,.36);
+  --tk-panel:linear-gradient(180deg, rgba(247,240,214,.34), rgba(247,240,214,.08));
+}
+
+/* ---------- 3~4 · 乌金 / 青铜：厚边、琥珀星标、淡金属扫光 ---------- */
+.piece:where([data-lv="3"]),
+.piece:where([data-lv="4"]){
+  --tk-letter:var(--tk-moon);
+  --tk-letter-sh:0 .04em .06em rgba(0,0,0,.6);
+  --tk-rank:#e3a640;
+  --tk-rank-sh:0 1px 1px rgba(0,0,0,.65);
+  --tk-mark:rgba(247,240,214,.08);
+  --tk-frame:rgba(212,154,56,.62);
+  --tk-frame-sh:inset 0 .1em .22em rgba(0,0,0,.45);
+  box-shadow:
+    inset 0 0 0 calc(.11em + 1px) rgba(0,0,0,.5),
+    inset 0 .11em 0 rgba(247,240,214,.40),
+    inset .11em 0 0 rgba(247,240,214,.14),
+    inset -.11em 0 0 rgba(29,40,36,.42),
+    inset 0 -.11em 0 rgba(29,40,36,.60),
+    inset 0 0 0 .11em var(--tk-rim, #b3872f),
+    0 0 0 1px #101613,
+    0 .16em 0 var(--tk-lip, #7a5a22),
+    0 .36em .44em rgba(29,40,36,.42);
+}
+/* 扫光：压暗的面板上掠过一道淡金，只在每轮后段移动，其余时间静止 */
+.piece:where([data-lv="3"])::before,
+.piece:where([data-lv="4"])::before{
+  background:
+    linear-gradient(108deg, rgba(247,240,214,0) 40%, rgba(247,240,214,.30) 48%, rgba(212,154,56,.14) 51%, rgba(247,240,214,0) 56%) 100% 0 / 300% 100% no-repeat,
+    linear-gradient(180deg, rgba(0,0,0,.24), rgba(0,0,0,.06)) 0 0 / 100% 100% no-repeat;
+  animation:tkSweep 6.4s cubic-bezier(.45,0,.25,1) infinite;
+}
+.piece:where([data-lv="4"])::before{ animation-delay:-3.2s; }
+
+.piece:where([data-lv="3"]){
+  --tk-rim:#b3872f;
+  --tk-lip:#7a5a22;
+  background-color:#1d2824;
+  background-image:
+    radial-gradient(circle at 24% 30%, rgba(212,154,56,.60) 0 .028em, rgba(212,154,56,0) .06em),
+    radial-gradient(circle at 76% 68%, rgba(247,240,214,.40) 0 .022em, rgba(247,240,214,0) .05em),
+    linear-gradient(158deg, #343d34, #1d2824 50%, #111714);
+}
+.piece:where([data-lv="4"]){
+  --tk-rim:#9c8442;
+  --tk-lip:#5d4d26;
+  background-color:#22352d;
+  background-image:
+    radial-gradient(85% 60% at 84% 10%, rgba(35,107,88,.66), rgba(35,107,88,0) 62%),
+    radial-gradient(75% 55% at 10% 92%, rgba(30,95,116,.60), rgba(30,95,116,0) 60%),
+    linear-gradient(158deg, #4a5540, #263a31 50%, #15231d);
+}
+
+/* ---------- 5~6 · 紫檀描金 / 赤漆描金：细金内框、微光字 ---------- */
+.piece:where([data-lv="5"]),
+.piece:where([data-lv="6"]){
+  --tk-letter:var(--tk-moon);
+  --tk-letter-sh:0 0 .14em rgba(212,154,56,.55), 0 .04em .06em rgba(0,0,0,.55);
+  --tk-rank:#e0aa4a;
+  --tk-rank-sh:0 1px 1px rgba(0,0,0,.65);
+  --tk-mark:rgba(247,240,214,.08);
+  --tk-frame:var(--tk-gold);
+  --tk-panel:linear-gradient(180deg, rgba(247,240,214,.10), rgba(247,240,214,0) 40%, rgba(0,0,0,.16));
+  --tk-frame-sh:0 0 .28em rgba(212,154,56,.38);
+  box-shadow:
+    inset 0 0 0 calc(.07em + 1px) var(--tk-gold),
+    inset 0 .07em 0 rgba(247,240,214,.22),
+    inset 0 -.07em 0 rgba(0,0,0,.35),
+    inset 0 0 0 .07em var(--tk-rim, #2b1317),
+    0 0 0 1px #150b0d,
+    0 .13em 0 var(--tk-lip, #1e0d10),
+    0 .32em .42em rgba(29,40,36,.40);
+}
+.piece:where([data-lv="5"]){
+  --tk-rim:#2b1317;
+  --tk-lip:#1e0d10;
+  background-color:#3a1b20;
+  background-image:
+    linear-gradient(180deg, rgba(247,240,214,.18), rgba(247,240,214,0) 32%),
+    repeating-linear-gradient(93deg, rgba(0,0,0,.18) 0 .05em, rgba(0,0,0,0) .05em .3em),
+    linear-gradient(160deg, #5d2b30, #3e1d23 50%, #261116);
+}
+.piece:where([data-lv="6"]){
+  --tk-rim:#7c2116;
+  --tk-lip:#5a170f;
+  --tk-seal:var(--tk-moon);
+  background-color:#b43322;
+  background-image:
+    linear-gradient(180deg, rgba(247,240,214,.26), rgba(247,240,214,0) 30%),
+    radial-gradient(circle at 26% 72%, rgba(212,154,56,.55) 0 .024em, rgba(212,154,56,0) .05em),
+    radial-gradient(circle at 72% 24%, rgba(247,240,214,.40) 0 .02em, rgba(247,240,214,0) .045em),
+    linear-gradient(160deg, #c63d28, #b43322 48%, #8a2417);
+}
+
+/* ---------- 7 · 玄玉：透光、淡金流光、底墨晕 ---------- */
+.piece:where([data-lv="7"]){
+  --tk-letter:var(--tk-moon);
+  --tk-letter-sh:0 0 .16em rgba(212,154,56,.6), 0 .04em .08em rgba(0,0,0,.6);
+  --tk-rank:#efd08a;
+  --tk-rank-sh:0 1px 1px rgba(0,0,0,.7);
+  --tk-mark:rgba(247,240,214,.10);
+  --tk-frame:rgba(247,240,214,.42);
+  --tk-frame-sh:0 0 .3em rgba(212,154,56,.3);
+  background-color:rgba(29,40,36,.3);
+  background-image:
+    radial-gradient(125% 64% at 50% 106%, rgba(29,40,36,.9), rgba(29,40,36,.5) 46%, rgba(29,40,36,0) 70%),
+    radial-gradient(92% 70% at 50% 16%, rgba(247,240,214,.24), rgba(247,240,214,0) 64%),
+    linear-gradient(165deg, rgba(44,112,98,.92), rgba(28,80,78,.92) 48%, rgba(20,54,56,.94));
+  box-shadow:
+    inset 0 0 0 1px rgba(247,240,214,.34),
+    inset 0 1px 0 rgba(247,240,214,.5),
+    inset 0 -.14em .3em rgba(29,40,36,.5),
+    0 0 0 1px #0e2422,
+    0 .12em 0 #0f2a29,
+    0 .3em .44em rgba(29,40,36,.42),
+    0 0 .7em rgba(212,154,56,.26);
+}
+/* 流光：两道淡金反向缓行 */
+.piece:where([data-lv="7"])::before{
+  background:
+    linear-gradient(112deg, rgba(212,154,56,0) 36%, rgba(212,154,56,.26) 47%, rgba(247,240,214,.20) 50%, rgba(212,154,56,0) 60%) 100% 0 / 320% 100% no-repeat,
+    linear-gradient(74deg, rgba(247,240,214,0) 42%, rgba(247,240,214,.13) 50%, rgba(247,240,214,0) 58%) 0% 0 / 260% 100% no-repeat,
+    radial-gradient(90% 70% at 50% 20%, rgba(247,240,214,.12), rgba(247,240,214,0) 70%) 0 0 / 100% 100% no-repeat;
+  animation:tkFlow 7.6s linear infinite;
+}
+
+/* ---------- 深色字牌：月白字不被 .piece.word .letter 盖掉 ---------- */
+.piece.word:where([data-lv="3"]) .letter,
+.piece.word:where([data-lv="4"]) .letter,
+.piece.word:where([data-lv="5"]) .letter,
+.piece.word:where([data-lv="6"]) .letter,
+.piece.word:where([data-lv="7"]) .letter{
+  color:var(--tk-moon);
+  text-shadow:0 .04em .06em rgba(0,0,0,.6), 0 0 .14em rgba(212,154,56,.4);
+}
+
+/* ---------- 形制 ---------- */
+/* 兵：方圆 */
+.piece.basic{ border-radius:18%; }
+
+/* 字 / 将：微竖长匾；待机内框淡 */
+.piece.word{
+  inset:3% 8% 8%;
+  border-radius:9% 9% 6% 6% / 7% 7% 5% 5%;
+}
+.piece.word::before{ --tk-frame:rgba(29,40,36,.2); }
+.piece.word:where([data-lv="3"])::before,
+.piece.word:where([data-lv="4"])::before,
+.piece.word:where([data-lv="5"])::before,
+.piece.word:where([data-lv="6"])::before,
+.piece.word:where([data-lv="7"])::before{ --tk-frame:rgba(247,240,214,.2); }
+
+/* 成将：金框、微光、右上钤印 —— 与待机区分 */
+.piece.word.awake::before{
+  --tk-frame:var(--tk-gold);
+  outline:1px solid var(--tk-frame);
+  outline-offset:-1px;
+  border-color:var(--tk-frame);
+  background:
+    linear-gradient(var(--tk-seal), var(--tk-seal)) calc(100% - .05em) .05em / .13em .13em no-repeat,
+    linear-gradient(165deg, rgba(212,154,56,.22), rgba(212,154,56,.05));
+  box-shadow:0 0 0 1px rgba(29,40,36,.3), 0 0 .34em rgba(212,154,56,.5), inset 0 0 .5em rgba(212,154,56,.14);
+}
+
+/* ---------- 铲（无 data-lv）：旧木斜纹，石青内框 ---------- */
+.piece:not([data-lv]){
+  --tk-frame:rgba(30,95,116,.5);
+  --tk-panel:linear-gradient(180deg, rgba(247,240,214,.22), rgba(247,240,214,.04));
+  background-color:#cbbd94;
+  background-image:
+    linear-gradient(180deg, rgba(247,240,214,.45), rgba(247,240,214,0) 36%),
+    repeating-linear-gradient(45deg, rgba(29,40,36,.075) 0 .08em, rgba(29,40,36,0) .08em .34em),
+    linear-gradient(168deg, #d9cca5, #cbbb8f 55%, #b6a57a);
+  background-repeat:no-repeat;
+  border-radius:16%;
+  box-shadow:
+    inset 0 0 0 1px rgba(29,40,36,.28),
+    inset 0 -.12em .16em rgba(29,40,36,.14),
+    0 0 0 1px rgba(29,40,36,.42),
+    0 .1em 0 #8f7f58,
+    0 .26em .34em rgba(29,40,36,.26);
+}
+
+/* ---------- 墨影：淡墨半透明，波动边框 ---------- */
+.piece.shadow{
+  --tk-letter:rgba(29,40,36,.62);
+  --tk-letter-sh:none;
+  --tk-rank:rgba(29,40,36,.55);
+  --tk-rank-sh:none;
+  --tk-mark:rgba(29,40,36,.08);
+  --tk-frame:rgba(29,40,36,.16);
+  background-color:rgba(29,40,36,.12);
+  background-image:radial-gradient(120% 110% at 50% 38%, rgba(29,40,36,.06), rgba(29,40,36,.20) 72%, rgba(29,40,36,.30));
+  background-repeat:no-repeat;
+  border-radius:46% 54% 50% 50% / 50% 46% 54% 50%;
+  box-shadow:0 0 0 1px rgba(29,40,36,.22), 0 .16em .4em rgba(29,40,36,.16);
+}
+.piece.shadow::before{
+  content:"";
+  position:absolute;
+  inset:-3%;
+  border:1px solid rgba(29,40,36,.42);
+  border-radius:58% 42% 48% 52% / 46% 54% 46% 54%;
+  outline:0;
+  background:none;
+  box-shadow:inset 0 0 .5em rgba(29,40,36,.14);
+  animation:tkWave 7s ease-in-out infinite;
+}
+
+/* ---------- 古碑：顶部切角、拓片、石青裂纹（保留星级） ----------
+   成将后恢复对应星级的牌面，保留碑字底签。 */
+:where(#land) .stele .piece:not(.awake){
+  isolation:isolate;
+  border-color:transparent;
+  background:none;
+}
+:where(#land) .stele .piece:where(:not(.awake)){box-shadow:none}
+:where(#land) .stele .piece:not(.awake)::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  border:0;
+  outline:0;
+  clip-path:polygon(15% 0, 85% 0, 100% 15%, 100% 100%, 0 100%, 0 15%);
+  opacity:1;
+  animation:none;
+  background:
+    /* 裂纹：石青 */
+    linear-gradient(28deg, rgba(47,134,163,0) 46%, rgba(47,134,163,.95) 46% 50%, rgba(47,134,163,0) 50%) 0 52% / 52% 40% no-repeat,
+    linear-gradient(152deg, rgba(47,134,163,0) 46%, rgba(47,134,163,.95) 46% 50%, rgba(47,134,163,0) 50%) 34% 44% / 40% 34% no-repeat,
+    linear-gradient(100deg, rgba(47,134,163,0) 45%, rgba(47,134,163,.9) 45% 50%, rgba(47,134,163,0) 50%) 56% 8% / 34% 44% no-repeat,
+    linear-gradient(72deg, rgba(47,134,163,0) 46%, rgba(47,134,163,.75) 46% 50%, rgba(47,134,163,0) 50%) 46% 58% / 30% 40% no-repeat,
+    /* 拓片斑驳 */
+    radial-gradient(circle at 30% 82%, rgba(247,240,214,.22) 0 .03em, rgba(247,240,214,0) .07em),
+    radial-gradient(circle at 70% 88%, rgba(247,240,214,.16) 0 .024em, rgba(247,240,214,0) .06em),
+    repeating-linear-gradient(52deg, rgba(247,240,214,.055) 0 1px, rgba(247,240,214,0) 1px .14em),
+    linear-gradient(180deg, rgba(247,240,214,.14), rgba(247,240,214,0) 30%),
+    linear-gradient(176deg, #2c3733, #1d2824 52%, #131a18) #1d2824;
+  box-shadow:
+    inset 0 0 0 calc(.1em + 1px) rgba(247,240,214,.26),
+    inset 0 0 0 .1em #1a2320,
+    inset 0 -.12em 0 rgba(0,0,0,.5),
+    inset 0 1px 0 rgba(247,240,214,.28);
+}
+:where(#land) .stele .piece:not(.awake) .letter{
+  color:var(--tk-moon);
+  text-shadow:0 .04em .06em rgba(0,0,0,.6);
+}
+:where(#land) .stele .piece:not(.awake) :where(.rank){
+  color:#e3a640;
+  text-shadow:0 1px 1px rgba(0,0,0,.7);
+}
+:where(#land) .stele .piece:not(.awake) :where(.watermark){ color:rgba(247,240,214,.08); }
+
+/* ---------- 空位：暖白凸起 ---------- */
+#land .slot.opened .pad{
+  border-radius:14%;
+  background-color:#f3e9cb;
+  background-image:
+    linear-gradient(160deg, rgba(247,240,214,.95), rgba(247,240,214,0) 46%),
+    linear-gradient(168deg, #f7f0d6, #efe4c4 55%, #e2d3ab);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.8),
+    inset 0 -.14em .2em rgba(29,40,36,.10),
+    0 0 0 1px rgba(29,40,36,.20),
+    0 .12em 0 #c9b88a,
+    0 .3em .42em rgba(29,40,36,.22);
+}
+
+/* 高星成将复用各星级材质，选中与冻结仍可覆盖阴影。 */
+.piece.word.awake:where([data-lv="3"],[data-lv="4"]){border-color:var(--tk-rim)}
+.piece.word.awake:where([data-lv="5"],[data-lv="6"],[data-lv="7"]){border-color:var(--tk-frame)}
+
+/* 低星兵牌星标：与朱砂、石青、藤黄牌面保持稳定对比。 */
+.piece.basic[data-lv="1"] .rank,
+.piece.basic[data-lv="2"] .rank,
+.piece.tool .rank,.piece.shadow .rank{
+  color:#fff2d0;
+  text-shadow:0 1px 1px rgba(29,40,36,.75);
+}
+
+/* 高台、聚灵空位只留淡定位印，把 mounts.css 的纹样完整露出来。 */
+#land .slot:has(.terrain-base) .pad{
+  inset:6%;
+  background:transparent;
+  border-color:rgba(84,114,89,.42);
+  box-shadow:none;
+}
+#land .slot:has(.terrain-base) .pad:before{border-color:rgba(151,168,135,.36)}
+#land .slot:has(.terrain-base) .pad:after{opacity:.24}
+
+/* ============================================================
+   关键帧
+   ============================================================ */
+
+/* 自用：金属扫光 / 玄玉流光 / 墨影波动（层的数量须与 ::before 的 background 一致） */
+@keyframes tkSweep{
+  0%,68%{ background-position:100% 0, 0 0; }
+  100%{ background-position:0 0, 0 0; }
+}
+@keyframes tkFlow{
+  0%{ background-position:100% 0, 0% 0, 0 0; }
+  100%{ background-position:0 0, 100% 0, 0 0; }
+}
+@keyframes tkWave{
+  0%,100%{ border-radius:58% 42% 48% 52% / 46% 54% 46% 54%; }
+  33%{ border-radius:44% 56% 54% 46% / 56% 44% 52% 48%; }
+  66%{ border-radius:52% 48% 40% 60% / 44% 58% 42% 56%; }
+}
+
+/* 供绑定：两牌汇聚，目标牌先收小、再重压、弹回。
+   用独立的 scale / translate 属性，不覆盖元素已有的 transform。
+   例：.piece.pressing{ animation:paperPress .52s both; } */
+@keyframes paperPress{
+  0%{
+    scale:1; translate:0 0;
+    animation-timing-function:cubic-bezier(.3,0,.3,1);
+  }
+  26%{ /* 收小蓄势 */
+    scale:.86; translate:0 -2%;
+    animation-timing-function:cubic-bezier(.6,0,.9,.4);
+  }
+  44%{ /* 重压 */
+    scale:1.12 .84; translate:0 4%;
+    animation-timing-function:cubic-bezier(.2,.8,.3,1);
+  }
+  62%{ /* 弹回 */
+    scale:.97 1.05; translate:0 -1.5%;
+    animation-timing-function:cubic-bezier(.4,0,.4,1);
+  }
+  80%{
+    scale:1.02 .985; translate:0 .4%;
+    animation-timing-function:ease-out;
+  }
+  100%{ scale:1; translate:0 0; }
+}
+
+/* 供绑定：中缝印章自 2.2 倍砸落、压实、回弹。
+   只动独立 scale 属性，印章本体的 transform 不受影响。
+   例：.seal{ animation:sealPress .46s both; } */
+@keyframes sealPress{
+  0%{
+    scale:2.2;
+    animation-timing-function:cubic-bezier(.55,.05,.9,.35);
+  }
+  30%{ /* 砸实 */
+    scale:.88;
+    animation-timing-function:cubic-bezier(.2,.9,.3,1.2);
+  }
+  50%{ /* 回弹 */
+    scale:1.06;
+    animation-timing-function:cubic-bezier(.4,0,.4,1);
+  }
+  68%{ scale:.98; animation-timing-function:ease-out; }
+  84%{ scale:1.012; }
+  100%{ scale:1; }
+}
+
+/* ============================================================
+   低特效 / 减少动态：关闭本文件新增的全部动效（静止时扫光与流光都在牌外，不可见）
+   ============================================================ */
+@media (prefers-reduced-motion: reduce){
+  .piece:where([data-lv="3"])::before,
+  .piece:where([data-lv="4"])::before,
+  .piece:where([data-lv="7"])::before,
+  .piece.shadow::before{ animation:none !important; }
+}
+body.quiet .piece:where([data-lv="3"])::before,
+body.quiet .piece:where([data-lv="4"])::before,
+body.quiet .piece:where([data-lv="7"])::before,
+body.quiet .piece.shadow::before{ animation:none !important; }

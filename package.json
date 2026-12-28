@@ -4,7 +4,8 @@
   "private": true,
   "description": "字镇山河 · 随机无尽拼字塔防",
   "scripts": {
-    "test": "node tests/rules.test.cjs",
+    "test": "node tests/rules.test.cjs && node tests/render.cjs && node tests/demo.cjs",
+    "soak": "node tests/soak.cjs",
     "balance": "node tests/balance.cjs",
     "preview": "wrangler dev",
     "deploy": "wrangler deploy"
