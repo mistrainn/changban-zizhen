@@ -4,7 +4,13 @@
   const common=typeof module!=='undefined'&&module.exports;
   const {has,foes,bosses,atRisk,dist2}=common?
     {...require('./field.js'),...require('./units.js'),...require('./camps.js')}:root.Changban;
-  const rulers={han:{name:'刘邦',title:'汉高祖'}};
+  const rulers={
+    han:{name:'刘邦',title:'汉高祖',price:0,style:'驰援',icon:'guard',desc:'每失去 1 点体力，按换牌价的三分之一补给桃子。其他国君为四分之一。'},
+    shu:{name:'刘备',title:'汉昭烈',price:90,style:'结义',icon:'knot',desc:'留牌位自带一张「影」，可复制任意同星字牌或兵牌。'},
+    wei:{name:'曹操',title:'魏武帝',price:130,style:'屯田',icon:'camp',desc:'基础体力 4 点。前 10 批固定 20 桃，之后每批加 4 桃，涨至常价为止。'},
+    wu:{name:'孙权',title:'吴大帝',price:150,style:'拓土',icon:'shovel',desc:'留牌位自带一把铲子。道路旁额外生成一处高台或聚灵格。'},
+    wuhou:{name:'诸葛亮',title:'武侯',price:180,style:'奇策',icon:'fan',desc:'战法开战即就绪。每击退一名敌将，当前战法冷却再减 15 秒。'}
+  };
   const GUARD_TIME=3.6;
   function newCourt(){
     return {ruler:'han',aid:0,used:false,line:null,routed:0};
@@ -15,7 +21,7 @@
       typeof c.used==='boolean'&&(c.used||c.routed===0)&&
       (c.line===null||c.used&&Number.isFinite(c.line)&&c.line>0&&c.line<=last);
   }
-  const reliefPerLife=price=>Math.ceil(price/3);
+  const reliefPerLife=(price,ruler='han')=>Math.ceil(price/(ruler==='han'?3:4));
   function defend(game,dt){
     const {s}=game,c=s.court,last=s.path.length-1;
     // 用路程位置保存卫队前锋。高速、转角、读档或同帧多敌抵达都只触发一次。
@@ -27,13 +33,13 @@
       if(m.d<last)return true;
       if(!s.life)return false;
       const harm=Math.min(s.life,foes[m.k].harm);
-      if(harm===s.life&&!c.used){
+      if(harm===s.life&&!c.used&&game.terms.guard){
         c.used=true;c.line=last;
         routed.push(m);
         game.emit('guard',{});
         return false;
       }
-      const aid=harm*reliefPerLife(game.cost);
+      const aid=harm*reliefPerLife(game.cost,c.ruler);
       s.life-=harm;s.food+=aid;c.aid+=aid;
       game.emit('leak',{m,harm,aid});
       return false;

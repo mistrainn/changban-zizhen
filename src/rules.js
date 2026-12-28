@@ -1,8 +1,9 @@
-/* 规则层和渲染层通过事件连接。存档保存可重放的两套随机序列和每个组合的独立时钟。 */
+/* 规则层和渲染层通过事件连接。存档保存可重放的独立随机序列和每个组合的独立时钟。 */
 (function(root) {
   'use strict';
   const common=typeof module!=='undefined'&&module.exports;
-  const C=common?{...require('./field.js'),...require('./units.js'),...require('./camps.js'),...require('./court.js')}:root.Changban;
+  const C=common?{...require('./field.js'),...require('./units.js'),...require('./camps.js'),...require('./court.js'),
+    ...require('./progress.js'),...require('./expedition.js')}:root.Changban;
   const {FIELD,SIZE,PACK,STASH,SHADOW,STEP,VERSION,LIFE,TOOL,MAX_STAR,point,forward,dist2,has,pick,shuffle,stepRandom,
     pathAt,connected,newMap,soldiers,heroes,frontline,glyphs,partners,foes,bosses}=C;
   const kind=k=>k===TOOL?'tool':k===SHADOW?'shadow':has(soldiers,k)?'soldier':has(partners,k)?'glyph':'';
@@ -24,7 +25,7 @@
   const inside=(a,b,r)=>dist2(a,b)<=r*r;
   const orders=(a,b)=>Number(b.k==='将')-Number(a.k==='将')||b.hp-a.hp;
 
-  function fresh(seed) {
+  function fresh(seed,profile=null) {
     seed=seed>>>0||1;
     const bag={v:seed},random=()=>stepRandom(bag,'v');
     for(let i=0;i<6;i++)random();
@@ -41,12 +42,13 @@
     const hand=['弓',pick(frontline,random),pick(frontline,random),
       random()<.36?first[1-which]:pick(glyphs,random),random()<.44?TOOL:pick(frontline,random)];
     shuffle(hand,random).forEach((k,i)=>give(FIELD+i,k));
-    return {
+    const s={
       ...battlefield,court:C.newCourt(),ver:VERSION,seed,phase:'setup',path,open,slots,id,clocks:{},
       drawRng:bag.v,enemyRng:(seed^0x135a981d)>>>0,food:22,draws:0,dry:0,dug:0,merges:0,
       time:0,life:LIFE,kills:0,defeated:0,peakCamp:0,peakAwake:0,mobs:[],zones:[],frozen:Array(FIELD).fill(0),
       spawnIn:0,freeIn:5,nextId:0,bossAt:54+Math.floor(random()*9),bossId:Math.floor(random()*bosses.length)
     };
+    return profile?C.embark(s,profile):s;
   }
 
   // 按方向枚举“边”，不标记字已使用。一个交叉点可同时是多个名字的首字或末字。
@@ -82,9 +84,10 @@
     const nums=(o,keys)=>o&&keys.every(k=>Number.isFinite(o[k])&&o[k]>=0&&o[k]<1e90);
     if(!['seed','drawRng','enemyRng','id','food','draws','dry','dug','merges','life','kills','defeated','nextId','bossId'].every(k=>uint(s[k])))return false;
     if([s.peakCamp,s.peakAwake].some(v=>v!==undefined&&(!uint(v)||v>FIELD*2)))return false;
-    if(s.life>LIFE||(s.life===0)!==(s.phase==='ended')||s.bossId>=bosses.length)return false;
+    if(!s.seed||s.seed>0xffffffff||s.life>LIFE||(s.life===0)!==(s.phase==='ended')||s.bossId>=bosses.length)return false;
     if(!nums(s,['time','spawnIn','freeIn','bossAt'])||!connected(s.path)||s.path.length<20)return false;
     if(s.court!==undefined&&!C.validCourt(s.court,s.path.length-1))return false;
+    if(!C.validRun(s))return false;
     const array=(v,n)=>Array.isArray(v)&&v.length===n;
     if(!array(s.open,FIELD)||!s.open.every(v=>typeof v==='boolean')||s.path.some(i=>s.open[i]))return false;
     if(!has(C.battlefields,s.field)||typeof s.field!=='string'||!nums(s,['tactic']))return false;
@@ -101,11 +104,11 @@
       ids.add(u.id);
     }
     if(!Object.values(s.clocks).every(c=>nums(c,['wait','skill','rapid'])&&uint(c.strikes)))return false;
-    if(!Array.isArray(s.zones)||s.zones.length>40||!s.zones.every(z=>nums(z,['x','y','r','ttl','dps','tick'])&&['rain','ambush'].includes(z.style)))return false;
+    if(!Array.isArray(s.zones)||s.zones.length>40||!s.zones.every(z=>nums(z,['x','y','r','ttl','dps','tick'])&&['rain','ambush'].includes(z.style)&&(!z.owner||C.names.includes(z.owner))))return false;
     if(!Array.isArray(s.mobs)||s.mobs.length>512)return false;
     return s.mobs.every(m=>m&&typeof m.k==='string'&&has(foes,m.k)&&
       nums(m,['id','hp','max','d','speed','slow','stun','shield','armorBreak','bossCd','rage','prep','haste',
-        'burn','burnDps','weaken','armor','tenacity','pulse','snare','ropeSlow','mark','fireLeft','fireRate'])&&m.tenacity<=1&&m.hp>0&&m.hp<=m.max&&m.d<s.path.length-1&&m.speed>0&&
+        'burn','burnDps','weaken','armor','tenacity','pulse','snare','ropeSlow','mark','fireLeft','fireRate'])&&m.tenacity<=1&&m.hp>0&&m.hp<=m.max&&(!m.burnOwner||C.names.includes(m.burnOwner))&&m.d<s.path.length-1&&m.speed>0&&
       Array.isArray(m.cells)&&m.cells.every(i=>uint(i)&&i<FIELD)&&
       (m.k==='将'?uint(m.boss)&&m.boss<bosses.length:m.boss===-1));
   }
@@ -126,10 +129,12 @@
   }
 
   class Game {
-    constructor(seed=Date.now(),emit=()=>{},state=null) {
-      this.s=validate(state)?state:fresh(seed);
+    constructor(seed=Date.now(),emit=()=>{},state=null,profile=null) {
+      this.s=validate(state)?state:fresh(seed,profile);
       // 兼容上个版本的在途战局。只给缺少新字段的旧档补一次虎符。
       this.s.court??=C.newCourt();
+      if(profile&&!this.s.run)C.embark(this.s,profile,true);
+      this.terms=C.termsFor(this.s);
       this.emit=emit;
       this.road=new Set(this.s.path);
       this.rebuild();
@@ -143,6 +148,7 @@
         // 两将共用同一枚字也不能互相重置普攻或技能冷却。
         t.clock=s.clocks[t.key]=prev[t.key]||{wait:s.phase==='fight'?.28:0,skill:t.skillCd*.55,rapid:0,strikes:0};
       }
+      this.checkLog=!!s.run;
       this.awakeCount=this.towers.filter(t=>t.awake).length;
       this.locked=s.open.filter((v,i)=>!v&&this.onLand(i)).length;
     }
@@ -156,7 +162,12 @@
     bossDef(m){return bosses[m.boss];}
     useTactic(){return C.useTactic(this);}
     get ruler(){return C.rulers[this.s.court.ruler];}
-    get cost(){return levelCost(this.s.draws);}
+    get cost(){
+      const n=this.s.draws,price=levelCost(n);
+      if(this.s.court.ruler!=='wei')return price;
+      return n<10?20:Math.min(price,20+4*(n-9));
+    }
+    bossDelay(def){return def.cd*this.terms.bossRate;}
     get active(){return this.s.phase!=='ended';}
     get boss(){return this.s.mobs.find(m=>m.k==='将'&&alive(m));}
     get risk(){return Math.max(0,this.s.bossAt-this.s.time);}
@@ -171,8 +182,9 @@
         s.dry=0;return TOOL;
       }
       s.dry++;
-      if(this.random()<.013)return SHADOW;
-      if(this.random()>=.185)return pick(this.random()<.17?['谋','索']:frontline,()=>this.random());
+      const picks=s.run?.picks;
+      if(this.random()<C.shadowChance(picks))return SHADOW;
+      if(this.random()>=.185)return C.drawSoldier(picks,()=>this.random());
       // 先抽中一张字牌才有机会偏向已出战的组合。不会补出第一个武将。
       const phase=ramp(s.time,90,360);
       if(phase>0&&this.random()<.32*phase){
@@ -184,10 +196,10 @@
             else for(const name of partners[u.k])if(name!==t.k)choices.push(name.replace(u.k,''));
           }
         }
-        if(choices.length)return pick(choices,()=>this.random());
+        if(choices.length)return C.pickLetter(choices,picks,()=>this.random());
       }
       const pool=this.random()<.22+.1*phase?['张','李','岳','飞','云','白','羽','信','牧']:glyphs;
-      return pick(pool,()=>this.random());
+      return C.pickLetter(pool,picks,()=>this.random());
     }
     recruit() {
       const s=this.s;
@@ -273,7 +285,7 @@
       const d=Math.max(0,Math.min(s.path.length-1.5,atDist));
       const m={k,id:++s.nextId,boss:idx,d,hp,max:hp,speed,armor:leader?.armor??def.armor,tenacity:def.tenacity+(1-def.tenacity)*.4*veteran(t),
         slow:0,stun:0,shield:k==='盾'?Math.round(hp*.2):0,armorBreak:0,haste:0,rage:0,aura:'',
-        burn:0,burnDps:0,fireLeft:0,fireRate:0,weaken:0,mark:0,snare:0,ropeSlow:0,pulse:k==='医'?4:5,bossCd:boss?leader.cd*.64:0,prep:0,cells:[],...pathAt(s.path,d)};
+        burn:0,burnDps:0,fireLeft:0,fireRate:0,weaken:0,mark:0,snare:0,ropeSlow:0,pulse:k==='医'?4:5,bossCd:boss?this.bossDelay(leader)*.64:0,prep:0,cells:[],...pathAt(s.path,d)};
       s.mobs.push(m);
       if(boss){
         s.bossAt=t+56+Math.floor(this.traffic()*13);
@@ -289,14 +301,32 @@
       Object.assign(m,pathAt(this.s.path,m.d));
     }
     stun(m,seconds) {if(!m.rage)m.stun=Math.max(m.stun,seconds*(1-m.tenacity));}
-    burn(m,seconds,dps,trueFire=false) {
-      if(trueFire){m.fireLeft=seconds;m.fireRate=dps;return;}
-      m.burn=Math.max(m.burn,seconds);m.burnDps=Math.max(m.burnDps,dps);
+    rollCrit(){
+      const {rate}=this.terms.crit;
+      if(!rate||stepRandom(this.s.run,'critRng')>=rate)return false;
+      this.s.run.crits++;
+      return true;
     }
-    damageMob(m,raw,t,pierce=false,bonus=1,execute=false) {
+    burn(m,seconds,dps,trueFire=false,t=null) {
+      if(trueFire){m.fireLeft=seconds;m.fireRate=dps;return;}
+      // 灼烧、流血只在施加时判定一次，不随刷新率掷骰。重叠时沿用实际生效的最高伤害来源。
+      m.burn=Math.max(m.burn,seconds);
+      if(dps>=m.burnDps){
+        if(t&&this.rollCrit()){
+          dps*=this.terms.crit.mult;
+          this.emit('critical',{m,damage:0});
+        }
+        m.burnDps=dps;
+        if(this.s.run)m.burnOwner=t?.hero?t.k:'';
+      }
+    }
+    damageMob(m,raw,t,pierce=false,bonus=1,execute=false,owner='',periodic=false) {
       if(!alive(m))return false;
       const s=this.s,isBoss=m.k==='将';
+      // 战法、比例扣血和直接斩杀不参与会心，也不消耗会心随机数。
+      const crit=!execute&&raw>0&&(t||periodic)&&this.rollCrit();
       let amount=raw*bonus;
+      if(crit)amount*=this.terms.crit.mult;
       if(t){
         if(isBoss)amount*=t.vsBoss;
         if(t.hunter&&(m.stun||m.slow||m.snare))amount*=1.55;
@@ -308,27 +338,33 @@
       if(m.aura==='ward')amount*=.7;
       if(s.zones.some(z=>z.style==='ambush'&&inside(m,z,z.r)))amount*=1.25;
       if(execute)amount=m.hp+m.shield;
-      return this.applyDamage(m,amount,t,bonus);
+      return this.applyDamage(m,amount,t,bonus,t?.hero?t.k:owner,crit);
     }
     // 比例伤害不再乘易伤与伏击。后段抗性只影响比例部分，不削减正常攻击和技能。
-    damageByLife(m,amount) {
+    damageByLife(m,amount,owner='') {
       if(!alive(m))return false;
       const ward=m.aura==='ward'?.7:1;
-      return this.applyDamage(m,amount*ward*(1-.5*veteran(this.s.time)));
+      return this.applyDamage(m,amount*ward*(1-.5*veteran(this.s.time)),null,1,owner);
     }
-    applyDamage(m,amount,t=null,bonus=1) {
+    applyDamage(m,amount,t=null,bonus=1,owner='',crit=false) {
       const s=this.s,isBoss=m.k==='将';
       const absorbed=Math.min(m.shield,amount);
       m.shield-=absorbed;
       m.hp-=amount-absorbed;
-      if(t)this.emit('hit',{t,m,damage:amount,special:bonus>=2});
+      if(crit)this.emit('critical',{m,damage:amount});
+      else if(t)this.emit('hit',{t,m,damage:amount,special:bonus>=2});
       if(t?.awake?.[2]==='execute'&&m.hp/m.max<=(isBoss?.22:.45))m.hp=0;
       if(m.hp>0)return false;
       s.kills++;
       const gain=foes[m.k].drop+(s.field==='官渡'&&s.kills%10===0?2:0);
       s.food+=gain;
-      const recover=isBoss&&s.life<LIFE;
-      if(isBoss){s.defeated++;if(recover)s.life++;}
+      const recover=isBoss&&s.life<this.terms.life;
+      if(isBoss){
+        s.defeated++;
+        if(recover)s.life++;
+        if(this.terms.cut)s.tactic=Math.max(0,s.tactic-this.terms.cut);
+      }
+      C.noteKill(s,m,owner);
       this.emit('kill',{m,gain,recover});return true;
     }
     attack(t,inRange) {
@@ -357,7 +393,7 @@
       for(const m of targets){
         if(d.style==='charge'){if(m.k==='疾')m.haste=0;m.slow=Math.max(m.slow,1.8);this.displace(m,.24);}
         if(d.style==='net')m.slow=Math.max(m.slow,1.3);
-        if(d.style==='whirl'&&clock.strikes%3===0)this.burn(m,3,t.damage*.35);
+        if(d.style==='whirl'&&clock.strikes%3===0)this.burn(m,3,t.damage*.35,false,t);
         if(d.style==='pierce'){
           m.armorBreak=Math.max(m.armorBreak,2.4);
           m.shield=Math.max(0,m.shield-Math.min(t.damage,m.shield*.5));
@@ -415,7 +451,7 @@
           const single=style==='pillar';
           targets=single?[inRange.slice().sort(orders)[0]]:nearby(.32);
           for(const m of targets){
-            if(awake==='falcon'&&m.k==='将')this.damageByLife(m,m.max*.1);
+            if(awake==='falcon'&&m.k==='将')this.damageByLife(m,m.max*.1,t.k);
             hit(m,single?7:3.5,single);
             if(alive(m)&&m.hp/m.max<=(single?.2:m.k==='将'?.12:.35)){
               this.damageMob(m,0,t,true,1,true);extra.execute=true;
@@ -435,7 +471,7 @@
         case 'thunder':
           targets=nearby(.6).slice(0,6);
           for(const m of targets){
-            if(m.prep>0){m.prep=0;m.cells=[];m.bossCd=bosses[m.boss].cd;}
+            if(m.prep>0){m.prep=0;m.cells=[];m.bossCd=this.bossDelay(bosses[m.boss]);}
             hit(m,3.8,true);
           }
           break;
@@ -447,6 +483,7 @@
           const rain=style==='rain',p=rain?dense():first;
           const zone={x:p.x,y:p.y,r:rain?1.8:1.7,ttl:rain?3:4,dps:t.damage*(rain?1.7:1.05),tick:.5,style};
           // 第一跳立即结算，随后每半秒一次。
+          if(s.run)zone.owner=t.k;
           if(s.zones.length>=32)s.zones.shift();
           s.zones.push(zone);targets=group(p,zone.r);
           for(const m of targets)hit(m,zone.dps*.5/t.damage,rain);
@@ -461,7 +498,7 @@
           break;
         case 'fire':
           targets=nearby(.35);
-          for(const m of targets)this.burn(m,5,t.damage*1.6);
+          for(const m of targets)this.burn(m,5,t.damage*1.6,false,t);
           break;
         case 'spring':
           for(const m of targets)hit(m,3);
@@ -496,7 +533,7 @@
       }
       boss.prep=Math.max(0,boss.prep-dt);
       if(boss.prep>0)return;
-      boss.bossCd=def.cd;
+      boss.bossCd=this.bossDelay(def);
       const p={boss,skill,name:def.tag,cells:boss.cells,hitCells:C.atRisk(s.slots,skill,boss.cells)};
       if(skill==='lubu'){
         p.from={x:boss.x,y:boss.y};
@@ -527,7 +564,7 @@
         z.ttl=Math.max(0,z.ttl-dt);z.tick=Math.max(0,z.tick-dt);
         if(z.tick<1e-8&&z.ttl>1e-8){
           z.tick=.5;
-          for(const m of s.mobs)if(alive(m)&&inside(m,z,z.r))this.damageMob(m,z.dps*.5,null,z.style==='rain');
+          for(const m of s.mobs)if(alive(m)&&inside(m,z,z.r))this.damageMob(m,z.dps*.5,null,z.style==='rain',1,false,z.owner,true);
         }
       }
       s.zones=s.zones.filter(z=>z.ttl>1e-8);
@@ -541,9 +578,9 @@
           m.fireLeft=Math.max(0,m.fireLeft-dt);
         }
         if(m.burn>0){
-          this.damageMob(m,m.burnDps*Math.min(dt,m.burn),null);
+          this.damageMob(m,m.burnDps*Math.min(dt,m.burn),null,false,1,false,m.burnOwner);
           m.burn=Math.max(0,m.burn-dt);
-          if(!m.burn)m.burnDps=0;
+          if(!m.burn){m.burnDps=0;delete m.burnOwner;}
         }
         if(!alive(m))continue;
         if(m.k==='将'&&!m.stun)this.triggerBossSkill(m,dt);
@@ -597,6 +634,7 @@
       const s=this.s;
       if(s.phase!=='fight')return;
       // 只统计实际参与战斗的阵势，暂停时反复试摆不会计入战报。
+      if(this.checkLog){C.noteFormation(this);this.checkLog=false;}
       if(this.longest>1&&this.longest>(s.peakCamp||0))s.peakCamp=this.longest;
       if(this.awakeCount>(s.peakAwake||0))s.peakAwake=this.awakeCount;
       s.time+=dt;s.tactic=Math.max(0,s.tactic-dt);
@@ -609,7 +647,10 @@
         if(!s.frozen[i])this.pendingRefresh=true;
       }
       if(this.pendingRefresh){this.pendingRefresh=false;this.refreshField();}
-      this.zones(dt);this.march(dt);this.fight(dt);
+      this.zones(dt);this.march(dt);
+      // 解冻或冲散可能在行军阶段改写阵势，在同帧开火前重新采样。
+      if(this.checkLog){C.noteFormation(this);this.checkLog=false;}
+      this.fight(dt);
       if(this.pendingRefresh){this.pendingRefresh=false;this.refreshField();}
       C.defend(this,dt);
       if(!s.life){s.phase='ended';this.emit('lost',{});}

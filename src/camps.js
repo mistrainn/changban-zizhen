@@ -205,7 +205,7 @@
     game.refreshField();
   }
   function useTactic(game) {
-    const s=game.s,def=battlefields[s.field];
+    const s=game.s,def=game.terms.tactic;
     if(s.phase!=='fight'||s.tactic>0)return false;
     const targets=s.mobs.filter(m=>m.hp>0);
     if(!targets.length)return false;
@@ -215,7 +215,7 @@
     }else if(s.field==='八卦阵'){
       s.frozen.fill(0);
       for(const m of targets){
-        if(m.k==='将'&&m.prep){m.prep=0;m.cells=[];m.bossCd=game.bossDef(m).cd;}
+        if(m.k==='将'&&m.prep){m.prep=0;m.cells=[];m.bossCd=game.bossDelay(game.bossDef(m));}
         m.rage=0;m.stun=Math.max(3,m.stun);
       }
       game.refreshField();
@@ -229,7 +229,7 @@
     }
     game.emit('tactic',{targets,name:def.name,field:s.field});return true;
   }
-  const camps={HUB_STAR,terrain,battlefields,generate,evaluate,attackRate,bonuses,targetCells,atRisk,disrupt,useTactic,bonds};
+  const camps={HUB_STAR,terrain,battlefields,generate,evaluate,attackRate,bonuses,targetCells,atRisk,disrupt,useTactic,bonds,awakening};
   if(common)module.exports=camps;
   else Object.assign(root.Changban,camps);
 })(globalThis);
