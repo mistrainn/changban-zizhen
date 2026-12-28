@@ -73,7 +73,8 @@ export class ChangbanMain extends Component {
     }
 
     private buildUi(): void {
-        this.node.removeAllChildren();
+        // 保留场景中的 Main Camera，重载脚本时只清理动态 UI。
+        this.node.children.filter((child) => child.name !== 'Main Camera').forEach((child) => child.destroy());
         const rootTransform = this.node.getComponent(UITransform) ?? this.node.addComponent(UITransform);
         rootTransform.setContentSize(view.getVisibleSize());
 
