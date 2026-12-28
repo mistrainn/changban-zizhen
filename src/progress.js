@@ -40,7 +40,9 @@
   const xp=a=>a?a.games*20+a.kills:0;
   const rank=a=>ranks.filter(need=>xp(a)>=need).length;
   function critAt(points){
-    return {points,rate:(5+10*points/markTotal)/100,mult:1.5+points/markTotal};
+    // 开篇的少量收集就能看见成长，后半程平滑收束，满谱使可会心伤害的均值提高 43.75%。
+    const x=points/markTotal,progress=.6*Math.sqrt(x)+.4*x;
+    return {points,rate:(5+20*progress)/100,mult:1.5+1.25*progress};
   }
   function mastery(p){
     const b=p.book;
@@ -83,8 +85,25 @@
     }else return '尚未解锁';
     return '';
   }
+  // 线索只源自实际拿到的字和已经入谱的姓名。即使两个字都见过，也只展示一个。
+  function noteCards(run,cards){
+    if(!run)return;
+    const seen=run.seen??=[];
+    for(const u of cards)if(u&&glyphs.includes(u.k)&&!seen.includes(u.k))seen.push(u.k);
+  }
+  function seenGlyphs(p,s){
+    const known=new Set([...(p.seen||[]),...Object.keys(p.book.heroes).join(''),...(s?.run?.seen||[])]);
+    for(const u of s?.slots||[])if(u&&glyphs.includes(u.k))known.add(u.k);
+    return known;
+  }
+  function clue(name,seen){
+    if(seen.has(name[0]))return name[0]+'·□';
+    if(seen.has(name[1]))return '□·'+name[1];
+    return '';
+  }
   function validProfile(p){
     if(!obj(p)||p.version!==1||!obj(p.plan)||!obj(p.book)||!obj(p.records)||!obj(p.records.marks))return false;
+    if(p.seen!==undefined&&!unique(p.seen,glyphs))return false;
     if(!count(p.merit)||!count(p.earned)||!range(p.slots,1,2)||!Array.isArray(p.history)||
        !p.history.every(n=>range(n,1,0xffffffff))||new Set(p.history).size!==p.history.length)return false;
     const a=p.plan,r=p.records;
@@ -155,6 +174,7 @@
     const bill=estimate(p,s),start=mastery(p),up=[],unlocked=[];
     const {log,trials:ids}=s.run,seconds=Math.floor(s.time+1e-7);
     const number=p.history.push(s.seed);
+    p.seen=[...seenGlyphs(p,s)];
     for(const [name,kills] of entries(log.heroes)){
       const hero=p.book.heroes[name]??={first:number,games:0,kills:0};
       const prev=rank(hero);
@@ -182,7 +202,7 @@
   const data={volumes,titles,ranks,markTotal,writs,trials,trialKeys,stages,fields,lords,prices,firstMerit,
     markTime,trialUnlock,baseLabels,retireAt,emptyLog:empty,newProfile,validProfile,unique,rank,xp,level,
     mastery,critAt,mask,hasMark,difficulty,recordKey,priceFor,purchase,equip,noteFormation,noteKill,
-    firstFinds,totalFinds,estimate,settle};
+    firstFinds,totalFinds,estimate,settle,noteCards,seenGlyphs,clue};
   if(common)module.exports=data;
   else Object.assign(root.Changban,data);
 })(globalThis);

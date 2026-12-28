@@ -15,13 +15,18 @@
   }
   const tactics=Object.fromEntries(Object.entries(battlefields).map(([key,source])=>
     [key,Array.from({length:5},(_,i)=>({...source,cd:source.cd-1.5*i}))]));
-  function tacticFor(field,level){return tactics[field][level-1];}
+  function tacticFor(field,level,edict=false){
+    const base=tactics[field][level-1];
+    return edict?{...base,cd:base.cd*.75}:base;
+  }
   function termsFor(s){
     const r=s.run,ids=r?.trials||[],lord=s.court?.ruler||'han';
-    return {life:LIFE-Number(lord==='wei')-Number(ids.includes('frail')),guard:!ids.includes('exile'),
+    const powers=C.talents(r);
+    return {...powers,hubStar:powers.rhyme?2:C.HUB_STAR,
+      life:LIFE-Number(lord==='wei')-Number(ids.includes('frail')),guard:!ids.includes('exile'),
       bossRate:ids.includes('haste')?.85:1,cut:lord==='wuhou'?15:0,
       crit:r&&!r.pure?C.critAt(r.points):{rate:0,mult:1,points:0},
-      get tactic(){return tacticFor(s.field,r?.fieldLevel||1);}};
+      get tactic(){return tacticFor(s.field,r?.fieldLevel||1,powers.edict);}};
   }
   // 地形使用独立随机流，在既有开局和四种基础地形之外加格。险道避开黄金格和开局枢纽。
   function extraTerrain(s){
@@ -48,10 +53,11 @@
     if(!pure&&p.plan.field)s.field=p.plan.field;
     const config=planFor(p,s.field,pure);
     s.run={...config,log:C.emptyLog(),critRng:(s.seed^0xa511e9b3)>>>0,crits:0};
+    C.noteCards(s.run,s.slots);
     if(pure)return s;
     s.court.ruler=config.ruler;
     const terms=termsFor(s);
-    s.food+=2*(config.rank-1);
+    s.food=C.startFood(config.rank);
     s.life=terms.life;
     if(config.ruler==='wu'||config.trials.includes('rock'))extraTerrain(s);
     const gift=config.ruler==='wu'?C.TOOL:config.ruler==='shu'?C.SHADOW:'';
@@ -65,6 +71,9 @@
     if(!s.court||!r.log||typeof r.pure!=='boolean'||r.ruler!==s.court.ruler||!level(r.rank)||!level(r.fieldLevel)||
       !unique(r.trials,trialKeys)||!unique(r.picks,writs,2)||!Number.isInteger(r.points)||r.points<0||r.points>markTotal||
       !Number.isInteger(r.critRng)||r.critRng<0||r.critRng>0xffffffff||!Number.isSafeInteger(r.crits)||r.crits<0)return false;
+    if(r.seen!==undefined&&!unique(r.seen,C.glyphs))return false;
+    if(r.hits!==undefined&&(!Number.isSafeInteger(r.hits)||r.hits<0||r.hits>s.draws*C.PACK||!r.picks.length&&r.hits))return false;
+    if(r.built!==undefined&&(!C.talents(r).build||!Number.isInteger(r.built)||r.built<0||r.built>Math.min(2,s.dug)))return false;
     if(r.fixed!==undefined&&typeof r.fixed!=='boolean')return false;
     if(r.pure&&(r.fixed||r.rank!==1||r.ruler!=='han'||r.fieldLevel!==1||r.points||r.trials.length||r.picks.length||r.crits))return false;
     const terms=termsFor(s);
@@ -91,7 +100,7 @@
     return Object.keys(intended).some(k=>k==='fixed'?!!s.run.fixed!==intended.fixed:
       JSON.stringify(intended[k])!==JSON.stringify(s.run[k]));
   }
-  const weight=1.2;
+  const weight=3;
   function pickLetter(pool,picks,random){
     if(!picks?.length)return C.pick(pool,random);
     let total=0;

@@ -489,7 +489,7 @@ test('旧局升级保留阵位、随机序列和敌将身份，已全部开地�
 
 test('王城按实际损失的体力发桃，随换牌价增长，挡住或已击倒的敌人不发放',()=>{
   const logs=[],{g,s}=arena('',(ev,p)=>{if(ev==='leak')logs.push(p);});
-  assert.equal(g.ruler.name,'刘邦');
+  assert.equal(g.ruler.name,'阿斗');
   s.draws=14;
   const each=Math.ceil(g.cost/3),before=s.food;
   assert.ok(each>Math.ceil(C.levelCost(0)/3));
@@ -668,5 +668,6 @@ test('部署时首页、脚本、字体和样式的版本号与包和锁文件�
 
 require('./progression.cjs')(test);
 require('./tutorial.cjs')(test);
+require('./royal.cjs')(test);
 
 console.log('全部通过，共 '+count+' 组。');

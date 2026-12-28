@@ -87,7 +87,7 @@ module.exports=test=>{
     assert.equal(p.book.heroes.杜牧.games,2);assert.equal(p.book.awake.李靖,1);
     for(const hero of Object.values(p.book.heroes))hero.kills=1500;
     const q=C.mastery(p);
-    assert.equal(q.points,C.markTotal);assert.equal(q.rate,.15);assert.equal(q.mult,2.5);
+    assert.equal(q.points,C.markTotal);assert.equal(q.rate,.25);assert.equal(q.mult,2.75);
     assert.equal(C.mastery(C.newProfile()).rate,.05);assert.equal(C.mastery(C.newProfile()).mult,1.5);
   });
   test('共享字觉醒在拆阵后仍存入字谱，军功按不同觉醒名将与最长连营结算',()=>{
@@ -175,7 +175,7 @@ module.exports=test=>{
     assert.equal(C.equip(full,'trials','rock'),'');
     assert.ok(C.validProfile(full));
   });
-  test('曹操前十批锁价，后续逐步追平，击破敌将不能把体力加到五点',()=>{
+  test('刘恒前十批锁价，后续逐步追平，击破敌将不能把体力加到五点',()=>{
     const p=funded();buy(p,'rulers','wei',5);
     const g=new Game(543,()=>{},null,p),s=g.s;
     assert.equal(s.food,30);assert.equal(s.life,4);
@@ -185,7 +185,7 @@ module.exports=test=>{
       if(n<10)assert.equal(cost,20);
       if(n===10)assert.equal(cost,24);
       if(n>=19)assert.equal(cost,C.levelCost(n));
-      assert.equal(g.recruit(),'');assert.equal(before-s.food,cost);
+      assert.equal(g.recruit(),'');assert.equal(before-s.food,cost-((n+1)%3===0?Math.floor(cost/2):0));
     }
     for(const life of [3,4]){
       s.life=life;const m=g.spawn(true);g.damageMob(m,m.max*5,null,true);
@@ -193,7 +193,7 @@ module.exports=test=>{
     }
     assert.equal(C.reliefPerLife(24,'wei'),6);assert.equal(C.reliefPerLife(24,'han'),8);
   });
-  test('刘备的影和孙权的铲占用留位，跨批保留，读档与耗尽后均不重复赠送',()=>{
+  test('李煜的影和朱由校的铲占用留位，跨批保留，读档与耗尽后均不重复赠送',()=>{
     for(const [id,k] of [['shu','影'],['wu','铲']]){
       const p=funded();buy(p,'rulers',id);
       const g=new Game(544,()=>{},null,p),s=g.s;
@@ -207,7 +207,7 @@ module.exports=test=>{
       assert.notEqual(next.s.slots[STASH]?.k,k);
     }
   });
-  test('孙权与险道叠加只多一处贴路增益和一块山石，不占黄金格、开局格或道路',()=>{
+  test('朱由校与险道叠加只多一处贴路增益和一块山石，不占黄金格、开局格或道路',()=>{
     const p=funded();buy(p,'rulers','wu');C.equip(p,'trials','rock');
     for(let n=1;n<=180;n++){
       const s=C.fresh(472919*n,p),original=C.fresh(s.seed),stats=C.mapStats(s.path);
@@ -224,7 +224,7 @@ module.exports=test=>{
       assert.ok(C.validate(s));
     }
   });
-  test('三种自选战场都用实际等级结算冷却，诸葛亮只在击退敌将时减当前冷却',()=>{
+  test('三种自选战场都用实际等级结算冷却，一级武曌只在击退敌将时减当前冷却',()=>{
     for(const field of C.fields){
       const p=funded();buy(p,'fields',field,5);buy(p,'rulers','wuhou');
       const g=grid(106,p),s=g.s;
@@ -240,7 +240,7 @@ module.exports=test=>{
       assert.equal(first.field,second.field);assert.notDeepEqual(first.path,second.path);
     }
   });
-  test('点将最多两个不同的字，提升 20% 相对权重，兵、影和铲子保底保持独立',()=>{
+  test('点将最多两个不同的字，对应牌池权重乘三，兵、影和铲子保底保持独立',()=>{
     const p=funded();
     assert.ok(C.equip(p,'picks','铲'));
     assert.equal(C.equip(p,'picks','李'),'');assert.ok(C.equip(p,'picks','影'));
@@ -259,10 +259,10 @@ module.exports=test=>{
       const ratio=[0,v()];
       if(C.drawSoldier(['索'],()=>ratio.shift())==='索')suo++;
     }
-    assert.equal(li,60000);
-    assert.ok(Math.abs(mou/n-(.085*2.2)/(1+.085*.2))<1/n);
-    assert.equal(suo,60000);
-    assert.ok(Math.abs(C.shadowChance(['影'])/(1-C.shadowChance(['影']))/(.013/.987)-1.2)<1e-10);
+    assert.equal(li,82500);
+    assert.ok(Math.abs(mou/n-(.085*4)/(1+.085*2))<1/n);
+    assert.equal(suo,82500);
+    assert.ok(Math.abs(C.shadowChance(['影'])/(1-C.shadowChance(['影']))/(.013/.987)-3)<1e-10);
     assert.equal(C.shadowChance([]),.013);
     assert.equal(C.equip(p,'picks','李'),'');assert.deepEqual(p.plan.picks,['影']);
     assert.deepEqual(g.s.run.picks,['李','影']);
@@ -279,7 +279,7 @@ module.exports=test=>{
     row(g,'张角');g.windUp(m,def);g.castSkill(g.towers[0],[m]);
     assert.equal(m.bossCd,def.cd*.85);assert.equal(m.prep,0);
   });
-  test('背水彻底禁用虎符，孤城可与曹操叠加，达标后获得各自印记与组合纪录',()=>{
+  test('背水彻底禁用虎符，孤城可与刘恒叠加，达标后获得各自印记与组合纪录',()=>{
     const p=funded();buy(p,'rulers','wei');
     for(const id of ['frail','exile'])C.equip(p,'trials',id);
     assert.equal(C.difficulty(p.plan.trials),145);

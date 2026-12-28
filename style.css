@@ -1,4 +1,4 @@
-@font-face{font-family:Zhen;src:url('assets/brush.woff2?v=1.5.0') format('woff2');font-display:swap;font-weight:100 1000}
+@font-face{font-family:Zhen;src:url('assets/brush.woff2?v=1.6.0') format('woff2');font-display:swap;font-weight:100 1000}
 :root{
   --ink:#21332c;--tide:#18564b;--rust:#a33020;--brown:#80582d;--muted:#736b59;
   --paper:#f5efdc;--stroke:#9d86585e;--gold:#c59643;
@@ -159,7 +159,7 @@ noscript{position:fixed;inset:0;display:grid;place-items:center;z-index:56;backg
 }
 body{position:relative;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;isolation:isolate;touch-action:manipulation;overflow:hidden;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  font:500 var(--f)/1.45 var(--body);color:var(--light);background:url("assets/shanhe.svg?v=1.5.0") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 25%,#23534a,#103936 61%,#082828)}
+  font:500 var(--f)/1.45 var(--body);color:var(--light);background:url("assets/shanhe.svg?v=1.6.0") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 25%,#23534a,#103936 61%,#082828)}
 .noise{opacity:.055;mix-blend-mode:screen}
 button{touch-action:manipulation}
 button:focus-visible{outline-color:#f6c569}
@@ -457,7 +457,7 @@ nav button svg{width:1.23em;height:1.23em}
   #lineup{gap:.36em}
   #undo{padding:.4em .5em}
   #hint{font-size:.88em}
-  #notice{font-size:.85em}
+  #notice{font-size:.85em;line-height:1.13;text-wrap:balance}
 }
 @media(min-aspect-ratio:6/5) and (max-height:520px){
   #undo,#tactic{min-height:2.65em}
@@ -568,3 +568,22 @@ body.quiet *,body.quiet *:before,body.quiet *:after{animation-duration:.01ms!imp
 @keyframes callIcon{50%{scale:1.14;rotate:-13deg}}
 @media(prefers-reduced-motion:reduce){#capital .crest,#capital.critical #hearts,#tactic.urgent,#tactic.urgent svg,#tactic.available:after,.slot.divine .word.awake:after,.rushing .rise svg,#threads .silk{animation:none}}
 body.quiet *,body.quiet *:before,body.quiet *:after{animation-iteration-count:1!important}
+
+/* 只给本次征兵实际命中的牌盖印，留牌位右上角仍留给「留」。 */
+#bench .writ-mark{position:absolute;z-index:2;top:-.27em;left:-.23em;display:grid;place-items:center;
+  font:normal max(11px,.217em)/1 var(--brush);width:1.39em;height:1.39em;
+  color:#fff3c2;background:#a7311d;border:1px solid #ffd989;border-radius:.22em;
+  box-shadow:0 1px 3px #4b180775,inset 0 0 0 1px #8b2512;transform:rotate(-7deg)}
+#hint.writ-live{color:#ffe09d;font-weight:600;letter-spacing:.018em;line-height:1.08;
+  white-space:normal;word-break:keep-all;text-wrap:balance}
+#bench .piece:has(.writ-mark){border-color:#bd6923;outline:1.3px solid #ffdf85;outline-offset:.025em}
+body:not(.quiet) #bench .writ-mark{animation:stamp-in .35s ease-out both}
+@keyframes stamp-in{0%{opacity:0;scale:1.7}70%{opacity:1;scale:.92}100%{scale:1}}
+/* 外圈留给印绶，内圈继续显示真实的武将技能进度。 */
+#links .bond[data-ink]{--ink-rim:#ffdf83;--ink-shadow:#ae6e20;outline:max(1px,.037em) solid var(--ink-rim);outline-offset:.011em;
+  box-shadow:0 0 0 .061em var(--ink-shadow),0 .025em .072em .045em #5539156b}
+#links .bond[data-ink="朱砂"]{--ink-rim:#b22616;--ink-shadow:#ffdd8a}
+#links .bond[data-ink="朱砂"]:before{color:#fff2b8;text-shadow:0 1px 1px #762008}
+#links .bond[data-ink].ready{box-shadow:0 0 0 .061em var(--ink-shadow),0 0 .15em .077em #ffe37c}
+#links .bond[data-ink] i{background:conic-gradient(#fffde9 var(--fill,0%),#4d2d09b8 0)}
+@media(prefers-reduced-motion:reduce){body:not(.quiet) #bench .writ-mark{animation:none}}

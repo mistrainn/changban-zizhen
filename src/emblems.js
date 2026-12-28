@@ -34,7 +34,7 @@
       for(let i=0;i<C.FIELD;i++){
         const node=this.slots[i],ts=game.byCell[i].filter(t=>!t.disabled);
         // 战场全局被动只在详情中列出。聚灵格对不普攻的辅助牌没有效果。
-        const boosted=ts.some(t=>t.camp>1||t.advice||t.bonds.length||t.awake||
+        const boosted=ts.some(t=>t.royal||t.camp>1||t.advice||t.bonds.length||t.awake||
           t.ground.includes('high')||!t.def.support&&t.ground.includes('focus'));
         node.classList.toggle('powered',boosted);
         node.classList.remove('rushing');

@@ -4,13 +4,43 @@
   const common=typeof module!=='undefined'&&module.exports;
   const {has,foes,bosses,atRisk,dist2}=common?
     {...require('./field.js'),...require('./units.js'),...require('./camps.js')}:root.Changban;
+  // 五个内部键沿用旧档的购买、出战与价格记录。显示名称和能力以此处为准。
   const rulers={
-    han:{name:'刘邦',title:'汉高祖',price:0,style:'驰援',icon:'guard',desc:'每失去 1 点体力，按换牌价的三分之一补给桃子。其他国君为四分之一。'},
-    shu:{name:'刘备',title:'汉昭烈',price:90,style:'结义',icon:'knot',desc:'留牌位自带一张「影」，可复制任意同星字牌或兵牌。'},
-    wei:{name:'曹操',title:'魏武帝',price:130,style:'屯田',icon:'camp',desc:'基础体力 4 点。前 10 批固定 20 桃，之后每批加 4 桃，涨至常价为止。'},
-    wu:{name:'孙权',title:'吴大帝',price:150,style:'拓土',icon:'shovel',desc:'留牌位自带一把铲子。道路旁额外生成一处高台或聚灵格。'},
-    wuhou:{name:'诸葛亮',title:'武侯',price:180,style:'奇策',icon:'fan',desc:'战法开战即就绪。每击退一名敌将，当前战法冷却再减 15 秒。'}
+    han:{name:'阿斗',title:'蜀后主',crest:'蜀',price:0,style:'守城',icon:'guard',
+      desc:'每失去 1 点体力，获得换牌价三分之一的桃子。其他国君为四分之一。',
+      third:['缓兵','靠近王城的青色路段，兵将直接伤害 +45%。受伤存活时，余敌停步 3 秒。'],
+      fifth:['护驾','每缺 1 点体力，刀、枪、弓、骑攻速提高 25%。体力恢复时同步回落。']},
+    shu:{name:'李煜',title:'南唐后主',crest:'词',price:90,style:'连营',icon:'knot',
+      desc:'开局留牌位有一张「影」，能复制同星兵牌或将字。',
+      third:['对句','连营武将攻速 +25%，射程 +0.4 格。断开即失效。'],
+      fifth:['叠韵','两位不同武将共用一个 2 星字，就能一起觉醒。']},
+    wei:{name:'刘恒',title:'汉文帝',crest:'汉',price:130,style:'征兵',icon:'camp',
+      desc:'基础体力 4 点。前 10 批固定 20 桃，之后每批涨 4 桃，直至常价。',
+      third:['轻徭','每换 3 批，返还当批一半桃子，向下取整。'],
+      fifth:['精练','返桃时最多两张牌额外升 1 星。优先钦点牌，跳过铲与影。']},
+    wu:{name:'朱由校',title:'明熹宗',crest:'工',price:150,style:'营造',icon:'shovel',
+      desc:'开局留牌位有一把铲。道路旁多一处高台或聚灵格。',
+      third:['筑台','亲手挖开的前两块普通地变成高台。特殊地形不占次数。'],
+      fifth:['榫卯','高台和聚灵格同时提供两种增益。同一武将的同类效果不叠加。']},
+    wuhou:{name:'武曌',title:'武周女皇',crest:'诏',price:180,style:'战法',icon:'fan',
+      desc:'开战即可施法。每击退一名敌将，当前战法冷却减 15 秒。',
+      third:['急诏','战法冷却再缩短 25%。施法后场上余敌受到的兵将伤害提高 40%，持续 6 秒。'],
+      fifth:['敕令','施法后，出战武将技能立刻就绪，下次出招免冷却。每将最多存一道令。']}
   };
+  const startFood=level=>level>=4?30:level>=2?24:22;
+  function promotion(id,level){
+    const r=rulers[id];
+    return [null,[r.style,r.desc],['备粮','开局桃子从 22 增至 24 枚。'],r.third,
+      ['增援','开局桃子从 24 增至 30 枚。每失去 1 点体力，驰援额外给 2 桃。'],r.fifth][level];
+  }
+  // 只依据这局锁定的国君与等级。纯净局和无军府的旧战局无高阶效果，改编成不会即时换能力。
+  function talents(run){
+    const level=run&&!run.pure?run.rank:1,id=run?.ruler;
+    const third=level>=3,fifth=level>=5;
+    return {hold:third&&id==='han',escort:fifth&&id==='han',couplet:third&&id==='shu',
+      rhyme:fifth&&id==='shu',rebate:third&&id==='wei',drill:fifth&&id==='wei',
+      build:third&&id==='wu',join:fifth&&id==='wu',edict:third&&id==='wuhou',order:fifth&&id==='wuhou'};
+  }
   const GUARD_TIME=3.6;
   function newCourt(){
     return {ruler:'han',aid:0,used:false,line:null,routed:0};
@@ -21,12 +51,12 @@
       typeof c.used==='boolean'&&(c.used||c.routed===0)&&
       (c.line===null||c.used&&Number.isFinite(c.line)&&c.line>0&&c.line<=last);
   }
-  const reliefPerLife=(price,ruler='han')=>Math.ceil(price/(ruler==='han'?3:4));
+  const reliefPerLife=(price,ruler='han',rank=1)=>Math.ceil(price/(ruler==='han'?3:4))+(rank>=4?2:0);
   function defend(game,dt){
     const {s}=game,c=s.court,last=s.path.length-1;
     // 用路程位置保存卫队前锋。高速、转角、读档或同帧多敌抵达都只触发一次。
     if(c.line!==null)c.line=Math.max(0,c.line-last*dt/GUARD_TIME);
-    const routed=[];
+    const routed=[],before=s.life;
     s.mobs=s.mobs.filter(m=>{
       if(m.hp<=0)return false;
       if(c.line!==null&&m.d>=c.line){routed.push(m);return false;}
@@ -39,11 +69,17 @@
         game.emit('guard',{});
         return false;
       }
-      const aid=harm*reliefPerLife(game.cost,c.ruler);
+      const aid=harm*reliefPerLife(game.cost,c.ruler,s.run?.rank);
       s.life-=harm;s.food+=aid;c.aid+=aid;
       game.emit('leak',{m,harm,aid});
       return false;
     });
+    // 先结算同帧到城的所有敌人。「缓兵」不能拦住已进城的敌军，背水也不会触发虎符。
+    if(s.life&&s.life<before&&game.terms.hold){
+      for(const m of s.mobs)m.stun=Math.max(3,m.stun);
+      if(game.terms.escort)game.refreshField();
+      game.emit('perk',{key:'hold'});
+    }
     if(routed.length){
       c.routed+=routed.length;
       game.emit('rout',{targets:routed});
@@ -88,7 +124,7 @@
     }
     return '';
   }
-  const court={rulers,newCourt,validCourt,GUARD_TIME,reliefPerLife,defend,marchSpeed,tacticHint};
+  const court={rulers,promotion,startFood,talents,newCourt,validCourt,GUARD_TIME,reliefPerLife,defend,marchSpeed,tacticHint};
   if(common)module.exports=court;
   else Object.assign(root.Changban,court);
 })(globalThis);

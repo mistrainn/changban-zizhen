@@ -52,7 +52,7 @@
 #sheet.hall-sheet small{display:block;font:500 .84em/1.5 var(--body);color:#796648;letter-spacing:0}
 #sheet.hall-sheet :where(p){margin:0}
 #sheet .hall-head{display:flex;align-items:center;justify-content:space-between;gap:1.1em;padding:.88em 1.25em .87em 1.65em;
-  color:#f8d794;background:#0d3a34 url("assets/shanhe.svg?v=1.5.0") center 48%/cover;border-bottom:3px double #e6c78a}
+  color:#f8d794;background:#0d3a34 url("assets/shanhe.svg?v=1.6.0") center 48%/cover;border-bottom:3px double #e6c78a}
 #sheet .hall-head h2{display:flex;align-items:center;gap:.52em;margin:0;color:#ffedc8;line-height:1;font-size:2.05em;letter-spacing:.09em}
 .hall-head h2:before{content:"山河";writing-mode:vertical-rl;line-height:1;letter-spacing:.07em;padding:.14em .12em .1em;
   color:#ffedd0;transform:rotate(-5deg);font-size:.42em;border:1px solid #d89969;border-radius:.17em;background:#9f3824;box-shadow:0 0 0 2px #85291e}
@@ -95,7 +95,7 @@
 #sheet .banner,.destiny,.mastery,.pay-report{background:linear-gradient(125deg,#134338,#215346 52%,#103e36);
   color:#fff6d7;border-radius:.71em;border:1px solid #c0a266;box-shadow:inset 0 0 0 3px #15372d66,inset 0 0 0 4px #ecd09e40,0 2px 4px #67481c1c}
 #sheet .banner{margin-top:1.04em;padding:1.44em 1.35em;display:flex;width:100%;align-items:center;gap:1.32em;
-  text-align:left;white-space:normal;background:#194b3d url("assets/shanhe.svg?v=1.5.0") center 74%/cover}
+  text-align:left;white-space:normal;background:#194b3d url("assets/shanhe.svg?v=1.6.0") center 74%/cover}
 #sheet .banner h3{font-size:1.85em}
 #sheet .banner small,#sheet .rank-body small{display:inline;color:#ffdd9a;margin-left:.4em;font-size:.54em;vertical-align:middle}
 #sheet .banner strong{display:block;font-size:.91em;font-weight:600;margin:.46em auto .28em;color:#ffdf9c}
@@ -362,4 +362,26 @@
   .hall-foot{padding:.45em 1em}
   #sheet .hall-foot .btn{min-height:35px;font-size:1.22em;padding:.25em .77em}
   .hall-view{padding:1em 1.1em}
+}
+
+/* 国君专长始终可预览，解锁后加盖绿色等级签。 */
+.talent-list{margin:.66em 0 0;display:grid;gap:.5em;border-top:1px solid #b89b6545;padding-top:.68em}
+.talent{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.62em;align-items:start;
+  color:#65583f;font-size:.88em;line-height:1.53}
+.talent b{color:#7d5229;background:#efe0c1;border:1px solid #ceb27d66;font-weight:600;
+  border-radius:.29em;letter-spacing:.02em;white-space:nowrap;padding:.04em .42em}
+.talent.earned{color:#194c3b}
+.talent.earned b{background:#215848;color:#fff0c9;border-color:#1d4c42}
+.pages .entry{position:relative}
+#sheet .entry .seal-sign{position:absolute;right:.5em;top:.54em;font:normal .92em/1 var(--brush);padding:.17em;
+  border:1.5px solid currentColor;border-radius:23%;color:#9c6218;background:#ffecb4;transform:rotate(8deg)}
+#sheet .entry .seal-sign.red{color:#a33923;background:#f8d7ba}
+#sheet .unlit.trace{background:linear-gradient(150deg,#fff9e6c2,#eee0bb86);border:1px dashed #a08352bb}
+.unlit.trace strong{font:normal 1.55em/1.2 var(--brush);color:#886126;letter-spacing:.05em}
+#sheet .pages .trace small{font-size:.85em;color:#73572f}
+#sheet .seal-guide{padding:.63em .74em;border-radius:.45em;color:#7f411d;background:#f2e3ce}
+@media(max-width:420px){
+  #sheet .rank-body .talent{display:block;line-height:1.66;font-size:.9em}
+  #sheet .talent b{display:inline-block;margin:0 .46em .12em 0;font-size:.94em;padding:.01em .38em}
+  #sheet .entry .seal-sign{top:.32em;right:.27em;font-size:.81em}
 }

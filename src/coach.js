@@ -9,7 +9,7 @@
   const rule=`<div class="formation-art" aria-label="李和白左右相邻，组成李白">${card('李')}${card('白')}<i>将</i></div>`;
   const entry=`<button class="learn-entry" data-do="lessons">${symbol('book')}<b>新手教程</b><span>布阵与军府</span>${symbol('next')}</button>`;
   const intro=`${rule}
-    <p class="intro-goal">敌军沿路进攻刘邦。沿路布兵，把相邻的字拼成名将，守住城门。</p>
+    <p class="intro-goal">敌军正向阿斗进军。在弯道旁布兵，把相邻的字拼成名将，守住城门。</p>
     <p class="small">跟着亮框点选或拖动，战后再学怎么用军功。</p>
     <div class="dialog-actions"><button class="btn" data-do="skip-intro">跳过教程</button>
     <button class="btn green" data-focus data-do="deploy">开始布阵${symbol('next')}</button></div>
@@ -133,13 +133,13 @@
     const cards=p.plan.picks,lit=Object.keys(p.book.heroes);
     const rate=+(100*C.mastery(p).rate).toFixed(2);
     const price=C.priceFor(p,'rulers','han');
-    const upgrade=p.rulers.han>1?'刘邦已升至 '+p.rulers.han+' 级。':p.merit<price?'还差 '+(price-p.merit)+' 军功可升刘邦。':
-      practice?'可试升刘邦。':'可以升级刘邦，也能攒下军功。';
+    const upgrade=p.rulers.han>1?'阿斗已升至 '+p.rulers.han+' 级。':p.merit<price?'还差 '+(price-p.merit)+' 军功可升阿斗。':
+      practice?'可试升阿斗。':'可以升级阿斗，也能攒下军功。';
     const explanation={
       book:lit.length?`点名将看印绶。收集字谱、提升印绶能强化会心，当前 ${rate}%。`:'实战拼出名将，战后就会入谱。点亮字谱和提升印绶可提高会心。',
-      rulers:upgrade+'换国君能改变开局，升一级多 2 桃。',
+      rulers:upgrade+'2、4 级加补给，3、5 级解锁专长。',
       fields:'花军功解锁战场就能自选战法，升阶缩短冷却。路线依旧随机。',
-      picks:cards.length?'已钦点「'+cards.join('、')+'」，权重 +20%。再点可撤下。':'首个位置免费。试着钦点「李」，下局更容易抽到它。',
+      picks:cards.length?'已钦点「'+cards.join('、')+'」，权重 ×'+C.weight+'，抽中会亮印。':'首个位置免费。试着钦点「李」，下局更容易抽到它。',
       trials:'累计军功解锁天命，花掉也算。叠加挑战能提高战绩军功，坚守 3 分钟可获印记。',
       home:practice?'演练即将结束。正式备战时可以切到纯净无尽，单独记录原始规则下的成绩。':'下局按此编成出战。纯净无尽关闭局外加成，另记成绩，照常赚军功。'
     };

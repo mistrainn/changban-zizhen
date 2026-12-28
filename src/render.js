@@ -99,6 +99,7 @@
     road(c,path,78,'#f1d499');
     road(c,path,72,'#f4dca9');
     road(c,path,62,'#f8e6bb');
+    if(g.terms.hold)road(c,path.slice(g.guardStart),66,'#3b98795c');
     c.setLineDash([1,10]);road(c,path,79,'#8c533018');c.setLineDash([]);
     // 窄小的石板接缝比大面积纹理更容易和开地格区分。
     for(let j=1;j<path.length;j++){
@@ -112,10 +113,11 @@
       const p=at(path[j]),n=at(path[j+1]);
       const theta=Math.atan2(n.y-p.y,n.x-p.x);
       const turn=path[j+1]-path[j]!==path[j]-path[j-1];
+      if(j===g.guardStart){stamp(c,p,'守','#155e49');continue;}
       if(turn||j%2===1){
         const x=p.x+Math.cos(theta)*(turn?16:3),y=p.y+Math.sin(theta)*(turn?16:3);
         circle(c,x,y,18,'#f8e6bb');
-        chevron(c,x,y,theta,17,turn?'#98502ae8':'#a46632b8');
+        chevron(c,x,y,theta,17,j>g.guardStart?'#1b735c':turn?'#98502ae8':'#a46632b8');
       }
     }
     stamp(c,at(path[0]),'敌','#9f311e');
@@ -263,7 +265,7 @@
       } else if(ev==='skill') {
         const {t,targets,skillName,skillStyle}=p;
         const src=xy(t);
-        this.add('skillTag',src,.95,{text:skillName,color:t.awake?'#703377':t.def.color});
+        this.add('skillTag',src,.95,{text:(p.ordered?'敕令 · ':'')+skillName,color:p.ordered?'#813c16':t.awake?'#703377':t.def.color});
         if(t.awake)this.add('ring',src,.52,{color:'#9859b8',span:69});
         if(!this.reduced && ['roar','quake','pillar','crescent'].includes(skillStyle)) this.shake=Math.max(this.shake,.22);
         if(['dash','raid','rush'].includes(skillStyle)) {
