@@ -1,4 +1,4 @@
-@font-face{font-family:Zhen;src:url('assets/brush.woff2?v=1.6.0') format('woff2');font-display:swap;font-weight:100 1000}
+@font-face{font-family:Zhen;src:url('assets/brush.woff2?v=1.7.0') format('woff2');font-display:swap;font-weight:100 1000}
 :root{
   --ink:#21332c;--tide:#18564b;--rust:#a33020;--brown:#80582d;--muted:#736b59;
   --paper:#f5efdc;--stroke:#9d86585e;--gold:#c59643;
@@ -159,7 +159,7 @@ noscript{position:fixed;inset:0;display:grid;place-items:center;z-index:56;backg
 }
 body{position:relative;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;isolation:isolate;touch-action:manipulation;overflow:hidden;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  font:500 var(--f)/1.45 var(--body);color:var(--light);background:url("assets/shanhe.svg?v=1.6.0") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 25%,#23534a,#103936 61%,#082828)}
+  font:500 var(--f)/1.45 var(--body);color:var(--light);background:url("assets/shanhe.svg?v=1.7.0") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 25%,#23534a,#103936 61%,#082828)}
 .noise{opacity:.055;mix-blend-mode:screen}
 button{touch-action:manipulation}
 button:focus-visible{outline-color:#f6c569}
@@ -587,3 +587,70 @@ body:not(.quiet) #bench .writ-mark{animation:stamp-in .35s ease-out both}
 #links .bond[data-ink].ready{box-shadow:0 0 0 .061em var(--ink-shadow),0 0 .15em .077em #ffe37c}
 #links .bond[data-ink] i{background:conic-gradient(#fffde9 var(--fill,0%),#4d2d09b8 0)}
 @media(prefers-reduced-motion:reduce){body:not(.quiet) #bench .writ-mark{animation:none}}
+
+/* 古碑在阵中保留石青底签，成将后仍能一眼认出固定字。 */
+#land .stele .word:not(.awake){--paint:#29534e;--face:#c0d6c5;border-color:#30574b;
+  background:linear-gradient(138deg,#f3f1d8,#c9ded0 34%,#99b6a5 95%);border-radius:24% 24% 9% 9%}
+#land .stele .word:not(.awake) .letter{color:#214f48}
+#land .stele .word .rank{background:#174c47;color:#fff2be;letter-spacing:.04em}
+#land .stele .word .rank:before{content:'碑';font:650 1em/1 var(--body);margin-right:.14em}
+#land .stele .rank svg{display:none}
+#land .stele .piece:before{border-style:double;border-width:max(1px,.037em);opacity:.72}
+#land .slot[data-seal]{--seal-ink:#fff4a9;--seal-deep:#8b5016}
+#land .slot[data-seal="朱砂"]{--seal-ink:#b12518;--seal-deep:#fff4ba}
+.seal-corners{position:absolute;inset:.036em;pointer-events:none}
+.seal-corners:before,.seal-corners:after{content:"";position:absolute;width:23%;height:23%;border:0 solid var(--seal-ink);
+  border-width:max(1.7px,.044em) 0 0 max(1.7px,.044em);border-radius:.067em 0 0;top:0;left:0;
+  filter:drop-shadow(.015em .012em 0 var(--seal-deep)) drop-shadow(-.01em -.01em 0 var(--seal-deep))}
+.seal-corners:after{top:auto;left:auto;bottom:0;right:0;transform:rotate(180deg)}
+#land .slot[data-seal="朱砂"] .letter:after{content:'';position:absolute;right:-.05em;bottom:.32em;
+  width:.13em;height:.13em;transform:rotate(7deg);background:#af2719;box-shadow:0 0 0 .025em #fff2bf}
+
+/* 两处战功榜共用同一套控件。标题和返回按钮不随列表滚走。 */
+.hero-role{display:block;font-size:.96em;color:#883f20;font-weight:600;margin-top:.45em}
+#sheet .war-tabs{display:flex;align-items:stretch;flex:none;gap:.56em;margin:.65em 0 .78em;
+  border-bottom:1px solid var(--stroke)}
+.war-tabs button{position:relative;flex:1;min-height:max(40px,2.84em);font-weight:600;color:#7d6849;border-radius:.3em;
+  display:flex;align-items:center;justify-content:center;gap:.42em;touch-action:manipulation}
+.war-tabs button svg{width:1.12em;height:1.12em}
+.war-tabs button[aria-pressed=true]{color:#18503f;background:linear-gradient(0deg,#4c8c6720,transparent)}
+.war-tabs button[aria-pressed=true]:after{content:'';position:absolute;inset:auto 8% -1px;height:3px;background:#19604a;border-radius:4px}
+.war-tabs button:focus-visible,.war-panel:focus-visible,.army-report .roster:focus-visible{outline:2px solid var(--tide);outline-offset:-2px}
+#sheet.army-report>.dialog-actions{margin:.8em auto .1em}
+.war-panel{font-variant-numeric:tabular-nums;color:#493f2b}
+.war-panel ol{padding:0;margin:0;list-style:none}
+.war-leader{position:relative;isolation:isolate;overflow:hidden;display:flex;justify-content:space-between;align-items:center;
+  gap:.45em;padding:.82em 1.16em .75em;border:1px solid #194938;border-radius:.38em;color:#ffdb87;
+  background:linear-gradient(115deg,#194d40,#255c4c 56%,#123e35);box-shadow:inset 0 0 0 .2em #19483a,inset 0 0 0 calc(.2em + 1px) #e6c4837a}
+.war-leader:before{content:'功';position:absolute;left:29%;top:-.12em;font:8.5em/1 var(--brush);color:#c6e5be10;transform:rotate(-9deg);z-index:-1}
+.war-leader small{display:block;letter-spacing:.04em;font-size:.84em;color:#ffefce}
+.war-leader strong{display:block;font:2.21em/1.15 var(--brush);margin-top:.07em}
+.war-leader>div+div{text-align:right}
+.war-leader>div+div strong{font:600 1.63em/1.35 Georgia,var(--body);margin-top:.22em;color:#ffedc9}
+#sheet .war-total{text-align:center;font-size:.93em;color:#765326;margin:.74em 0 .3em}
+.war-row{padding:.88em .16em .78em;border-top:1px solid #b290584a;break-inside:avoid}
+.war-row:first-child{border:none}
+.war-entry{display:flex;gap:.54em;align-items:center}
+.war-entry i{display:grid;place-items:center;font:600 .87em/1 Georgia;color:#fff5d2;background:#76694c;height:1.48em;width:1.48em;border-radius:.22em}
+.war-entry b{font:1.55em/1.12 var(--brush);color:#174939;white-space:nowrap}
+.war-entry strong{margin-left:auto;font:600 1.15em/1.2 Georgia,var(--body);color:#174939}
+.war-feat{color:#7c481c;background:#ead4a77a;font-size:.83em;padding:.15em .51em;border-radius:.26em}
+.war-bar{margin:.47em 0 .36em;height:.39em;background:#dac69d70;border-radius:.12em;overflow:hidden}
+.war-bar i{display:block;height:100%;background:linear-gradient(90deg,#1a5544,#44896c);border-radius:inherit}
+.war-row:first-child .war-bar i{background:linear-gradient(90deg,#8b331e,#ca692d)}
+.war-row:first-child .war-entry i{background:#a0381d}
+.war-row:first-child .war-entry strong,.war-row:first-child .war-entry b{color:#9a371a}
+.war-figures{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.2em .44em;font-size:.86em;color:#685336}
+.war-figures span:empty{display:none}
+#sheet .war-empty{margin:1.8em auto 2em;text-align:center;color:#755e3b;max-width:18em}
+.war-empty svg{display:block;width:2.45em;height:2.45em;margin:0 auto .53em;color:#b1945f}
+@media(max-width:378px){
+  #sheet.final-report{padding-inline:1.08em}
+  .war-entry{gap:.33em}
+  .war-feat{padding-inline:.29em}
+}
+@media(max-height:480px){
+  #sheet .war-tabs{margin:.17em 0 .35em}
+  .war-tabs button{min-height:34px}
+  #sheet.army-report>.dialog-actions{margin:.35em auto 0}
+}

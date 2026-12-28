@@ -183,9 +183,10 @@
       const h=item||{games:0,kills:0},lv=C.rank(h),value=C.xp(h),next=C.ranks[lv],known=C.heroes[n];
       body=`<div class="insignia">印绶 ${lv} 阶　${stars(lv)}${bar(value,next||value||1)}
         <small>${h.games} 局出战　${h.kills} 次击破　${next?value+' / '+next+' 熟练':'满阶'}</small></div>
+        <p><strong>${known.role}</strong></p>
         <p><strong>${known.skillName}</strong>　${known.desc}</p>
         <p>每局出战得 20 熟练，每次击破再加 1 点。同名武将合并计算。</p>
-        <p class="seal-guide"><b>${seal(lv)?'已佩'+seal(lv)+'印':'印绶牌面'}</b>　三阶亮淡金印，五阶换朱砂印。只改变成将后的字环外观。</p>`;
+        <p class="seal-guide"><b>${seal(lv)?'已佩'+seal(lv)+'印':'印绶牌面'}</b>　三阶亮淡金印，五阶换朱砂印。只改变成将后的字环和牌角。</p>`;
       if(s.phase==='fight'&&C.has(s.run.log.heroes,n))body+='<p>本局已击破 '+s.run.log.heroes[n]+' 人，尚未结算。</p>';
     }else if(k==='bonds'){
       const b=C.bonds.find(v=>v.name===n);

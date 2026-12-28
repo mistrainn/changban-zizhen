@@ -61,18 +61,19 @@ function player(g,plan,stats) {
       const key=u.k+u.lv;
       if(!seen.has(key)){seen.set(key,i);continue;}
       const j=seen.get(key);
-      if(active(j)&&active(i))continue;
+      if(active(j)&&active(i)||s.slots[j].stele&&active(i)||u.stele&&active(j))continue;
       // 保留已经拼好的字，普通兵合到射程较好的位置。
-      const keep=active(i)||!active(j)&&i<FIELD&&value(i,u.k)>value(j,u.k);
+      const keep=u.stele||!s.slots[j].stele&&(active(i)||!active(j)&&i<FIELD&&value(i,u.k)>value(j,u.k));
       move(keep?j:i,keep?i:j);
       return true;
     }
     return false;
   }
   function connect(){
-    const spare=indices.filter(i=>glyph(s.slots[i])&&!active(i));
+    const fixed=i=>active(i)||s.slots[i]?.stele;
+    const spare=indices.filter(i=>glyph(s.slots[i])&&!fixed(i));
     if(!spare.length)return false;
-    const free=i=>s.open[i]&&!active(i)&&(!s.slots[i]||glyph(s.slots[i])||camp&&s.slots[i].lv===1);
+    const free=i=>s.open[i]&&!s.slots[i]?.stele&&!active(i)&&(!s.slots[i]||glyph(s.slots[i])||camp&&s.slots[i].lv===1);
     const penalty=i=>!s.slots[i]?0:glyph(s.slots[i])?.4:3;
     let best=-Infinity,choice;
     function offer(i,j,a,b,extend){
@@ -87,8 +88,8 @@ function player(g,plan,stats) {
     }
     for(const i of land)if(s.open[i])for(const j of C.forward(i)){
       if(!s.open[j])continue;
-      if(active(i)&&free(j))for(const b of spare)offer(i,j,i,b,true);
-      if(active(j)&&free(i))for(const a of spare)offer(i,j,a,j,true);
+      if(fixed(i)&&free(j))for(const b of spare)offer(i,j,i,b,active(i));
+      if(fixed(j)&&free(i))for(const a of spare)offer(i,j,a,j,active(j));
       if(free(i)&&free(j))for(const a of spare)for(const b of spare)if(a!==b)offer(i,j,a,b,false);
     }
     if(!choice)return false;
@@ -137,7 +138,7 @@ function player(g,plan,stats) {
       dodge=null;
     }
     if(m&&!dodge&&camp&&m.prep<g.bossDef(m).wind-.55){
-      const a=maxBy(m.cells.filter(i=>s.slots[i]),i=>g.byCell[i].length*4+s.slots[i].lv);
+      const a=maxBy(m.cells.filter(i=>s.slots[i]&&!s.slots[i].stele),i=>g.byCell[i].length*4+s.slots[i].lv);
       const b=[...hand,...land].find(i=>!m.cells.includes(i)&&!s.slots[i]&&g.available(i));
       if(a!==undefined&&b!==undefined){
         dodge=[a,b,s.slots[a].id];move(a,b);
@@ -252,6 +253,7 @@ function run(seed,plan,limit=1800,snapshot,profile='base'){
   return {...metrics,opening,ruler:s.run?C.rulers[s.run.ruler].name:null,rank:s.run?.rank||0,
     trials:s.run?.trials||[],picks,crits:s.run?.crits||0,merit:bill&&!g.active?bill.total:null,
     field:s.field,time:Math.floor(s.time),kills:s.kills,defeated:s.defeated,
+    stele:s.slots.find(u=>u?.stele)?.k||'',war:s.war,
     aid:s.court?.aid||0,routed:s.court?.routed||0,
     capped:g.active,draws:s.draws,dug:s.dug,merges:s.merges};
 }

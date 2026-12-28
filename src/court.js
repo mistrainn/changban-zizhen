@@ -76,7 +76,7 @@
     });
     // 先结算同帧到城的所有敌人。「缓兵」不能拦住已进城的敌军，背水也不会触发虎符。
     if(s.life&&s.life<before&&game.terms.hold){
-      for(const m of s.mobs)m.stun=Math.max(3,m.stun);
+      for(const m of s.mobs)m.stun=Math.max(game.duration(m,3),m.stun);
       if(game.terms.escort)game.refreshField();
       game.emit('perk',{key:'hold'});
     }
@@ -91,12 +91,12 @@
   function marchSpeed(s,m){
     const skill=bosses[m.boss]?.skill;
     let speed=m.speed;
-    if(skill==='lubu'&&m.hp<=m.max*.5)speed*=1.35;
-    if(skill==='dongzhuo'&&m.shield)speed*=1.3;
-    if(m.haste)speed*=m.k==='疾'?1.45:1.4;
+    if(!m.blocked&&skill==='lubu'&&m.hp<=m.max*.5)speed*=1.35;
+    if(!m.blocked&&skill==='dongzhuo'&&m.shield)speed*=1.3;
+    if(m.haste&&!m.blocked&&!m.chaos)speed*=m.k==='疾'?1.45:1.4;
     if(!m.rage){
       const trap=s.zones.some(z=>z.style==='ambush'&&dist2(m,z)<=z.r*z.r);
-      speed*=1-Math.max(m.ropeSlow,trap?.6:m.slow?.45:0)*(1-m.tenacity);
+      speed*=1-Math.max(m.ropeSlow,trap?.6:0,m.exposed?.65:m.slow||m.dread?.45:m.chill?.2:0)*(1-m.tenacity);
     }
     return speed;
   }
@@ -110,12 +110,13 @@
       const skill=bosses[m.boss]?.skill;
       // 定军可以直接打断。撤空预警地格后不再为一次空招催促玩家。
       if(hold&&m.prep&&atRisk(s.slots,skill,m.cells).length)return '打断敌将';
-      if(last-m.d>seconds*m.speed*2+3.3)continue;
-      const jump=skill==='lubu'&&m.prep?3.3:0;
-      const left=Math.max(0,last-m.d-jump),wait=m.stun+m.prep;
+      const lane=Math.min(m.d,m.returnLane??m.d);
+      if(last-lane>seconds*m.speed*2+3.3)continue;
+      const jump=skill==='lubu'&&m.prep&&!m.blocked?3.3:0;
+      const left=Math.max(0,last-lane-jump),wait=m.stun+m.prep;
       const speed=marchSpeed(s,m);
       // 加速只能持续到增益结束。避免把转瞬即逝的冲刺当作全程疾走。
-      const base=m.haste?speed/(m.k==='疾'?1.45:1.4):speed;
+      const base=m.haste&&!m.blocked&&!m.chaos?speed/(m.k==='疾'?1.45:1.4):speed;
       const fast=Math.max(0,m.haste-wait),sprint=Math.min(fast,left/speed);
       const eta=wait+sprint+Math.max(0,left-sprint*speed)/base;
       // 警报已经出现时，同一波敌军被短时减速也要留出点按时间。

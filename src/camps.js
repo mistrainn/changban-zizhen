@@ -30,18 +30,26 @@
     ['威震华夏','关羽','张辽','两人攻击速度提高 22%',t=>t.cd/=1.22]
   ].map(([name,a,b,desc,apply])=>({name,a,b,desc,apply}));
   const awakenings={
-    赵云:['常胜将军','七进七出沿全路穿透，对所有敌军各刺七枪。','path'],
-    白起:['杀神','每次命中斩杀低于 45% 生命的普通敌人，敌将阈值为 22%。','execute'],
-    李白:['谪仙','青莲剑歌五剑覆盖全图。','poet'],
-    岳飞:['武穆','直捣黄龙可跨越全图追击敌将，额外削去 10% 最大生命。','falcon'],
-    杜甫:['诗圣','全图春雨，每次施展再为全军加速 3 秒。','spring'],
-    张良:['留侯','号令扩至全场，持续 6 秒，并令战法冷却减少 5 秒。','guide']
+    赵云:['常胜将军','沿全路往返贯穿七枪。龙胆保留至本将离阵。','path'],
+    岳云:['双锤镇岳','同时破甲 5 秒，震碎的护甲值也计入震爆伤害。','shatter'],
+    岳飞:['武穆','跨全图追击敌将。直捣黄龙引爆破敌，每层另扣 1.2% 最大生命。','falcon'],
+    张飞:['万人敌','断桥聚拢半径扩大 50%，定身结束后 3 秒内敌人无法加速或疾驰。','bridge'],
+    张辽:['古之召虎','突袭增至 6 人。技能后 3 秒保持满层攻速。','vanguard'],
+    张良:['留侯','号令覆盖全场。所有能攻击且有目标的受令兵将立即齐射一次，不消耗普攻进度。','guide'],
+    张角:['苍天已死','天雷增至 12 弹，允许折返。即使只有一个目标也可落满十二道。','storm'],
+    李白:['谪仙','醉剑中的穿甲剑气覆盖全图。醉剑每击破 3 敌延长 0.5 秒，最多延长 2 秒。','poet'],
+    白起:['杀神','每 10 层杀意攻击 +12%，上限 +240%。每次命中斩杀余血不超过 40% 的普通敌人和 20% 的敌将。','execute'],
+    李广:['飞将军','普攻忽略一半护甲。贯日箭无视护甲，命中首敌后折向来路，沿路再贯穿一次。','sun'],
+    李牧:['镇北良将','箭阵半径从 1.8 扩至 2.4 格，阵内敌军受到的控制时长增加 35%。','frontier'],
+    李信:['锐士奔袭','破袭至多连追 6 轮，每多一轮伤害再加 20%。','pursuit'],
+    李靖:['卫公兵法','溃乱至少覆盖半场敌军。溃乱者阵亡时，周围 2.6 格兵将加速 2 秒。','stratagem'],
+    韩信:['兵仙','每轮埋两阵，最多储备 6 阵，引爆时额外击退 1 格。','mines'],
+    杜牧:['东风破','传染的真火无视护甲，阵亡时的火爆伤害翻倍。','blaze'],
+    杜甫:['诗圣','春雨覆盖全图，全军加速 3 秒，战场战法冷却减少 3 秒。','spring'],
+    关羽:['武圣','每斩一敌多得 2 桃。斩杀敌将再得 15 桃，立即刷新过关斩将。','saint'],
+    项羽:['西楚霸王','对路线后半程的敌人狂怒增伤 40%。掀飞忽略一半韧性。','overlord']
   };
-  function awakening(t) {
-    return awakenings[t.k]||(['roar','whirl','smash','charge','sweep'].includes(t.def.style)?
-      ['震天','释放技能时再震击全场，造成两倍伤害并震晕 1 秒。','shock']:
-      ['星落','每次普攻额外弹射至另外 3 名敌人，造成 90% 穿甲伤害。','bounce']);
-  }
+  const awakening=t=>awakenings[t.k];
   function generate(map,random) {
     const {open,path}=map,{land,gold,edge}=mapStats(path);
     const ground=Array(FIELD).fill('');
@@ -155,8 +163,15 @@
     const ropes=tethers(towers,byCell,path,ground,slots);
     return {towers,byCell,...camps,buffs,ropes};
   }
+  function furyBonus(t){
+    return t.k==='白起'?Math.min(20,Math.floor((t.clock?.fury||0)/10))*(t.awake?.12:.06):0;
+  }
   function attackRate(t) {
-    return t.clock?.rapid?(t.def.skillStyle==='poem'?2:1/.65):1;
+    const c=t.clock;
+    if(!c)return 1;
+    const personal=t.k==='赵云'?1+.05*(c.dragon||0):t.k==='张辽'?
+      1+(c.rapidMax?1:Math.min(1,.12*(c.crowd||0))):c.drunk?2:1;
+    return personal*(c.rapid?1/.65:1);
   }
   // 显示比较的是同星、无加成的数值。条件伤害与无视护甲单列，不混进普攻。
   function bonuses(t) {
@@ -166,7 +181,7 @@
       if(ratio>1.001)items.push({icon,label,value:'+'+Math.round(100*(ratio-1))+'%'});
     }
     if(!t.def.support){
-      gain('power','攻击',t.damage/b.damage);
+      gain('power','攻击',t.damage*(1+furyBonus(t))/b.damage);
       gain('swift','攻速',b.cd/t.cd*attackRate(t));
       if(t.skillCd<b.skillCd)items.push({icon:'clock',label:'技能冷却',value:'−'+Math.round(100*(1-t.skillCd/b.skillCd))+'%'});
       if(t.piercing)items.push({icon:'sword',label:'无视护甲',value:''});
@@ -179,7 +194,7 @@
 
   // 拆阵技能锁定的是地格。移动或合并到别处能保住原牌。
   function targetCells(game,skill) {
-    const active=game.byCell.flatMap((ts,i)=>ts.some(t=>!t.disabled)?[i]:[]);
+    const active=game.byCell.flatMap((ts,i)=>ts.some(t=>!t.disabled)&&(skill==='sima'||!game.s.slots[i]?.stele)?[i]:[]);
     const cells=shuffle(active,()=>game.traffic());
     if(skill==='blaze'){
       const rank=i=>game.byCell[i].length*10+game.s.slots[i].lv;
@@ -194,7 +209,7 @@
   }
   // 预警跟踪地格。目标换走后，界面与结算都对同一批仍会受损的牌作判断。
   function atRisk(slots,skill,targets) {
-    const occupied=targets.filter(i=>slots[i]&&(skill!=='howl'||slots[i].lv>1));
+    const occupied=targets.filter(i=>slots[i]&&(skill==='sima'||!slots[i].stele)&&(skill!=='howl'||slots[i].lv>1));
     return skill==='riot'&&occupied.length<2?[]:occupied;
   }
   function disrupt(game,skill,targets) {
@@ -223,7 +238,7 @@
       s.frozen.fill(0);
       for(const m of targets){
         if(m.k==='将'&&m.prep){m.prep=0;m.cells=[];m.bossCd=game.bossDelay(game.bossDef(m));}
-        m.rage=0;m.stun=Math.max(3,m.stun);
+        m.rage=0;m.stun=Math.max(game.duration(m,3),m.stun);
       }
       game.refreshField();
     }else{
@@ -246,7 +261,7 @@
     }
     game.emit('tactic',{targets,name:def.name,field:s.field});return true;
   }
-  const camps={HUB_STAR,terrain,battlefields,generate,evaluate,attackRate,bonuses,targetCells,atRisk,disrupt,useTactic,bonds,awakening};
+  const camps={HUB_STAR,terrain,battlefields,generate,evaluate,attackRate,furyBonus,bonuses,targetCells,atRisk,disrupt,useTactic,bonds,awakening};
   if(common)module.exports=camps;
   else Object.assign(root.Changban,camps);
 })(globalThis);
