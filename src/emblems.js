@@ -61,13 +61,14 @@
     }
     health(game){
       const {life,court:c}=game.s,gate=$('capital');
-      const state=c.line!==null?'出击中':c.used?'已使用':'待命';
-      gate.classList.toggle('used',c.used);
+      const state=!game.terms.guard?'禁用':c.line!==null?'出击中':c.used?'已使用':'待命';
+      gate.classList.toggle('used',c.used||!game.terms.guard);
+      gate.classList.toggle('long-name',game.ruler.name.length>2);
       gate.classList.toggle('critical',life<=2);
       gate.classList.toggle('marching',c.line!==null);
-      gate.setAttribute('aria-label',game.ruler.name+'，体力 '+life+' / '+C.LIFE+'，虎符'+state+'。查看守城规则');
-      gate.title=game.ruler.name+'　'+life+' / '+C.LIFE+'　虎符'+state;
-      $('hearts').innerHTML=Array.from({length:C.LIFE},(_,i)=>'<i class="'+(i<life?'hp':'empty')+'"></i>').join('');
+      gate.setAttribute('aria-label',game.ruler.name+'，体力 '+life+' / '+game.terms.life+'，虎符'+state+'。查看守城规则');
+      gate.title=game.ruler.name+'　'+life+' / '+game.terms.life+'　虎符'+state;
+      $('hearts').innerHTML=Array.from({length:game.terms.life},(_,i)=>'<i class="'+(i<life?'hp':'empty')+'"></i>').join('');
     }
     payAid(amount,reduced){
       const node=$('aid'),gate=$('capital').getBoundingClientRect(),wallet=$('food').parentElement.getBoundingClientRect();

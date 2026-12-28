@@ -188,7 +188,7 @@
     }
     add(type,p,d,props) {
       const fast=this.tempo>=3,busy=fast||this.game.s.mobs.length>18;
-      const message=['seal','skillTag','tag','damage','money'].includes(type);
+      const message=['seal','skillTag','tag','damage','money','critical'].includes(type);
       if(this.reduced&&!message)return;
       if(type==='money'&&(busy||this.reduced))return;
       if(type==='skillTag'&&!props.bad&&this.fx.some(f=>f.type==='skillTag'&&
@@ -345,6 +345,16 @@
             this.add('dashLine',xy(ln),.46,{to:pt,color:'#b81d2c'});
           }
         }
+      } else if(ev==='critical'){
+        const pt=xy(p.m);this.damaged.set(p.m.id,this.t);
+        this.bursts(pt,7,'#e3271a');
+        if(!numbers)return;
+        // 多段技能只合并同一受击者的数字，避免高倍速下整条路被遮住。
+        const old=this.fx.find(e=>e.type==='critical'&&e.id===p.m.id&&e.t<.21);
+        if(old){old.amount+=p.damage;return;}
+        const active=this.fx.filter(e=>e.type==='critical');
+        if(active.length>=(this.tempo>=3?3:5)||active.some(e=>e.t<.26&&Math.abs(e.x-pt.x)<120&&Math.abs(e.y-pt.y)<62))return;
+        this.add('critical',pt,.77,{id:p.m.id,amount:p.damage});
       } else if(ev==='hit') {
         const {m,damage,special}=p,pt=xy(m);this.damaged.set(m.id,this.t);
         this.bursts(pt,special?5:2,'#9e4a27');
@@ -614,6 +624,18 @@
         rect(c,-hw,-20,hw*2,41,7,f.bad?'#932817ee':'#142d2be6',f.bad?'#ffd4aa':'#f1d298',1.8);
         if(f.color)rect(c,-hw+3,-12,5,24,2,f.color);
         text(c,1,2,f.text,30,f.bad?'#fff6d1':'#ffe9b7');
+      }
+      else if(f.type==='critical'){
+        const str=f.amount>=1e4?(f.amount/1e4).toFixed(1)+'万':Math.ceil(f.amount);
+        const scale=this.reduced?1:1+.19*Math.sin(Math.min(1,r*3)*Math.PI);
+        c.translate(clamp(x,113,W-113),clamp(y-40-61*r,36,H-34));
+        c.scale(scale,scale);c.rotate(-.085);
+        if(f.amount){
+          const hw=Math.min(66,str.length*11);
+          rect(c,-hw-38,-20,40,40,5,'#a01c0a','#fff1b8',2.5);
+          text(c,-hw-18,2,'会',32,'#ffefbb');
+          text(c,21,3,str,43,'#bb160d','#fff6cc','Georgia');
+        }else text(c,0,2,'会心',39,'#b0190e','#fff6cc');
       }
       else if(f.type==='money') text(c,clamp(x+19,36,W-36),Math.max(17,y-12-49*r),'+'+f.amount,21,'#ffe57b','#694014','Georgia');
       else if(f.type==='damage') text(c,clamp(x-5,28,W-28),Math.max(18,y-33-51*r),f.amount>=1e4?(f.amount/1e4).toFixed(1)+'万':Math.round(f.amount),f.special?29:22,f.special?'#ffd87c':'#fff8e6','#5d321b','Georgia');

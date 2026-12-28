@@ -1,7 +1,7 @@
 /* 短促的打击、风声与泛音，全部在手势解锁后的同一个音频上下文中生成。 */
 (function(C){
   'use strict';
-  const quietTime={attack:.135,skill:.22,kill:.19,warning:.25,bossSkill:.16,urgent:2};
+  const quietTime={attack:.135,critical:.28,skill:.22,kill:.19,warning:.25,bossSkill:.16,urgent:2};
   class Effects {
     constructor(){
       this.on=true;this.volume=.68;this.ctx=null;this.last={};this.hushUntil=0;
@@ -74,7 +74,7 @@
       if(action==='skill'&&p.t.awake)action='special';
       const t=this.ctx.currentTime;
       // 按真实时间限流。五倍速下也保留预警的独立发声窗口。
-      if(t<this.hushUntil&&['attack','skill','kill','special'].includes(action))return;
+      if(t<this.hushUntil&&['attack','skill','kill','special','critical'].includes(action))return;
       if(t-(this.last[action]??-1)<(quietTime[action]??.06))return;
       this.last[action]=t;
       if(['warning','formation','boss','lost','tactic','victory','guard','urgent'].includes(action))this.hushUntil=t+.32;
@@ -91,6 +91,8 @@
           }else this.noiseHit(2950,455,.083,.116);
           break;
         }
+        case 'critical':this.knock(496,.074);this.noiseHit(760,2960,.071,.074);break;
+        case 'seal':this.drum(.095);this.chime(828,.103);break;
         case 'special':this.chime(746,.083);this.noiseHit(470,3450,.18,.32);break;
         case 'skill':
           if(['quake','hammer','roar'].includes(p.skillStyle))this.drum(.16);

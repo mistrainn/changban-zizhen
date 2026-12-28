@@ -654,12 +654,18 @@ test('部署时首页、脚本、字体和样式的版本号与包和锁文件�
   assert.equal(lock.packages[''].version,version);
   assert.equal(html.match(/name="application-version" content="([^"]+)"/)?.[1],version);
   const refs=[...html.matchAll(/(?:href|src)="([^"?]+\.(?:css|js))([^"]*)"/g),
-    ...read('style.css').matchAll(/url\(['"]?([^?'"]+\.(?:woff2|svg))([^'")]*)['"]?\)/g)];
+    ...refsFromStyles()];
+  function refsFromStyles(){
+    return [...html.matchAll(/href="([^"?]+\.css)\?/g)].flatMap(([,css])=>
+      [...read(css).matchAll(/url\(['"]?([^?'"]+\.(?:woff2|svg))([^'")]*)['"]?\)/g)]);
+  }
   for(const end of ['.js','.css','.woff2','.svg'])assert.ok(refs.some(([,file])=>file.endsWith(end)));
   for(const [,file,query] of refs){
     assert.equal(query,'?v='+version,file);
     assert.ok(fs.statSync(path.join(__dirname,'..',file)).size>0,file);
   }
 });
+
+require('./progression.cjs')(test);
 
 console.log('全部通过，共 '+count+' 组。');
