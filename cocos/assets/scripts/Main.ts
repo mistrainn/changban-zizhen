@@ -27,6 +27,7 @@ export class ChangbanMain extends Component {
     private timeLabel!: Label;
     private actionLabel!: Label;
     private militaryPanel: Node | null = null;
+    private militaryTab: 'home' | 'book' | 'rulers' | 'fields' | 'picks' | 'trials' = 'home';
     private draggingFrom = -1;
     private selected = -1;
     private cellSize = 48;
@@ -323,7 +324,13 @@ export class ChangbanMain extends Component {
             this.militaryPanel = null;
             return;
         }
+        this.renderMilitaryPanel();
+    }
+
+    private renderMilitaryPanel(): void {
+        if (this.militaryPanel) this.militaryPanel.destroy();
         const summary = this.model.militarySummary();
+        const catalog = this.model.militaryCatalog();
         const panel = new Node('MilitaryPanel');
         const transform = panel.addComponent(UITransform);
         transform.setContentSize(640, 520);
@@ -335,17 +342,66 @@ export class ChangbanMain extends Component {
         this.node.addChild(panel);
         this.militaryPanel = panel;
 
-        this.createPanelLabel(panel, '军府 · 山河字谱', 24, COLORS.gold, 0, 205);
-        this.createPanelLabel(panel,
-            `军功 ${summary.merit} · 累计 ${summary.earned}\n国君 ${summary.ruler} Lv.${summary.rulerLevel} · 战场 ${summary.field} Lv.${summary.fieldLevel}\n名将 ${summary.heroes} · 羁绊 ${summary.bonds} · 觉醒 ${summary.awake} · 敌将 ${summary.bosses}`,
-            16, COLORS.paper, 0, 105);
-        this.createPanelLabel(panel, '可操作项目会在军功足够时生效，购买与装备沿用浏览器版校验。', 13, COLORS.paper, 0, 25);
-        this.createPanelButton(panel, '购买李煜', -205, -70, () => this.militaryAction(() => this.model.purchaseRuler('shu')));
-        this.createPanelButton(panel, '装备李煜', -68, -70, () => this.militaryAction(() => this.model.equipRuler('shu')));
-        this.createPanelButton(panel, '购买官渡', 68, -70, () => this.militaryAction(() => this.model.purchaseField('官渡')));
-        this.createPanelButton(panel, '装备官渡', 205, -70, () => this.militaryAction(() => this.model.equipField('官渡')));
-        this.createPanelButton(panel, '解锁急鼓', -137, -145, () => this.militaryAction(() => this.model.equipTrial('haste')));
-        this.createPanelButton(panel, '关闭', 137, -145, () => this.toggleMilitaryPanel());
+        this.createPanelLabel(panel, '军府 · 山河字谱', 24, COLORS.gold, 0, 224);
+        const tabs: Array<[typeof this.militaryTab, string]> = [['home', '备战'], ['book', '字谱'], ['rulers', '国君'], ['fields', '战场'], ['picks', '点将'], ['trials', '天命']];
+        tabs.forEach(([id, label], index) => this.createPanelButton(panel, label, -250 + index * 100, 178,
+            () => { this.militaryTab = id; this.renderMilitaryPanel(); }));
+        this.createPanelLabel(panel, `军功 ${summary.merit} · 累计 ${summary.earned} · ${summary.pure ? '纯净无尽' : '养成无尽'}`,
+            14, COLORS.paper, 0, 146);
+
+        if (this.militaryTab === 'home') {
+            this.createPanelLabel(panel,
+                `国君 ${summary.ruler} Lv.${summary.rulerLevel} · 战场 ${summary.field} Lv.${summary.fieldLevel}\n名将 ${summary.heroes} · 羁绊 ${summary.bonds} · 觉醒 ${summary.awake} · 敌将 ${summary.bosses}\n会心 ${Math.round(catalog.mastery.rate * 10000) / 100}% · 伤害 ${(catalog.mastery.mult * 100).toFixed(1)}%`,
+                16, COLORS.paper, 0, 72);
+            this.createPanelButton(panel, summary.pure ? '切回养成' : '切纯净无尽', -130, -80,
+                () => this.militaryAction(() => this.model.setPure(!summary.pure)));
+            this.createPanelButton(panel, '分享战报', 130, -80, () => this.platform.share('字镇山河 · 军府战报'));
+            this.createPanelLabel(panel, '下方页面会保留浏览器版的购买、装备和收集校验。', 13, COLORS.paper, 0, -145);
+        } else if (this.militaryTab === 'book') {
+            this.createPanelLabel(panel,
+                `山河字谱 ${catalog.book.heroes + catalog.book.bonds + catalog.book.awake + catalog.book.bosses} / ${catalog.book.total}\n名将 ${catalog.book.heroes} · 羁绊 ${catalog.book.bonds} · 觉醒 ${catalog.book.awake} · 敌将 ${catalog.book.bosses}\n印绶 ${catalog.mastery.seals} · 会心点 ${catalog.mastery.points}\n${catalog.book.heroNames.join('、') || '尚未发现名将'}`,
+                16, COLORS.paper, 0, 70);
+            this.createPanelLabel(panel, `羁绊 ${catalog.book.bondNames.join('、') || '未点亮'}\n觉醒 ${catalog.book.awakeNames.join('、') || '未点亮'}\n敌将 ${catalog.book.bossNames.join('、') || '未击破'}\n名将、羁绊、觉醒和敌将会在真实战局中点亮，结算后写入军府档案。`, 13, COLORS.paper, 0, -100);
+        } else if (this.militaryTab === 'rulers') {
+            this.createPanelLabel(panel, '国君 · 2、4 级补给，3、5 级专长', 13, COLORS.paper, 0, 112);
+            catalog.rulers.forEach((ruler, index) => {
+                const y = 74 - index * 48;
+                this.createPanelLabel(panel, `${ruler.name} · ${ruler.title} · ${ruler.level ? `Lv.${ruler.level}` : '未解锁'}${ruler.chosen ? ' · 出征中' : ''}`,
+                    13, COLORS.paper, -115, y);
+                this.createPanelButton(panel, ruler.chosen ? '已装备' : ruler.level ? '装备' : `买 ${ruler.price}`,
+                    190, y, () => this.militaryAction(() => ruler.level ? this.model.equipRuler(ruler.id) : this.model.purchaseRuler(ruler.id)));
+            });
+        } else if (this.militaryTab === 'fields') {
+            this.createPanelLabel(panel, '战场 · 每级缩短战法冷却', 13, COLORS.paper, 0, 112);
+            catalog.fields.forEach((field, index) => {
+                const y = 74 - index * 62;
+                this.createPanelLabel(panel, `${field.id} · ${field.level ? `Lv.${field.level}` : '未解锁'} · ${field.cooldown.toFixed(1)}秒${field.chosen ? ' · 出征中' : ''}`,
+                    13, COLORS.paper, -105, y);
+                this.createPanelButton(panel, field.chosen ? '已装备' : field.level ? '装备' : `买 ${field.price}`,
+                    190, y, () => this.militaryAction(() => field.level ? this.model.equipField(field.id) : this.model.purchaseField(field.id)));
+            });
+            this.createPanelButton(panel, '随机战场', 0, -125, () => this.militaryAction(() => this.model.equipField('')));
+        } else if (this.militaryTab === 'picks') {
+            this.createPanelLabel(panel, `点将 · 已选 ${catalog.picks.filter((item) => item.chosen).map((item) => item.id).join('、') || '无'}\n点击字牌切换权重，最多 ${summary.slots} 个`,
+                14, COLORS.paper, 0, 75);
+            catalog.picks.forEach((pick, index) => {
+                const x = -225 + (index % 6) * 90;
+                const y = -10 - Math.floor(index / 6) * 43;
+                this.createPanelButton(panel, `${pick.chosen ? '✓ ' : ''}${pick.id}`, x, y,
+                    () => this.militaryAction(() => this.model.equipPick(pick.id)), 78);
+            });
+            this.createPanelLabel(panel, '点将会提高换牌池权重，实际命中才会记录钦点印。', 13, COLORS.paper, 0, -185);
+        } else {
+            this.createPanelLabel(panel, `天命 · 累计军功 ${summary.earned}\n选择词条会提高结算倍率，达到门槛后才能装备`, 14, COLORS.paper, 0, 92);
+            catalog.trials.forEach((trial, index) => {
+                const y = 38 - index * 47;
+                this.createPanelLabel(panel, `${trial.name} +${trial.bonus}% · ${trial.unlocked ? (trial.chosen ? '已选' : '可选') : '未开启'}`,
+                    13, COLORS.paper, -90, y);
+                this.createPanelButton(panel, trial.unlocked ? (trial.chosen ? '撤下' : '装备') : '锁定', 190, y,
+                    () => trial.unlocked && this.militaryAction(() => this.model.equipTrial(trial.id)));
+            });
+        }
+        this.createPanelButton(panel, '关闭', 0, -205, () => this.toggleMilitaryPanel());
     }
 
     private createPanelLabel(parent: Node, text: string, size: number, color: Color, x: number, y: number): Label {
@@ -363,13 +419,13 @@ export class ChangbanMain extends Component {
         return label;
     }
 
-    private createPanelButton(parent: Node, text: string, x: number, y: number, action: () => void): Node {
+    private createPanelButton(parent: Node, text: string, x: number, y: number, action: () => void, width = 122): Node {
         const node = new Node(`PanelButton:${text}`);
-        node.addComponent(UITransform).setContentSize(122, 42);
+        node.addComponent(UITransform).setContentSize(width, 42);
         node.setPosition(x, y);
         const graphics = node.addComponent(Graphics);
         graphics.fillColor = COLORS.vermilion;
-        graphics.roundRect(-61, -21, 122, 42, 9);
+        graphics.roundRect(-width / 2, -21, width, 42, 9);
         graphics.fill();
         const label = node.addComponent(Label);
         label.string = text;
@@ -390,7 +446,7 @@ export class ChangbanMain extends Component {
             this.militaryPanel.destroy();
             this.militaryPanel = null;
         }
-        this.toggleMilitaryPanel();
+        this.renderMilitaryPanel();
     }
 }
 

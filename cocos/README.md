@@ -29,6 +29,8 @@ npm run test:cocos
 
 `tests/cocos.cjs` 使用内存存储和微信 API mock 检查存档、分享、震动和旧档隔离。`tests/cocos-game.cjs` 检查完整地图、战斗推进、抽牌、读档、国君和战场购买装备。
 
+`npm run verify:wechat` 会验证微信构建模板合并结果、竖屏配置、入口场景相机、压缩脚本 UUID 和完整规则 bundle。它是构建前检查，不能替代 Cocos Creator 编辑器和微信开发者工具的真实构建。真实验证需要在安装两者的机器上执行 Cocos 的构建发布，再把生成的 `build/wechatgame` 导入微信开发者工具预览。
+
 ## 后续工作
 
 1. 用 SpriteAtlas 和 BitmapFont 替换动态绘制的牌面文字。

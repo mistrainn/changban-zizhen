@@ -44,6 +44,15 @@ export interface MilitarySummary {
     bosses: number;
 }
 
+export interface MilitaryCatalog {
+    rulers: Array<{ id: string; name: string; title: string; style: string; level: number; price: number | null; chosen: boolean; desc: string }>;
+    fields: Array<{ id: string; level: number; price: number | null; chosen: boolean; cooldown: number; passive: string }>;
+    picks: Array<{ id: string; chosen: boolean }>;
+    trials: Array<{ id: string; name: string; unlocked: boolean; chosen: boolean; bonus: number; desc: string }>;
+    book: { heroes: number; bonds: number; awake: number; bosses: number; total: number; heroNames: string[]; bondNames: string[]; awakeNames: string[]; bossNames: string[] };
+    mastery: { points: number; rate: number; mult: number; seals: number };
+}
+
 export interface FullGameSave {
     version: 2;
     kind: 'changban-cocos-full';
@@ -221,6 +230,39 @@ export class GameModel {
 
     public equipPick(id: string): string {
         return Changban.equip(this.profile, 'picks', id);
+    }
+
+    public setPure(enabled: boolean): string {
+        return Changban.equip(this.profile, 'pure', enabled);
+    }
+
+    public militaryCatalog(): MilitaryCatalog {
+        const p = this.profile;
+        return {
+            rulers: Changban.lords.map((id: string) => {
+                const ruler = Changban.rulers[id];
+                return { id, name: ruler.name, title: ruler.title, style: ruler.style, level: p.rulers[id],
+                    price: Changban.priceFor(p, 'rulers', id), chosen: p.plan.ruler === id, desc: ruler.desc };
+            }),
+            fields: Changban.fields.map((id: string) => {
+                const def = Changban.tacticFor(id, Math.max(1, p.fields[id] || 1),
+                    Changban.talents({ ruler: p.plan.ruler, rank: p.rulers[p.plan.ruler], pure: p.plan.pure }).edict);
+                return { id, level: p.fields[id], price: Changban.priceFor(p, 'fields', id), chosen: p.plan.field === id,
+                    cooldown: def.cd, passive: Changban.battlefields[id].passive };
+            }),
+            picks: Changban.writs.map((id: string) => ({ id, chosen: p.plan.picks.includes(id) })),
+            trials: Changban.stages.map((id: string) => {
+                const trial = Changban.trials[id];
+                return { id, name: trial.name, unlocked: p.earned >= trial.unlock, chosen: p.plan.trials.includes(id),
+                    bonus: trial.bonus, desc: trial.desc };
+            }),
+            book: { heroes: Object.keys(p.book.heroes).length, bonds: Object.keys(p.book.bonds).length,
+                awake: Object.keys(p.book.awake).length, bosses: Object.keys(p.book.bosses).length,
+                total: Object.values(Changban.volumes).reduce((sum: number, list: string[]) => sum + list.length, 0),
+                heroNames: Object.keys(p.book.heroes), bondNames: Object.keys(p.book.bonds),
+                awakeNames: Object.keys(p.book.awake), bossNames: Object.keys(p.book.bosses) },
+            mastery: Changban.mastery(p),
+        };
     }
 
     public settle(retreat = false): any {

@@ -1,0 +1,53 @@
+/*
+ * 微信小游戏构建前检查。
+ * Cocos Creator 和微信开发者工具属于外部 GUI 工具，本脚本不伪造二者的编译结果。
+ * 它验证 Creator 会读取的场景、构建模板、规则 bundle 和 portrait 配置。
+ */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const esbuild = require('esbuild');
+
+const root = path.resolve(__dirname, '..');
+const readJson = (file) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+const deepMerge = (base, overlay) => {
+  const result = { ...base };
+  for (const [key, value] of Object.entries(overlay)) {
+    result[key] = value && typeof value === 'object' && !Array.isArray(value)
+      ? deepMerge(result[key] && typeof result[key] === 'object' ? result[key] : {}, value)
+      : value;
+  }
+  return result;
+};
+
+const project = readJson('cocos/project.json');
+const settings = readJson('cocos/settings/v2/packages/project.json');
+const gameTemplate = readJson('cocos/build-templates/wechatgame/game.json');
+const projectTemplate = readJson('cocos/build-templates/wechatgame/project.config.json');
+const scene = readJson('cocos/assets/main.scene');
+
+assert.equal(project.startScene, 'db://assets/main.scene');
+assert.equal(settings.general.orientation.portrait, true);
+assert.equal(gameTemplate.deviceOrientation, 'portrait');
+assert.equal(projectTemplate.compileType, 'game');
+assert.equal(Object.hasOwn(projectTemplate, 'appid'), false, 'AppID must be supplied in Creator build panel');
+assert.equal(scene[2]._children.some((child) => child.__id__ === 5), true, 'scene must retain a camera');
+assert.match(scene[4].__type__, /^[0-9a-zA-Z+/]{22,23}$/);
+
+const generatedGame = deepMerge({ deviceOrientation: 'landscape', networkTimeout: {} }, gameTemplate);
+const generatedProject = deepMerge({ compileType: 'game', setting: {} }, projectTemplate);
+assert.equal(generatedGame.deviceOrientation, 'portrait');
+assert.equal(generatedProject.compileType, 'game');
+
+const bundleOut = '/tmp/changban-wechat-preflight.js';
+esbuild.buildSync({
+  entryPoints: [path.join(root, 'cocos/assets/scripts/Main.ts')],
+  bundle: true,
+  format: 'esm',
+  external: ['cc'],
+  outfile: bundleOut,
+});
+assert.ok(fs.statSync(bundleOut).size > 100000, 'full rules bundle should be included');
+fs.unlinkSync(bundleOut);
+console.log('通过 · 微信模板、portrait 配置、场景相机和完整 bundle 构建前检查');
+
