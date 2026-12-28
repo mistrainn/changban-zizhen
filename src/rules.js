@@ -76,7 +76,7 @@
         if(slots[j]&&has(heroes,a.k+slots[j].k))add(i,j);
       }
     }
-    return C.evaluate(towers,byCell,slots,path,state);
+    return C.evaluate(towers,byCell,slots,path,state,C.termsFor(state));
   }
   function validate(s) {
     if(!s||s.ver!==VERSION||!['setup','fight','ended'].includes(s.phase))return false;
@@ -100,10 +100,12 @@
       if(u===null)continue;
       if(!u||typeof u.k!=='string'||!kind(u.k)||!uint(u.id)||u.id<1||u.id>s.id||ids.has(u.id))return false;
       if(!uint(u.lv)||u.lv<1||u.lv>MAX_STAR||u.k===TOOL&&u.lv!==1)return false;
+      if(u.writ!==undefined&&(u.writ!==u.k||!s.run?.picks.includes(u.writ)))return false;
       if(i<FIELD&&(!s.open[i]||u.k===TOOL))return false;
       ids.add(u.id);
     }
-    if(!Object.values(s.clocks).every(c=>nums(c,['wait','skill','rapid'])&&uint(c.strikes)))return false;
+    if(!Object.values(s.clocks).every(c=>nums(c,['wait','skill','rapid'])&&uint(c.strikes)&&
+        (c.order===undefined||c.order===true&&C.talents(s.run).order&&c.skill===0)))return false;
     if(!Array.isArray(s.zones)||s.zones.length>40||!s.zones.every(z=>nums(z,['x','y','r','ttl','dps','tick'])&&['rain','ambush'].includes(z.style)&&(!z.owner||C.names.includes(z.owner))))return false;
     if(!Array.isArray(s.mobs)||s.mobs.length>512)return false;
     return s.mobs.every(m=>m&&typeof m.k==='string'&&has(foes,m.k)&&
@@ -160,7 +162,14 @@
       return this.s.mobs.find(m=>m.hp>0&&m.prep>0&&m.cells.length);
     }
     bossDef(m){return bosses[m.boss];}
-    useTactic(){return C.useTactic(this);}
+    useTactic(){
+      const cast=C.useTactic(this);
+      if(cast&&this.pendingRefresh){this.pendingRefresh=false;this.refreshField();}
+      return cast;
+    }
+    get guardStart(){return this.terms.hold?Math.ceil((this.s.path.length-1)*.75):Infinity;}
+    get buildsLeft(){return this.terms.build?2-(this.s.run.built||0):0;}
+    get rebateDue(){return this.terms.rebate&&(this.s.draws+1)%3===0;}
     get ruler(){return C.rulers[this.s.court.ruler];}
     get cost(){
       const n=this.s.draws,price=levelCost(n);
@@ -192,7 +201,7 @@
         for(const t of this.towers)if(t.hero&&!t.disabled){
           for(const i of [t.left,t.right]){
             const u=s.slots[i];
-            if(t.hubs.includes(i)&&u.lv<C.HUB_STAR)choices.push(u.k,u.k,u.k);
+            if(t.hubs.includes(i)&&u.lv<this.terms.hubStar)choices.push(u.k,u.k,u.k);
             else for(const name of partners[u.k])if(name!==t.k)choices.push(name.replace(u.k,''));
           }
         }
@@ -214,8 +223,24 @@
         const lv=twoStar>0&&has(partners,k)&&this.random()<twoStar?2:1;
         cards.push(token(k,++s.id,lv));
       }
-      s.slots.splice(FIELD,PACK,...cards);s.food-=price;s.draws++;
-      this.emit('draw',{price,cards});
+      const due=this.rebateDue,refund=due?Math.floor(price/2):0;
+      const chosen=u=>s.run?.picks.includes(u.k);
+      const hits=cards.filter(chosen);
+      const trained=[];
+      if(due&&this.terms.drill){
+        // 先抽满五张，再按钦点优先与原有次序升星，不改概率和随机序列。
+        for(const u of [...hits,...cards.filter(u=>!chosen(u))]){
+          if(u.k===TOOL||u.k===SHADOW||u.lv>=MAX_STAR)continue;
+          u.lv++;trained.push(u);
+          if(trained.length===2)break;
+        }
+      }
+      s.slots.splice(FIELD,PACK,...cards);s.food+=refund-price;s.draws++;
+      for(const u of hits)u.writ=u.k;
+      if(hits.length)s.run.hits=(s.run.hits||0)+hits.length;
+      C.noteCards(s.run,cards);
+      this.emit('draw',{price,cards,refund,hits,trained});
+      if(due)this.emit('perk',{key:'rebate',refund,trained});
       return '';
     }
     probe(a,b) {
@@ -225,7 +250,10 @@
       if(s.ground[b]==='rock')return {error:'山石无法开挖'};
       if(from.k===TOOL&&b<FIELD) {
         if(s.open[b])return {error:'这个阵位已经开放'};
-        return {type:'dig',a,b};
+        // 预览和实际落铲用同一个判定。划过普通地时不消耗筑台次数。
+        const dig={type:'dig',a,b};
+        if(this.buildsLeft&&!s.ground[b])dig.built=true;
+        return dig;
       }
       if(!this.available(b))return {error:'先用铲子开格'};
       if(a<FIELD&&to?.k===TOOL)return {error:'铲子只能用来开地'};
@@ -233,7 +261,7 @@
       let type=to?'swap':'move';
       if(from.k===SHADOW&&to&&to.k!==SHADOW&&to.k!==TOOL){
         if(from.lv!==to.lv)return {error:'影只能复制同星牌'};
-        type='copy';slots[a]={...from,k:to.k};
+        type='copy';slots[a]=token(to.k,from.id,from.lv);
       }else if(mergeable(from,to)){
         type='merge';slots[a]=null;slots[b]={...to,lv:to.lv+1};
       }else{
@@ -254,6 +282,10 @@
         awake:this.towers.filter(t=>t.awake).map(t=>t.key)};
       if(r.type==='dig'){
         s.slots[a]=null;s.open[b]=true;s.dug++;
+        if(r.built){
+          s.ground[b]='high';s.run.built=(s.run.built||0)+1;
+          this.emit('perk',{key:'build',cell:b});
+        }
         if(s.ground[b]==='chest'){
           r.treasure=Math.floor(this.cost/2);s.food+=r.treasure;
           s.tactic=Math.max(0,s.tactic-8);s.ground[b]='';
@@ -328,6 +360,7 @@
       let amount=raw*bonus;
       if(crit)amount*=this.terms.crit.mult;
       if(t){
+        if(this.terms.hold&&m.d>=this.guardStart)amount*=1.45;
         if(isBoss)amount*=t.vsBoss;
         if(t.hunter&&(m.stun||m.slow||m.snare))amount*=1.55;
         if(t.piercing)pierce=true;
@@ -361,7 +394,7 @@
       const recover=isBoss&&s.life<this.terms.life;
       if(isBoss){
         s.defeated++;
-        if(recover)s.life++;
+        if(recover){s.life++;if(this.terms.escort)this.pendingRefresh=true;}
         if(this.terms.cut)s.tactic=Math.max(0,s.tactic-this.terms.cut);
       }
       C.noteKill(s,m,owner);
@@ -411,7 +444,9 @@
     castSkill(t,inRange) {
       const s=this.s,d=t.def,style=d.skillStyle,first=inRange[0];
       if(!first)return;
-      t.clock.skill=t.skillCd;
+      const ordered=!!t.clock.order;
+      t.clock.skill=ordered?0:t.skillCd;
+      if(ordered)delete t.clock.order;
       const nearby=r=>s.mobs.filter(m=>alive(m)&&inside(m,t,t.range+r));
       const group=(m,r)=>s.mobs.filter(v=>alive(v)&&inside(v,m,r));
       const hit=(m,n,pierce=false)=>this.damageMob(m,t.damage,t,pierce,n);
@@ -494,7 +529,7 @@
           if(targets.map(m=>hit(m,3.6,true)).some(Boolean))for(const m of targets)hit(m,3.6,true);
           extra.points=targets;break;
         case 'breach':
-          for(const m of targets){m.shield=0;m.weaken=4;hit(m,3);}
+          for(const m of targets){m.shield=0;m.weaken=Math.max(4,m.weaken);hit(m,3);}
           break;
         case 'fire':
           targets=nearby(.35);
@@ -516,7 +551,7 @@
           break;
       }
       if(awake==='shock')for(const m of s.mobs)if(alive(m)){this.stun(m,1);hit(m,2);}
-      this.emit('skill',{t,targets,skillName:t.awake?.[0]||d.skillName,skillStyle:style,...extra});
+      this.emit('skill',{t,targets,ordered,skillName:t.awake?.[0]||d.skillName,skillStyle:style,...extra});
     }
 
     windUp(boss,def) {

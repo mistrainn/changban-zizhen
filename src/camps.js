@@ -64,7 +64,7 @@
     place('chest',edge.filter(i=>!gold.includes(i)));
     return {ground,field:pick(Object.keys(battlefields),random),tactic:16};
   }
-  function components(towers,byCell,slots) {
+  function components(towers,byCell,slots,hubStar) {
     let longest=0;
     const seen=new Set(),groups=[];
     for(const t of towers) {
@@ -83,7 +83,7 @@
         v.camp=team.length;v.mult=mult;v.damage*=mult;
         const ends=[v.left,v.right];
         v.hubs=ends.filter(i=>new Set(byCell[i].filter(u=>u.hero&&!u.disabled).map(u=>u.k)).size>=2);
-        if(v.hubs.some(i=>slots[i].lv>=HUB_STAR)||ends.every(i=>slots[i].lv===MAX_STAR)){
+        if(v.hubs.some(i=>slots[i].lv>=hubStar)||ends.every(i=>slots[i].lv===MAX_STAR)){
           v.awake=awakening(v);
           v.skillCd*=.8;
         }
@@ -114,20 +114,23 @@
     }
     return [...edges.values()];
   }
-  function evaluate(towers,byCell,slots,path,state={}) {
+  function evaluate(towers,byCell,slots,path,state={},terms={}) {
     const {ground=[],frozen=[],field}=state;
     const live=new Set(),buffs=[],advisors=[];
     for(const t of towers) {
       t.disabled=!!(frozen[t.left]||frozen[t.right]);
       t.bonds=[];t.hubs=[];t.camp=1;t.mult=1;t.vsBoss=field==='虎牢关'?1.25:1;
       t.ground=[...new Set([ground[t.left],ground[t.right]].filter(Boolean))];
+      if(terms.join&&t.ground.some(k=>k==='high'||k==='focus')){
+        t.ground=['high','focus'];t.royal='榫卯';
+      }
       if(t.ground.includes('high'))t.range+=.65;
       if(t.ground.includes('focus')){t.cd/=field==='八卦阵'?2:1.35;t.skillCd/=1.2;}
       if(t.disabled)continue;
       if(t.hero)live.add(t.k);
       if(t.def.style==='advisor')advisors.push(t);
     }
-    const camps=components(towers,byCell,slots);
+    const camps=components(towers,byCell,slots,terms.hubStar||HUB_STAR);
     for(const bond of bonds){
       if(!live.has(bond.a)||!live.has(bond.b))continue;
       const half=towers.filter(t=>!t.disabled&&(t.k===bond.a||t.k===bond.b));
@@ -136,6 +139,10 @@
     }
     for(const t of towers){
       if(!t.disabled&&!t.def.support){
+        if(terms.couplet&&t.camp>1){t.cd/=1.25;t.range+=.4;t.royal='对句';}
+        if(terms.escort&&!t.hero&&state.life<terms.life){
+          t.cd/=1+.25*(terms.life-state.life);t.royal='护驾';
+        }
         const levels=advisors.filter(a=>dist2(a,t)<=a.range**2).map(a=>slots[a.left].lv);
         t.advice=Math.max(0,...levels);
         if(t.advice){
@@ -226,6 +233,16 @@
         else if(left>0){left--;game.damageMob(m,0,null,true,1,true);}
       }
       s.mobs=s.mobs.filter(m=>m.hp>0);
+    }
+    if(game.terms.edict){
+      for(const m of targets)if(m.hp>0)m.weaken=Math.max(m.weaken,6);
+      let ready=0,orders=0;
+      if(game.terms.order)for(const t of game.towers)if(t.hero&&!t.disabled){
+        if(t.clock.skill>0)ready++;
+        if(!t.clock.order)orders++;
+        t.clock.skill=0;t.clock.order=true;
+      }
+      game.emit('perk',{key:'edict',ready,orders});
     }
     game.emit('tactic',{targets,name:def.name,field:s.field});return true;
   }

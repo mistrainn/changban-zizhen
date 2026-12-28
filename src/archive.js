@@ -10,10 +10,13 @@
     if(!state||!local&&state.phase==='ended')return null;
     if(data.profile!==undefined&&(!C.validProfile(data.profile)||!state.run))return null;
     if(local&&!data.profile)return null;
-    return {state,profile:data.profile||null};
+    const result={state,profile:data.profile||null};
+    // 只恢复本机的教学进度。跨设备读档不应将人锁在导入者的教学步骤中。
+    if(local&&typeof data.lesson==='string')result.lesson=data.lesson;
+    return result;
   }
-  function encode(profile,state){
-    return JSON.stringify({game:'字镇山河',profile,state});
+  function encode(profile,state,lesson){
+    return JSON.stringify({game:'字镇山河',profile,state,lesson:lesson||undefined});
   }
   class Archive {
     constructor(storage){
@@ -36,13 +39,13 @@
       }catch{this.failure='无法读取本地存档';}
       return null;
     }
-    save(profile,state){
+    save(profile,state,lesson){
       try{
         if(this.conflict||this.storage.getItem(archiveKey)!==this.last){
           this.conflict=true;
           return false;
         }
-        const data=encode(profile,state);
+        const data=encode(profile,state,lesson);
         if(data!==this.last)this.storage.setItem(archiveKey,data);
         this.last=data;
         return true;
