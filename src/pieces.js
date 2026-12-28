@@ -328,11 +328,11 @@
   }
 
   /* ---------- 敌军 ---------- */
-  C.drawEnemy=function(c,m,scene){
+  C.drawEnemy=function(c,m,scene,air){
     const sc=scene||STILL, q=setup(m,sc);
     if(!q)return;
     const {r,wide,id,t,still,kind,boss,info}=q;
-    const x=m.x*P, y=m.y*P;
+    const x=air?.x??m.x*P,y=air?.y??m.y*P,h=air?.h||0;
     // 受击：约 0.1 秒内 1.16×0.86 挤压后回弹。
     const hitAt=sc.damaged&&typeof sc.damaged.get==='function'?sc.damaged.get(id):undefined;
     const age=hitAt===undefined?9:t-hitAt, u=age>=0&&age<.11?age/.11:1;
@@ -340,7 +340,7 @@
     q.flash=u<1?1-u:0;
     const prep=boss&&m.prep>0?clamp(1-m.prep/info.wind,0,1):0;
     const rage=m.rage>0||(boss&&info.skill==='lubu'&&m.hp<=m.max*.5);
-    const moving=!still&&!(m.stun>0);
+    const moving=!air&&!still&&!(m.stun>0);
     const step=Math.abs(Math.sin(m.d*Math.PI));
     const hop=moving?step*(kind==='疾'?2.4:kind==='盾'?1.3:boss?1.6:3):0;
     const tilt=moving?Math.sin(m.d*Math.PI*2)*(kind==='疾'?.1:kind==='盾'?.025:boss?.03:.055):0;
@@ -349,10 +349,10 @@
     c.save();
     c.translate(x+(amp?Math.sin(t*93+id)*amp:0),y+(amp?Math.cos(t*81+id*1.7)*amp:0));
     if(kind==='疾'&&moving)dust(c,m,r,q.hd,id);
-    c.beginPath();c.ellipse(0,r*.62+5,wide*.42*(1-hop*.03),r*.3,0,0,tau);
-    c.fillStyle='rgba(29,40,36,.2)';c.fill();
-    c.save();
-    c.translate(0,-hop);c.rotate(tilt);c.scale(1+.16*kk,1-.14*kk);
+    c.beginPath();c.ellipse(h*.16,r*.62+5+h*.12,wide*.42*(1-hop*.03),r*.3,0,0,tau);
+    c.fillStyle='rgba(29,40,36,'+(.2/(1+h*.016))+')';c.fill();
+    c.translate(0,-h);c.save();
+    c.translate(0,-hop);c.rotate(tilt+h*.005);c.scale(1+.16*kk,1-.14*kk);
     if(prep>0)inkAura(c,q,prep);
     if(rage)rageWisps(c,q);
     piece(c,q);
@@ -474,7 +474,7 @@
       }
       const targets=C.atRisk(s.slots,def.skill,boss.cells);
       for(const i of boss.cells){
-        const {x,y}=xy(C.point(i));
+        const {x,y:base}=xy(C.point(i)),y=base-(sc.lift?.({left:i})||0);
         if(!targets.includes(i)){
           // 已避开：花青虚圈与对勾。
           c.save();c.setLineDash([7,6]);

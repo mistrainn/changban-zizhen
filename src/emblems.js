@@ -26,6 +26,7 @@
     board(game){
       const {s}=game,gate=$('capital');
       const target=C.point(s.path.at(-1));
+      gate.classList.toggle('top-row',target.y===.5);
       gate.style.left=(target.x-.5)*100/C.COLS+'%';
       gate.style.top=(target.y-.5)*100/C.ROWS+'%';
       $('sovereign').textContent=game.ruler.name;

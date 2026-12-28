@@ -3,7 +3,7 @@
   const C=window.Changban;
   const $=id=>document.getElementById(id);
   const palette={朱砂:'#b43322',石青:'#1e5f74',金:'#d49a38',花青:'#236b58',紫:'#6c3b7a',月白:'#f7f0d6',墨:'#1d2824'};
-  let scene=null,game=null,clock=0,low=matchMedia("(prefers-reduced-motion:reduce)").matches,raf=null,last=null,acts=[],index=0;
+  let scene=null,game=null,clock=0,low=matchMedia("(prefers-reduced-motion:reduce)").matches,raf=null,last=null,meters=[],acts=[],index=0;
 
   function cards(){
     const root=$('demoCards');root.replaceChildren();
@@ -28,18 +28,40 @@
     const b=C.forward(a).find(j=>cells.includes(j));
     game.s.open[a]=game.s.open[b]=true;
     game.s.slots[a]=C.token('白',++game.s.id,7);game.s.slots[b]=C.token('起',++game.s.id,7);
-    game.rebuild();
-    const t=game.towers[0];
-    const land=$('land');
-    land.replaceChildren();
-    for(const i of [a,b]){
-      const tile=document.createElement('span');
-      tile.className='piece word awake';
-      tile.dataset.lv='7';
-      tile.style.gridArea=(C.row(i)+1)+' / '+(C.col(i)+1);
-      tile.innerHTML='<span class="letter">'+game.s.slots[i].k+'</span><span class="rank">7星</span>';
-      land.append(tile);
+    // 固定地图中部留出一组混合材质的折角连营，复用正式局的阵型和绘制逻辑。
+    game.s.ground[18]='rock';game.s.ground[64]='';game.s.ground[68]='high';
+    game.s.slots[12]={...C.token('李',++game.s.id,2),stele:true};
+    for(const [i,k,lv] of [[46,'赵',4],[55,'岳',5],[56,'云',2],[65,'飞',3],[68,'弓',4]]){
+      game.s.open[i]=true;game.s.slots[i]=C.token(k,++game.s.id,lv);
     }
+    game.s.open[17]=game.s.open[39]=true;
+    game.rebuild();
+    const t=game.towers.find(u=>u.k==='白起'),plan=C.plaque.layout(game);
+    const land=$('land'),links=$('links');
+    land.replaceChildren();links.replaceChildren();
+    C.plaque.mount($('mounts'),plan);
+    const pair=[];
+    for(const i of [a,b,46,55,56,65,68,17,39,12]){
+      const slot=document.createElement('span'),u=game.s.slots[i],ground=game.s.ground[i];
+      slot.className='slot opened'+(u?.stele?' stele':'');slot.dataset.ground=ground||'';
+      slot.style.gridArea=(C.row(i)+1)+' / '+(C.col(i)+1);
+      C.plaque.decorate(slot,i,plan);
+      slot.innerHTML=ground?'<span class="terrain-base '+ground+'"></span>':'';
+      if(u){
+        const tile=document.createElement('span');
+        tile.className='piece '+(u.stele?'word':u.k==='弓'?'basic':'word awake');
+        tile.dataset.lv=u.lv;
+        tile.innerHTML='<span class="letter">'+u.k+'</span><span class="rank">'+(u.stele?'碑':'★')+u.lv+'</span>';
+        slot.append(tile);
+      }
+      if(i===a||i===b){
+        slot.style.setProperty('--pull-y',i===a?'-.12em':'.12em');
+        slot.style.setProperty('--pull-x','0em');pair.push(slot);
+      }
+      land.append(slot);
+    }
+    meters=game.towers.filter(t=>t.hero).map(t=>C.plaque.seal(links,t,plan));
+    const archer=game.towers.find(t=>t.k==='弓'),hammer=game.towers.find(t=>t.k==='岳云');
     const foes=['卒','疾','盾','医'].map((k,i)=>game.spawn(false,k,4+i*2.1));
     const boss=game.spawn(true);boss.d=17;Object.assign(boss,C.pathAt(game.s.path,boss.d));
     scene=new C.Scene(game,low);clock=0;index=0;
@@ -53,7 +75,13 @@
       game.s.mobs=game.s.mobs.filter(v=>v!==m);
     }
     acts=[
-      [0,()=>canvasEvent('formation',{group:[],newBonds:[],awakened:[t]})],
+      [0,()=>{
+        canvasEvent('formation',{group:[],newBonds:[],awakened:[t]});
+        if(!low){
+          for(const n of meters)n.classList.add('stamping');
+          for(const slot of pair)slot.classList.add('welding');
+        }
+      }],
       [.45,()=>canvasEvent('merge',{a,b,formed:[]})],
       [.75,()=>canvasEvent('attack',{t:fly,targets:[a1,a2,a3],special:true})],
       [1.05,()=>canvasEvent('skill',{t:fly,targets:[a1,a2,a3,a4],skillName:'七进七出',skillStyle:'dash',points:[a1,a2,a3,a4].map(m=>({x:m.x,y:m.y})),ordered:false})],
@@ -70,10 +98,17 @@
         canvasEvent('bossSkill',{boss,skill:'blaze',name:'火烧连营',cells,hitCells:cells});
       }],
       [4.55,()=>canvasEvent('tactic',{targets:[a1,a2,a3,boss],field})],
-      [5.25,()=>canvasEvent('critical',{m:a1,damage:1888})],
-      [5.7,()=>defeat(a1,2)],
-      [6.15,()=>defeat(boss,18)],
-      [6.5,()=>canvasEvent('guard',{})],
+      [5.25,()=>canvasEvent('attack',{t:archer,targets:[boss]})],
+      [5.7,()=>canvasEvent('skill',{t:hammer,targets:[boss],center:boss,skillName:'金锤破阵',skillStyle:'hammer'})],
+      [6.3,()=>canvasEvent('skill',{t:fakeTower('李广','arrow',palette.金,1.5,2.5),targets:[a1],target:a1,skillName:'百步穿杨',skillStyle:'volley'})],
+      [6.95,()=>{
+        const from=[{x:a4.x,y:a4.y}];game.displace(a4,2.5,1);
+        canvasEvent('skill',{t:fakeTower('项羽','smash',palette.朱砂,2.5,6.5),targets:[a4],from,collisions:[],skillName:'力拔山兮',skillStyle:'quake'});
+      }],
+      [7.55,()=>canvasEvent('critical',{m:a1,damage:1888})],
+      [8,()=>defeat(a1,2)],
+      [8.45,()=>defeat(boss,18)],
+      [8.8,()=>canvasEvent('guard',{})],
     ];
     updateState('已载入 · '+field+' · 点击播放');
   }
@@ -81,6 +116,7 @@
   function fire(){
     while(index<acts.length&&acts[index][0]<=clock){
       acts[index++][1]();
+      meters.forEach((node,i)=>node.style.setProperty('--fill',Math.min(100,(index+2*i)*6)+'%'));
       updateState(index+' / '+acts.length+' · '+$('field').value);
     }
   }

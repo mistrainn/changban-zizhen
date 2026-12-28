@@ -25,10 +25,8 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
 #map{z-index:0}
 #residue{z-index:0}
 #mounts{position:absolute;inset:0;z-index:1;pointer-events:none;font-size:var(--p)}
-.camp-base{position:absolute;translate:-50% -50%;width:1.99em;height:.99em}
-.camp-base.vertical{width:.99em;height:1.99em}
 .terrain-base{position:absolute;inset:0;pointer-events:none;z-index:0}
-#land .slot:is(.camped,:has(.terrain-base)) .piece{inset:6% 8% 11%;z-index:1}
+#land .slot:has(.terrain-base) .piece{z-index:1}
 #land .slot:has(.terrain-base) .pad{inset:10%;z-index:1}
 #aim{z-index:1}
 #land{z-index:2;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(9,1fr)}
@@ -89,7 +87,6 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
 .slot.flash .piece{animation:combine .38s ease-out}
 .slot.shoot .piece{animation:shoot .15s ease-out}
 .slot.pressed .piece{animation:paperPress .42s ease-out}
-.bond.stamping{animation:sealPress .36s ease-out}
 .merge-flight{position:fixed;pointer-events:none;z-index:22;width:1em;height:1em;animation:converge .19s ease-in both}
 @keyframes converge{to{translate:var(--tx) var(--ty);scale:.48;opacity:.25}}
 .slot.frozen .piece{filter:saturate(.45) brightness(.85);box-shadow:0 0 0 .035em #7ecbff,inset 0 0 .18em #2178b8cc}
@@ -186,7 +183,7 @@ nav{gap:.5em}
 nav button{border:1px solid var(--line-color);width:2.28em;height:2.28em;border-radius:50%;background:#12332e98}
 nav button svg{width:1.23em;height:1.23em}
 #frame{border-color:#86562c;background:linear-gradient(135deg,#805225,#edc67c 8%,#bd8947 32%,#ffdc94 59%,#c29a5d 80%,#795126);
-  box-shadow:inset 0 0 0 1px #fff3bc,0 .13em 0 #844c28,0 .4em 1.15em #021a1b87}
+  box-shadow:inset 0 0 0 1px #fff3bc,0 calc(var(--p)*.055) #955827,0 calc(var(--p)*.084) #cf9450,0 calc(var(--p)*.16) #613615,0 calc(var(--p)*.18) #342116,calc(var(--p)*.13) calc(var(--p)*.28) calc(var(--p)*.33) #021a1b94}
 #frame:before,#frame:after{content:"";position:absolute;pointer-events:none;inset:-1px;z-index:7;
   --brass:linear-gradient(#a8702d,#ffdf90,#976429);
   background:var(--brass) left top,var(--brass) right top,var(--brass) left bottom,var(--brass) right bottom;
@@ -250,10 +247,6 @@ nav button svg{width:1.23em;height:1.23em}
 .slot.invalid{outline-color:#87544a;background:#ae292738}
 .slot.frozen{background:#4795ad4f}
 #links{position:absolute;inset:0;pointer-events:none;z-index:3;font-size:var(--p)}
-.bond{display:grid;place-items:center;position:absolute;width:.34em;height:.34em;transform:translate(-50%,-50%);background:#9a391a;border:1px solid #ffde92;box-shadow:0 1px 2px #59312194;border-radius:50%}
-.bond:before{content:'将';font:.225em/1 var(--brush);color:#fff3bf}
-.bond i{position:absolute;inset:-.026em;border-radius:50%;background:conic-gradient(#fffbe3 var(--fill,0%),#71340eaa 0);mask:radial-gradient(transparent 52%,#000 56%)}
-.bond.ready{box-shadow:0 0 .16em .03em #fff0a4}
 .piece.hub{box-shadow:0 0 0 .032em #99451d,0 0 0 .052em #ffeec6}
 #sheet{color:var(--ink);touch-action:pan-y}
 #sheet .spec{padding:.9em 0;border-bottom:1px solid var(--stroke)}
@@ -328,8 +321,6 @@ nav button svg{width:1.23em;height:1.23em}
   #land .rank svg{width:.86em;height:.86em}
   #land .piece .letter{font-size:.566em;padding-bottom:.25em}
   #land .piece{border-width:1px}
-  .bond:before{font-size:max(.22em,8px)}
-  .bond{min-height:12px;min-width:12px}
 }
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
@@ -361,7 +352,6 @@ nav button svg{width:1.23em;height:1.23em}
 .slot.supported .piece:before{border-color:#39388d;opacity:1;border-style:dashed}
 .slot.divine .piece:where([data-lv="1"],[data-lv="2"]){box-shadow:0 0 0 .03em #e8ac2e,0 0 .2em #ffffc0,inset 0 .01em .13em #fffcc6}
 .slot.blessed .word.awake:before{border-color:#9f1d0c;opacity:.82}
-.bond.chain{background:#095743;border-color:#98edc3}
 .slot.conduit .word.awake:where([data-lv="1"],[data-lv="2"]){background:linear-gradient(145deg,#fff3b2,#f4b046);border-color:#436445}
 .slot.divine .word.awake:where([data-lv="1"],[data-lv="2"]){background:linear-gradient(140deg,#fff1c5,#f4d2f1 55%,#d1a1df);border-color:#694283;color:#68417b}
 .slot.divine .word.awake:where([data-lv="1"],[data-lv="2"]) .letter{color:#502857}
@@ -369,10 +359,6 @@ nav button svg{width:1.23em;height:1.23em}
 .slot.pressing:not(.locked) .piece{animation:hold .28s .16s ease-out both}
 @keyframes hold{from{scale:1}to{scale:.94}}
 .slot.held .piece{opacity:.39}
-.slot.join-down .rank{left:3.2%;min-width:1.7em;padding-inline:.18em}
-.bond:before{content:attr(data-king)}
-.bond.sealed{filter:grayscale(.85);opacity:.6}
-.bond.ascended{background:#673792;border-color:#fff1b9;box-shadow:0 0 .12em .035em #ffecab}
 .spec .bonus{font-size:.92em;font-weight:600;color:#8d4022;margin:.45em 0 0}
 #lineup{gap:.46em;justify-content:space-between}
 #roster{flex:1 1 0;color:#dfecdc;gap:.35em;min-width:0;align-self:stretch;justify-content:flex-start;font-size:.93em}
@@ -411,8 +397,6 @@ nav button svg{width:1.23em;height:1.23em}
   #undo{padding:.37em}
 }
 
-.bond.chain:before{background:inherit;z-index:1;border-radius:50%;padding:.13em}
-.bond.chain i{z-index:2}
 
 /* 紧凑横屏和竖屏分别用剩余高度扩大手指常用的触点。 */
 @media(max-aspect-ratio:6/5){
@@ -551,10 +535,6 @@ body.quiet *,body.quiet *:before,body.quiet *:after{animation-duration:.01ms!imp
 #threads .silk{stroke-width:3.8px;stroke:#ffe497;stroke-dasharray:13 11;animation:ribbon 1.75s linear infinite}
 @keyframes ribbon{to{stroke-dashoffset:-72}}
 .slot.partner .piece{outline:.043em solid #b7351c;outline-offset:.005em;box-shadow:0 0 0 .075em #ffe1a1,0 0 .17em #cf6b18a6}
-.bond.tied{border-color:#7f240e;outline:max(1px,.022em) solid #ffeda9}
-.bond .knot{position:absolute;z-index:4;bottom:88%;display:grid;place-items:center;width:.295em;height:.31em;background:#b52c1b;border-radius:48% 48% 37% 37%;box-shadow:0 0 0 .015em #ffea8e,0 .01em .02em #5a240b}
-.bond.vertical .knot{left:90%;bottom:auto}
-.knot svg{width:.259em;height:.259em;color:#fff1b1}
 .piece .rise{display:none;position:absolute;right:-.055em;top:-.064em;z-index:2;place-items:center;color:#eeffcd;background:#166856;box-shadow:0 0 0 .014em #fbf0ba;width:.237em;height:.253em;border-radius:.06em .06em .1em .1em}
 .piece .rise svg{width:.206em;height:.206em}
 .rushing .rise{display:grid}
@@ -585,13 +565,6 @@ body.quiet *,body.quiet *:before,body.quiet *:after{animation-iteration-count:1!
 #bench .piece:has(.writ-mark){border-color:#bd6923;outline:1.3px solid #ffdf85;outline-offset:.025em}
 body:not(.quiet) #bench .writ-mark{animation:stamp-in .35s ease-out both}
 @keyframes stamp-in{0%{opacity:0;scale:1.7}70%{opacity:1;scale:.92}100%{scale:1}}
-/* 外圈留给印绶，内圈继续显示真实的武将技能进度。 */
-#links .bond[data-ink]{--ink-rim:#ffdf83;--ink-shadow:#ae6e20;outline:max(1px,.037em) solid var(--ink-rim);outline-offset:.011em;
-  box-shadow:0 0 0 .061em var(--ink-shadow),0 .025em .072em .045em #5539156b}
-#links .bond[data-ink="朱砂"]{--ink-rim:#b22616;--ink-shadow:#ffdd8a}
-#links .bond[data-ink="朱砂"]:before{color:#fff2b8;text-shadow:0 1px 1px #762008}
-#links .bond[data-ink].ready{box-shadow:0 0 0 .061em var(--ink-shadow),0 0 .15em .077em #ffe37c}
-#links .bond[data-ink] i{background:conic-gradient(#fffde9 var(--fill,0%),#4d2d09b8 0)}
 @media(prefers-reduced-motion:reduce){body:not(.quiet) #bench .writ-mark{animation:none}}
 
 /* 古碑在阵中保留石青底签，成将后仍能一眼认出固定字。 */

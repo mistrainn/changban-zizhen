@@ -3,6 +3,7 @@
 const assert = require('assert/strict');
 global.window = global;
 const C = global.Changban = require('../src/rules.js');
+require('../src/plaque.js');
 require('../src/landscape.js');
 require('../src/pieces.js');
 require('../src/ink.js');

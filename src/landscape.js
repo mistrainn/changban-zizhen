@@ -230,6 +230,40 @@
     }
     r.globalCompositeOperation='source-over';
   }
+  // 在整条驿道的轮廓内切出一层立面，弯道和相邻路段共用一道岸线。
+  function embankment(x,r,cv,path,at,T,rnd){
+    const earth=T.key==='guandu',fort=T.key==='hulao';
+    const stone=earth?'#98623d':fort?'#54534c':'#526968';
+    const depth=fort?16:14;
+    for(const [sx,sy,color] of [[6,depth+6,'#221e1a55'],[-5,2,'#fff0c585'],[5,depth,stone]]){
+      rim(r,cv,path,at,color,[[sx,sy]]);
+      if(color===stone){
+        r.globalCompositeOperation='source-atop';
+        const step=earth?5:fort?15:8;
+        for(let y=3;y<H;y+=P){
+          const shade=r.createLinearGradient(0,y,0,y+depth);
+          shade.addColorStop(0,'#ffefba69');shade.addColorStop(.18,'#ffedbd12');shade.addColorStop(1,'#17141397');
+          r.fillStyle=shade;r.fillRect(0,y,W,depth);
+          for(let k=0;k<depth;k+=step){
+            r.fillStyle='#241c1996';r.fillRect(0,y+k,W,1.4);
+            r.fillStyle='#fff2c64d';r.fillRect(0,y+k+1.4,W,1);
+            for(let u=rnd()*24;u<W;u+=earth?9:fort?48:27){
+              const j=u+rnd()*4;
+              r.fillStyle='#19171488';r.fillRect(j,y+k,earth?6:2,earth?1+rnd()*2:step);
+              r.fillStyle='#fff5cd54';r.fillRect(j+2,y+k+2,earth?4:1,earth?1:step-2);
+            }
+          }
+        }
+        // 侧壁窄于北壁，分段刻出向下的斜缝。
+        r.strokeStyle='#1c191773';r.lineWidth=1.6;r.beginPath();
+        for(let y=22;y<H;y+=fort?31:19)for(let u=3;u<W;u+=P){
+          r.moveTo(u,y);r.lineTo(u+6,y+5);
+        }
+        r.stroke();r.globalCompositeOperation='source-over';
+      }
+      x.drawImage(cv,0,0,W,H);
+    }
+  }
   /* 道路凹入纸面：岸外暖白光、岸线、路面纹理、左上内收阴影与右下受光。 */
   function road(c,path,at,T,rnd) {
     const sc=c.canvas.width/W;
@@ -245,11 +279,7 @@
     lg.addColorStop(0,'rgba(255,244,214,.15)');lg.addColorStop(1,'rgba(16,12,8,.16)');
     x.fillStyle=lg;x.fillRect(0,0,W,H);
     PAT[T.key](x,path,at,rnd,T);
-    x.globalCompositeOperation='source-over';
-    rim(r,R.cv,path,at,T.shadow,[[1.2,2.4],[2.8,5.4]]);
-    x.globalCompositeOperation='source-atop';x.drawImage(R.cv,0,0,W,H);
-    rim(r,R.cv,path,at,'rgba(255,247,224,.6)',[[-1.8,-3.2]]);
-    x.drawImage(R.cv,0,0,W,H);
+    embankment(x,r,R.cv,path,at,T,rnd);
     x.globalCompositeOperation='source-over';
     c.drawImage(L.cv,0,0,W,H);
   }

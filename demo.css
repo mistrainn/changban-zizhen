@@ -18,3 +18,13 @@
 .demo-card[data-kind="将"] .piece{border-radius:9% 9% 6% 6%}
 .demo-card[data-kind="影"] .piece{opacity:.58;border-style:dashed}
 @media(max-width:32rem){.demo-cardcase{padding:.5rem}.demo-cardline{gap:.22rem}.demo-card{font-size:.65rem}}
+.demo-stage #mounts,.demo-stage #links{font-size:10cqw}
+.demo-stage #mounts{position:absolute;inset:0;z-index:1;pointer-events:none}
+.demo-stage .slot{position:relative}
+.demo-stage .slot .piece{position:absolute;inset:5% 8% 10%;margin:0}
+.demo-stage .slot .rank{font-family:Georgia,serif}
+.demo-stage #capital{position:absolute;isolation:isolate;top:0;right:0;width:10%;height:calc(100% / 9);font-size:10cqw;z-index:5;pointer-events:none}
+.demo-stage .palace{position:absolute;width:100%}
+.demo-stage #capital b{position:absolute;top:40%;width:100%;text-align:center;font:normal .33em/1 Zhen,serif;color:#fff5c4}
+.demo-stage .demo-rock{position:absolute;left:79.5%;top:8.5%;width:11%;height:14%;z-index:2;filter:drop-shadow(.7cqw 1.1cqw .45cqw #2e281f80)}
+.demo-stage .stele .piece .letter{color:#fff4d2}

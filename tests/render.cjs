@@ -122,3 +122,78 @@ assert.ok(segments>0&&segments<500);
 delete pen.lineTo;
 assert.ok(ctxs.every(c=>!c.depth()));
 console.log('通过 · 会心数字、战中切换低动效、长短笔触采样');
+
+// 用相同的「白」同时拼两组李白和白起，覆盖十字、T、L、单将与完全拆散。
+{
+  const game=new C.Game(572291,()=>{}),s=game.s;
+  s.slots.fill(null);s.ground.fill('');s.ground[55]='high';
+  for(const [i,k,lv] of [[45,'李',5],[54,'李',4],[55,'白',2],[56,'起',3],[65,'起',6],[68,'白',2]]){
+    s.open[i]=true;s.slots[i]=C.token(k,++s.id,lv);
+  }
+  game.rebuild();
+  const check=(directions,corners)=>{
+    const plan=C.plaque.layout(game),root={};
+    assert.equal(plan,C.plaque.layout(game),'重复渲染应复用本轮布局');
+    assert.deepEqual(plan.cells.get(55)?.joins,directions);
+    C.plaque.mount(root,plan);
+    if(!directions){assert.equal(root.innerHTML,'');return;}
+    assert.equal(plan.teams.length,1);
+    assert.equal(plan.teams[0].lift,14);
+    assert.deepEqual(plan.teams[0].loops.map(l=>l.length),[corners]);
+    assert.doesNotMatch(root.innerHTML,/NaN|Infinity|undefined/);
+  };
+  check(['t','r','b','l'],12);
+  assert.equal(game.put(68,55).type,'merge');
+  assert.equal(s.slots[55].lv,3);
+  check(['t','r','b','l'],12);
+  s.frozen[45]=1;game.rebuild();
+  check(['r','b','l'],8);
+  s.frozen[45]=0;game.rebuild();
+  check(['t','r','b','l'],12);
+  assert.equal(game.put(45,68).type,'move');
+  check(['r','b','l'],8);
+  for(const [i,joins,n] of [[54,['r','b'],6],[56,['b'],4],[65,undefined,0]]){
+    s.slots[i]=null;game.rebuild();check(joins,n);
+  }
+  const ring=[11,12,13,23,33,32,31,21];
+  const team=ring.map((left,n)=>({left,right:ring[(n+1)%ring.length]}));
+  const hollow=C.plaque.layout({s,groups:[team]});
+  assert.deepEqual(hollow.teams[0].loops.map(l=>l.length),[4,4],'内孔也要闭合');
+  const edge=C.plaque.layout({s,groups:[[{left:9,right:10}]]});
+  assert.deepEqual(edge.cells.get(9).joins,[],'换行处不能误连');
+}
+console.log('通过 · 十字、T、L、混星、高台、冻结拆营、单字合星与轮廓内孔');
+
+{
+  const game=new C.Game(572291,()=>{}),scene=new C.Scene(game);
+  const first=game.spawn(false,'卒',1),second=game.spawn(false,'盾',2),boss=game.spawn(true);
+  Object.assign(first,{x:3,y:6});Object.assign(second,{x:4,y:2});Object.assign(boss,{x:5,y:2});
+  const original=game.s.mobs.slice(),draw=C.drawEnemy,seen=[];
+  C.drawEnemy=(c,m,sc,air)=>{seen.push({m,air});draw(c,m,sc,air);};
+  try{
+    scene.draw(0);
+    assert.deepEqual(seen.map(v=>v.m),[second,boss,first]);
+    assert.deepEqual(game.s.mobs,original);
+    const t={k:'项羽',x:2,y:2,range:2};
+    scene.event('skill',{t,targets:[first],from:[{x:1,y:4}],collisions:[],skillStyle:'quake',skillName:'力拔山兮'});
+    scene.draw(.19);seen.length=0;scene.draw(0);
+    const airborne=seen.filter(v=>v.m===first);
+    assert.equal(airborne.length,1);
+    assert.equal(airborne[0].air.h,72);
+    assert.equal(airborne[0].air.y,5*96);
+    assert.equal(first.y,6);
+  }finally{C.drawEnemy=draw;}
+  scene.reset(game);
+  const source={x:310,y:390},q={x:310,y:190};
+  scene.add('arrow',source,1,{q,color:'#d49a38'});
+  const f=scene.fx[0];
+  scene.draw(.5);scene.draw(0);
+  assert.equal(f.pose.x,310,'竖直射箭时抛物线不能朝侧面弯');
+  assert.equal(f.pose.y,290);
+  assert.ok(f.pose.h>0);
+  f.t=f.d;scene.draw(0);
+  assert.equal(f.pose.h,0);
+  assert.equal(f.pose.y,q.y);
+  assert.ok(ctxs.every(c=>c.depth()===0));
+}
+console.log('通过 · 兵棋纵深与同排敌将、击飞单次绘制、抛射顶点与着地');

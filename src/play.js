@@ -95,7 +95,8 @@
     return `<span class="piece ${cls}" ${tool?'':'data-lv="'+u.lv+'"'} ${d?'style="--paint:'+d.color+'"':''}>${icon(art,'watermark')}<span class="letter">${k}</span><span class="rank">${rank}</span></span>`;
   }
   function drawGrid(moveResult){
-    const s=game.s;
+    const s=game.s,plan=C.plaque.layout(game);
+    C.plaque.mount($('mounts'),plan);
     for(const [i,b] of slots.entries()){
       const field=i<FIELD,u=s.slots[i],ts=game.byCell[i]||[],road=game.road.has(i);
       b.hidden=b.disabled=road;
@@ -105,8 +106,10 @@
       const ground=C.terrain[s.ground[i]];
       b.dataset.ground=s.ground[i]||'';
       b.classList.toggle('stash',i===STASH);
-      b.classList.toggle('join-down',ts.some(t=>t.vertical&&t.left===i));
-      b.classList.toggle('camped',ts.some(t=>t.camp>1));
+      if(field){
+        b.classList.remove('glint','welding');
+        C.plaque.decorate(b,i,plan);
+      }
       b.classList.toggle('blessed',ts.some(t=>t.bonds.length));
       b.classList.toggle('divine',ts.some(t=>t.awake));
       b.classList.toggle('supported',ts.some(t=>t.advice));
@@ -136,29 +139,27 @@
     set('modeTag',C.stampText(s));
     $('office').classList.toggle('has-trials',!!s.run.trials.length);
     $('links').replaceChildren();
-    $('mounts').replaceChildren();
+    if(scene)scene.plaques=plan;
+    const weld=new Map();
     const awakeBefore=new Set(links.filter(l=>l.t.awake).map(l=>l.t.key));
     links=game.towers.filter(t=>t.hero).map(t=>{
-      const node=document.createElement('span');
-      node.className='bond'+(t.vertical?' vertical':'')+(t.camp>1?' chain':'')+(t.disabled?' sealed':'')+(t.awake?' ascended':'');
-      node.dataset.king=t.awake?'觉':'将';
+      const node=C.plaque.seal($('links'),t,plan);
       const ink=C.seal(C.rank(profile.book.heroes[t.k]));
       if(ink){node.dataset.ink=ink;node.title=t.k+' · '+ink+'印';}
-      node.classList.toggle('tied',!!t.bonds.length);
-      node.style.left=t.x/COLS*100+'%';node.style.top=t.y/ROWS*100+'%';
-      if(t.camp>1){
-        // 每段只连接同一武将的首尾字，共用字使转角与分叉自然相交。
-        const base=document.createElement('span');
-        base.className='camp-base'+(t.vertical?' vertical':'');
-        base.style.left=node.style.left;base.style.top=node.style.top;
-        $('mounts').append(base);
-      }
       if(moveResult&&!pref.quietFX&&(moveResult.formed?.includes(t)||t.awake&&!awakeBefore.has(t.key))){
         node.classList.add('stamping');
+        for(const i of plan.cells.get(t.left)?.group.ids||[]){
+          const sign=i===t.left?-1:i===t.right?1:0;
+          if(sign||!weld.has(i))weld.set(i,{x:t.vertical?0:sign*.12,y:t.vertical?sign*.12:0});
+        }
       }
-      node.innerHTML='<i></i>'+(t.bonds.length?'<b class="knot">'+icon('knot')+'</b>':'');$('links').append(node);
-      return {node,t};
+      return {node,t,ready:t.clock.skill<=0};
     });
+    for(const [i,pull] of weld){
+      slots[i].style.setProperty('--pull-x',pull.x+'em');
+      slots[i].style.setProperty('--pull-y',pull.y+'em');
+      slots[i].classList.add('welding');
+    }
     const count=links.filter(item=>!item.t.disabled).length;
     const awake=game.awakeCount;
     set('stat',`${game.towers.filter(t=>!t.hero&&!t.disabled).length}兵 ${count}将 · ${rosterWord(game.longest)}`);
@@ -321,9 +322,12 @@
     if(label.textContent!==caption)label.textContent=caption;
     $('recruit').style.setProperty('--funds',Math.min(1,s.food/game.cost));
     $('recruit').classList.toggle('dim',s.food<game.cost);
-    for(const {node,t} of links){
+    for(const link of links){
+      const {node,t}=link,ready=t.clock.skill<=0;
+      if(ready&&!link.ready&&!t.disabled)lightPlaque(t);
+      link.ready=ready;
       node.style.setProperty('--fill',Math.max(0,1-t.clock.skill/t.skillCd)*100+'%');
-      node.classList.toggle('ready',t.clock.skill<=0);
+      node.classList.toggle('ready',ready);
       const mark=t.clock.order?'令':t.clock.verse?'诗':t.clock.drunk?'醉':t.awake?'觉':'将';
       if(node.dataset.king!==mark)node.dataset.king=mark;
     }
@@ -335,6 +339,10 @@
     office.dataset.finds=unread;
     office.title=unread?'军府 · '+unread+' 项字谱新发现':'军府 · 备战与山河字谱';
     office.setAttribute('aria-label',office.title);
+  }
+  function lightPlaque(t){
+    if(!scene||scene.reduced)return;
+    for(const i of scene.plaques.cells.get(t.left)?.group.ids||[])slots[i].classList.add('glint');
   }
   function notify(ev,p){
     if(ev==='discovery'){updateDiscoveries();return;}
@@ -366,7 +374,8 @@
       return;
     }
     if(!['hit','heal','snare','echo'].includes(ev))sfx.play(ev,p);
-    if(ev==='attack'&&!scene.reduced){
+    if(ev==='skill')lightPlaque(p.t);
+    if(ev==='attack'&&!scene.reduced&&!p.t.hero){
       const dir=Math.atan2(p.targets[0].y-p.t.y,p.targets[0].x-p.t.x);
       for(const i of new Set([p.t.left,p.t.right])){
         const n=slots[i];if(n.classList.contains('shoot'))continue;
@@ -602,9 +611,11 @@
       n.type='button';n.className='slot';n.dataset.index=i;
       if(i<FIELD){n.style.gridRow=C.row(i)+1;n.style.gridColumn=C.col(i)+1;}
       n.addEventListener('click',e=>{if(!e.detail&&!e.pointerType&&started&&!overlay)clickSlot(i);});
-      n.addEventListener('animationend',e=>{
-        const cls={combine:'flash',bounce:'bounce',shoot:'shoot',paperPress:'pressed'}[e.animationName];if(cls)n.classList.remove(cls);
-      });
+      const finishAnimation=e=>{
+        const cls={combine:'flash',bounce:'bounce',shoot:'shoot',paperPress:'pressed',weld:'welding',glint:'glint'}[e.animationName];if(cls)n.classList.remove(cls);
+      };
+      n.addEventListener('animationend',finishAnimation);
+      n.addEventListener('animationcancel',finishAnimation);
       $(i<FIELD?'land':'bench').append(n);slots.push(n);
     }
     for(const id of ['board','bench']){
