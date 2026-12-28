@@ -1,9 +1,11 @@
 {
-  "ver": "1.1.43",
+  "ver": "1.1.50",
   "importer": "scene",
   "imported": true,
   "uuid": "d1c8b9f4-98b7-4c19-a8ec-14e9f6d9c201",
-  "files": [],
+  "files": [
+    ".json"
+  ],
   "subMetas": {},
   "userData": {}
 }

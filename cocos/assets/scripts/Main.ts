@@ -39,11 +39,17 @@ export class ChangbanMain extends Component {
     private readonly modelListener = (event: GameEvent) => this.onModelEvent(event);
 
     protected onLoad(): void {
-        const snapshot = this.platform.load();
-        this.bindModel(new GameModel(snapshot?.seed ?? Date.now(), snapshot ?? undefined));
-        this.buildUi();
-        this.layout();
-        this.refresh();
+        try {
+            const snapshot = this.platform.load();
+            this.bindModel(new GameModel(snapshot?.state?.seed ?? Date.now(), snapshot ?? undefined));
+            this.buildUi();
+            this.layout();
+            this.refresh();
+        } catch (error) {
+            // 入口初始化失败时给出可见错误，避免玩家只看到黑屏而没有诊断信息。
+            this.showBootError(error);
+            console.error('[字镇山河] Cocos 入口初始化失败', error);
+        }
     }
 
     protected onDestroy(): void {
@@ -120,6 +126,20 @@ export class ChangbanMain extends Component {
         this.model = model;
         this.settled = false;
         this.model.on(this.modelListener);
+    }
+
+    private showBootError(error: unknown): void {
+        const node = new Node('ChangbanBootError');
+        node.addComponent(UITransform).setContentSize(680, 240);
+        node.setPosition(0, 0);
+        const label = node.addComponent(Label);
+        label.string = `字镇山河\n启动失败，请重新构建项目\n${String(error).slice(0, 180)}`;
+        label.fontSize = 20;
+        label.lineHeight = 32;
+        label.color = COLORS.paper;
+        label.horizontalAlign = Label.HorizontalAlign.CENTER;
+        label.verticalAlign = Label.VerticalAlign.CENTER;
+        this.node.addChild(node);
     }
 
     private createLabel(text: string, size: number, color: Color): Label {

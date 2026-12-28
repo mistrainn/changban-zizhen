@@ -27,12 +27,15 @@ const projectTemplate = readJson('cocos/build-templates/wechatgame/project.confi
 const scene = readJson('cocos/assets/main.scene');
 
 assert.equal(project.startScene, 'db://assets/main.scene');
+assert.equal(project.engine, '3.8.8');
 assert.equal(settings.general.orientation.portrait, true);
 assert.equal(gameTemplate.deviceOrientation, 'portrait');
 assert.equal(projectTemplate.compileType, 'game');
 assert.equal(Object.hasOwn(projectTemplate, 'appid'), false, 'AppID must be supplied in Creator build panel');
 assert.equal(scene[2]._children.some((child) => child.__id__ === 5), true, 'scene must retain a camera');
-assert.match(scene[4].__type__, /^[0-9a-zA-Z+/]{22,23}$/);
+const customScriptComponent = scene.find((item) => item.__type__ === '9b3f5kXT59Lh58YayCw2MIB');
+assert.ok(customScriptComponent, 'scene must reference ChangbanMain script');
+assert.match(customScriptComponent.__type__, /^[0-9a-zA-Z+/]{22,23}$/);
 
 const generatedGame = deepMerge({ deviceOrientation: 'landscape', networkTimeout: {} }, gameTemplate);
 const generatedProject = deepMerge({ compileType: 'game', setting: {} }, projectTemplate);
@@ -48,6 +51,10 @@ esbuild.buildSync({
   outfile: bundleOut,
 });
 assert.ok(fs.statSync(bundleOut).size > 100000, 'full rules bundle should be included');
+const legacyRules = fs.readFileSync(path.join(root, 'cocos/assets/scripts/core/LegacyRules.ts'), 'utf8');
+assert.equal(legacyRules.includes('require('), false, 'Cocos rules module must not contain CommonJS require');
+assert.equal(legacyRules.includes('module.exports'), false, 'Cocos rules module must not contain CommonJS module.exports');
+assert.equal(fs.existsSync(path.join(root, 'cocos/assets/scripts/core/LegacyRules.js')), false, 'stale CommonJS rules bundle must be removed');
 fs.unlinkSync(bundleOut);
 console.log('通过 · 微信模板、portrait 配置、场景相机和完整 bundle 构建前检查');
 

@@ -3,5 +3,6 @@ library/
 local/
 build/
 profiles/
+.creator/
 !profiles/project/
 *.log

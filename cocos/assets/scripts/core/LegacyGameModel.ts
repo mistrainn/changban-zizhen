@@ -1,4 +1,7 @@
-import Changban from './LegacyRules';
+// Keep the extension explicit so Creator 3.8's asset bundler resolves the
+// generated ESM JavaScript file instead of searching only for a TypeScript
+// module.
+import Changban from './LegacyRules.js';
 
 export type Phase = 'setup' | 'fight' | 'ended';
 export type CardKind = 'soldier' | 'letter' | 'tool' | 'hero';

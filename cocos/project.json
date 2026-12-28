@@ -3,7 +3,7 @@
   "displayName": "字镇山河 · Cocos 2D",
   "description": "随机无尽拼字塔防的 Cocos Creator 2D 重写版",
   "version": "1.0.0",
-  "engine": "3.8.4",
+  "engine": "3.8.8",
   "packageManager": "npm",
   "startScene": "db://assets/main.scene",
   "splashScreen": {

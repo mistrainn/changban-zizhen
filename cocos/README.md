@@ -1,16 +1,17 @@
 # 字镇山河 · Cocos Creator 2D
 
-这是浏览器版 `字镇山河` 的 Cocos Creator 2D 重写分支。入口场景在 `assets/main.scene`，不依赖外部图集即可运行。Cocos 表现层通过 `LegacyGameModel.ts` 接入浏览器版完整纯规则 bundle。
+这是浏览器版 `字镇山河` 的 Cocos Creator 2D 重写分支。入口场景在 `assets/main.scene`，不依赖外部图集即可运行。Cocos 表现层通过 `LegacyGameModel.ts` 接入浏览器版完整纯规则模块。
 
 - 10 × 9 随机路线沙盘，包含古碑、地形、道路、兵营和留牌位
 - 浏览器版完整地图生成、抽牌、合星、连营、羁绊、觉醒、敌将技能、战法、固定步长战斗和存档校验
 - `progress.js`、`court.js`、`expedition.js` 的军府、国君、战场、点将、天命、军功结算已通过 Cocos 的军府面板接入
 - `sys.localStorage` 自动保存完整战局和军府档案，微信小游戏的分享和震动通过 `PlatformAdapter` 适配
-- `LegacyRules.js` 是生成文件，浏览器规则修改后执行 `npm run sync:cocos-rules`
+- `LegacyRules.ts` 是生成文件，浏览器规则修改后执行 `npm run sync:cocos-rules`。它是无 CommonJS 的 Cocos TypeScript 模块，不能替换成 `require/module` bundle。
+- `LegacyGameModel.ts` 是当前唯一的游戏模型入口。早期的简化模型文件已移除，避免 Creator 同时编译两套规则。
 
 ## 打开和预览
 
-使用 Cocos Creator 3.8.x 打开本目录，点击 `assets/main.scene` 后运行。编辑器会自动编译 `assets/scripts` 下的 TypeScript。
+使用 Cocos Creator 3.8.8 打开本目录，点击 `assets/main.scene` 后运行。编辑器会自动编译 `assets/scripts` 下的 TypeScript。入口 Canvas 已绑定 Main Camera，运行时会把初始化异常显示在画面上，避免只看到黑屏。
 
 ## 微信小游戏
 
