@@ -254,7 +254,7 @@
       const pos=top?0:$('hallBody')?.scrollTop||0;
       const views={home,book:()=>atlas(p,this.section,s),rulers:rulerPage,fields:fieldPage,picks:writPage,trials:trialPage};
       const pure=p.plan.pure&&!['home','book'].includes(tab);
-      const f=this.api.footer();
+      const tip=this.api.tour(tab),f=tip||this.api.footer();
       sheet.className='hall-sheet';
       sheet.innerHTML=`<div class="hall-head"><h2 id="dlgTitle">军府</h2>
         <button class="wallet" data-h="ledger" aria-label="军功簿，可用军功 ${p.merit}">${icon('medal')} 军功 <b>${p.merit}</b>${icon('next')}</button>
@@ -266,9 +266,9 @@
           ${pure?'<div class="pure-lock">纯净局不使用养成效果<button data-h="mode" data-id="0">切回养成</button></div>':''}
           <div class="hall-view" ${pure?'inert':''}>${views[tab](p)}</div>
         </div>
-        <div class="hall-foot">
-          <span role="status" class="${this.message?'active':''}">${this.message||f.tip}</span>
-          <button class="btn green" data-h="apply">${f.label}${icon('next')}</button>
+        <div class="hall-foot${tip?' learning':''}">
+          <span role="status" class="${this.message?'active':''}">${tip?`<b>${tip.step}</b> `:''}${this.message||f.tip}</span>
+          <button class="btn green" ${tip?.next?`data-h="advance" data-id="${tip.next}"`:'data-h="apply"'}>${f.label}${icon('next')}</button>
         </div>`;
       $('hallBody').scrollTop=pos;
       if(top)sheet.querySelector('.hall-tabs [aria-pressed="true"]').focus({preventScroll:true});
@@ -280,6 +280,7 @@
       const body=$('sheet');
       for(const part of body.children)part.inert=true;
       body.insertAdjacentHTML('beforeend',`<div class="inset-dialog"><section role="dialog" aria-label="军府详情" aria-modal="true">
+        ${order&&this.api.practice()?'<div class="try-pay">演练军功 · 不影响正式存档</div>':''}
         ${content}<div><button class="mini-btn" data-h="dismiss">${afford?'取消':'返回'}</button>
         ${afford?'<button class="mini-btn spend" data-h="pay">确认花费 '+order.cost+'</button>':''}</div></section></div>`);
       body.querySelector('[data-h="dismiss"]').focus({preventScroll:true});
@@ -304,7 +305,7 @@
         this.api.commit(!err);
       }else if(this.dialog)return;
       else if(h==='apply'){this.api.apply();return;}
-      else if(h==='tab'){this.tab=id;this.draw(true);return;}
+      else if(h==='tab'||h==='advance'){this.tab=id;this.api.navigate(id);this.draw(true);return;}
       else if(h==='section'){this.section=id;this.draw(true);return;}
       else if(h==='entry'){this.show(entryDetails(p,this.section,id,s));return;}
       else if(h==='ledger'){this.show(ledger(p,s));return;}

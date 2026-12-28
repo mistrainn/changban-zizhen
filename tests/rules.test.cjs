@@ -667,5 +667,6 @@ test('部署时首页、脚本、字体和样式的版本号与包和锁文件�
 });
 
 require('./progression.cjs')(test);
+require('./tutorial.cjs')(test);
 
 console.log('全部通过，共 '+count+' 组。');

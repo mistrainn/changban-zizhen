@@ -1,0 +1,147 @@
+/* 初战。沿用棋盘的纸色、朱印和青绿底。 */
+#sheet:has(.formation-art){width:min(435px,100%);padding:1.75em 1.9em;text-align:center;background:
+  radial-gradient(ellipse at 50% 20%,#fffef6,#f7efd9 57%,#ecdeb9)}
+#sheet:has(.formation-art) h2{color:#164539;font-size:2.55em;letter-spacing:.1em}
+#sheet:has(.formation-art) .btn{padding-inline:.36em}
+#sheet:has(.formation-art) .dialog-actions{margin-top:1.2em}
+#sheet:has(.formation-art) .footlinks{margin-top:1em}
+.intro-goal{max-width:19em;margin:0 auto .67em;font-size:1.06em;color:#3d4331;line-height:1.73;text-wrap:balance}
+.formation-art{position:relative;display:flex;align-items:center;justify-content:center;margin:.58em 0 .78em;gap:.12em;
+  isolation:isolate;font:3.05em/1 var(--brush);color:#6a3814}
+.formation-art:before{content:"";height:6px;position:absolute;width:100%;background:
+  linear-gradient(90deg,transparent,#a0763888 40%,#a0763888 60%,transparent) center/100% 1px no-repeat,
+  linear-gradient(90deg,transparent,#a076383d 35%,#a076383d 65%,transparent);z-index:-1}
+.formation-art span{width:1.34em;aspect-ratio:1;display:grid;place-items:center;border-radius:.17em;position:relative;
+  background:linear-gradient(145deg,#fff8dd,#ffdc8c 65%,#f2ba5d);border:1px solid #96703c;
+  box-shadow:0 .05em #875325,0 .12em .23em #89572045,inset 0 0 0 .065em #ffe8b6,inset 0 0 0 .09em #ba8a47}
+.formation-art i{position:absolute;display:grid;place-items:center;width:1.5em;aspect-ratio:1;font-size:.42em;
+  font-style:normal;rotate:6deg;color:#fff1c9;border-radius:50%;background:#a3321b;border:1px solid #ffefbd;
+  box-shadow:0 0 0 1px #8a381b,0 2px 4px #69331070}
+body:not(.quiet) .formation-art span{animation:pair-in .66s cubic-bezier(.21,.82,.28,1) both}
+.formation-art span+span{--from:.6em}
+body:not(.quiet) .formation-art i{animation:apply-seal .37s .4s ease-out both}
+@keyframes pair-in{from{opacity:0;translate:var(--from,-.6em) 0}}
+@keyframes apply-seal{from{opacity:0;scale:1.8}70%{scale:.92}}
+.learn-entry,.chapter{display:flex;align-items:center;width:100%;gap:.72em;color:var(--tide);text-align:left;
+  border:1px solid #b592567d;border-radius:.49em;background:linear-gradient(90deg,#dcc99c3d,#fffae994);padding:.9em}
+.learn-entry{margin:.98em 0;min-height:44px}
+.learn-entry b{font-weight:650}
+.learn-entry span{color:var(--muted);font-size:.9em;margin-left:auto}
+.learn-entry svg:last-child,.chapter svg:last-child{width:1em}
+.chapter{padding:1.15em 1.22em;margin:.84em 0;gap:1em}
+.chapter span{flex:1;white-space:normal;display:grid;gap:.25em}
+.chapter b{font:1.7em/1.2 var(--brush)}
+.chapter small{font-size:.95em;color:#735e39;line-height:1.6}
+.chapter .symbol:first-child{width:2.4em;height:2.4em;color:#ad431e}
+@media(max-width:370px),(max-height:510px){
+  #sheet:has(.formation-art){padding:1.25em 1.15em}
+  .formation-art{margin:.45em 0 .56em;font-size:2.68em}
+  .chapter{padding:.74em;gap:.82em}
+  .learn-entry{margin:.65em 0;padding:.54em}
+}
+@media(max-height:420px) and (min-width:460px){
+  #sheet:has(.formation-art){width:min(570px,100%);padding:.93em 1.54em}
+  #sheet:has(.formation-art) h2{font-size:2em}
+  .formation-art{float:left;width:32%;margin:.53em .3em .32em 0}
+  .intro-goal{margin:.64em 0 .3em auto;line-height:1.5;font-size:1em;max-width:64%}
+  #sheet:has(.formation-art) .dialog-actions{clear:both;margin:.65em auto .2em}
+  #sheet:has(.formation-art) .footlinks{margin-top:.5em}
+}
+
+/* 直接复用军情区，不在棋盘、兵营或手指上方放文字浮层。 */
+#app.coaching header,#app.coaching #report{visibility:hidden;pointer-events:none}
+#coach{container:teaching / size;position:relative;grid-row:1 / 3;grid-column:2;align-self:stretch;display:flex;flex-direction:column;
+  justify-content:center;min-height:0;gap:.64em;width:100%;min-width:0;margin-bottom:1em;isolation:isolate;
+  padding:1em 1.31em 1.2em;overflow:hidden;background:
+    linear-gradient(135deg,#f9f2dcf7,#f5e6c4f7);border-radius:.7em;
+  box-shadow:inset 0 0 0 1px #fcdf94,inset 0 0 0 4px #6657352a,0 5px 16px #04292147;
+  color:#234a3e;font-size:clamp(13px,calc(.037*var(--rail)),21px);line-height:1.5}
+.coach-top{display:flex;align-items:center;gap:.72em;min-width:0}
+#coachStep{font-size:.89em;background:#9e321f;color:#fff6d7;font-weight:600;letter-spacing:.03em;
+  padding:.19em .56em;white-space:nowrap;line-height:1.4;border-radius:.26em;transform:rotate(-2deg)}
+#coachTitle{font:1.75em/1.11 var(--brush);letter-spacing:.025em;color:#164736}
+#coachSound,#coachExit{min-height:38px;margin:-5px 0}
+#coachSound{margin-left:auto;width:36px;color:#69502e}
+#coachSound svg{width:1.35em}
+#coachExit{color:#7b552a;font-size:.91em;padding:.25em .32em;text-decoration:underline;
+  text-underline-offset:.29em;text-decoration-color:#ad8850a1}
+.coach-copy{display:grid;gap:.56em}
+#coachAction{font-size:1.32em;font-weight:680;color:#932f17;text-wrap:balance}
+#coachReason{color:#4f482f;text-wrap:pretty;line-height:1.65}
+#coachMeter{position:absolute;bottom:0;left:0;width:100%;height:4px;transform-origin:left;background:#ce7c19;transition:transform .23s}
+body:not(.quiet) #coachAction.correcting{animation:retry .3s ease-out}
+@keyframes retry{25%{translate:4px 0}70%{translate:-3px 0}}
+#coachMarks{position:fixed;inset:0;z-index:19;pointer-events:none;width:100%;height:100%;overflow:hidden}
+#coachMarks .rim{stroke:#712e15;fill:none;stroke-width:5px}
+#coachMarks .shimmer{stroke:#ffdd66;fill:#ffd55012;stroke-width:3}
+#coachMarks .mark-later .rim{stroke:#155842;stroke-width:3.4}
+#coachMarks .mark-later .shimmer{stroke:#fff8b7;stroke-width:1.7;fill:#ffdf7733;stroke-dasharray:5 4}
+#coachMarks .beacon{fill:#ffda70;stroke:#8e3010;stroke-width:2;stroke-linejoin:round}
+#coachMarks .route-shadow,#coachMarks .guide-route{fill:none;stroke-linecap:round;stroke-width:4;stroke:#602d19a8}
+#coachMarks .guide-route{stroke-width:2.6;stroke:#fff1a5;stroke-dasharray:4 7}
+body:not(.quiet) #coachMarks .guide-route{animation:travel 1s linear infinite}
+body:not(.quiet) #coachMarks .beacon{animation:point-to .76s ease-in-out infinite alternate}
+body:not(.quiet) #coachMarks .mark-now .shimmer{animation:glint .85s ease-in-out infinite alternate}
+@keyframes travel{to{stroke-dashoffset:-44}}
+@keyframes point-to{to{translate:0 -4px}}
+@keyframes glint{to{stroke:#fff7c6;fill:#ffec6329}}
+@media(min-aspect-ratio:6/5) and (max-height:620px),(min-aspect-ratio:6/5) and (max-width:1010px){
+  #coach{font-size:clamp(11px,calc(.042*var(--rail)),14px);padding:.5em .75em .69em;gap:.37em;margin-bottom:.58em}
+  #coachTitle{font-size:1.48em}
+  #coachSound{width:26px}
+  .coach-top{gap:.46em}
+  .coach-copy{gap:.18em}
+  #coachAction{font-size:1.18em}
+  #coachReason{line-height:1.4}
+}
+@media(max-aspect-ratio:6/5){
+  #app.coaching header,#app.coaching #report{display:none}
+  #coach{flex:none;font-size:clamp(12px,calc(.365*var(--p)),20px);height:calc(3.25*var(--p));min-height:99px;
+    margin:0;gap:.17em;padding:.54em 1em .69em}
+  .coach-top{gap:.63em}
+  #coachTitle{font-size:1.55em}
+  .coach-copy{gap:.14em}
+  #coachAction{font-size:1.26em}
+  #coachReason{line-height:1.42}
+}
+@media(max-aspect-ratio:6/5) and (max-height:720px){
+  #coach{font-size:12px;padding:.22em .74em .38em;min-height:94px;height:calc(3.05*var(--p))}
+  #coachTitle{font-size:1.47em}
+  #coachExit,#coachSound{min-height:34px;margin-block:-4px}
+  #coachAction{font-size:1.19em;line-height:1.33}
+  #coachReason{line-height:1.3}
+  #app.coaching{--p:max(24px,min(calc((var(--w) - 7px)/10.18),calc((var(--h) - 50px)/17.36)));
+    --rail:calc(10.16*var(--p))}
+  #app.coaching .slot{scroll-margin-top:5px}
+}
+.coach-example{display:none}
+@container teaching (min-height:224px){
+  .coach-example{display:flex;gap:.44em;align-items:center;justify-content:center;color:#835027;
+    font:1.8em/1 var(--brush);min-height:2.2em;margin:.43em 0}
+  .coach-example .formation-art{font-size:1.46em;width:100%;margin:0}
+  .coach-example .symbol{width:1.12em;height:1.12em}
+  .coach-example .practice-tile{display:grid;place-items:center;color:#225646;letter-spacing:0;
+    font:1.17em/1 var(--brush);background:linear-gradient(#fffced,#f1dfb3);
+    width:1.46em;height:1.46em;border:1px solid #956c34;border-radius:.18em;box-shadow:0 2.5px #8f6537,
+    inset 0 0 0 .07em #fff8e2,inset 0 0 0 .09em #b68c56}
+  .practice-tile small{font:600 .34em/1 var(--body);color:#fff4cc;padding:.08em .36em;border-radius:2px;background:#1e5a40}
+  .mini-pair{display:grid;gap:.16em;grid-template-columns:1fr 1fr;font-size:.73em}
+  .mini-pair span:last-child{grid-column:2}
+  .mini-pair span:nth-child(2){color:#872915;background:#ffcf6a}
+}
+@container teaching (min-height:290px){
+  .coach-example{margin:.8em 0;font-size:2.06em}
+  .coach-example .formation-art{font-size:1.84em}
+}
+.hall-foot.learning{position:relative;padding-block:.93em;background:linear-gradient(100deg,#fffae7,#eddfba);border-top-color:#a77739}
+.hall-foot.learning>span{color:#3b412e;line-height:1.55}
+.hall-foot.learning>span b,.try-pay{display:inline-block;font-weight:650;color:#fff1ce;background:#99351f;
+  padding:.15em .45em;border-radius:.27em;margin-right:.46em;font-size:.91em;line-height:1.38}
+.try-pay{margin-bottom:.7em}
+#sheet:has(.learning) .entry.heroes:first-of-type,#sheet:has(.learning) .writ-grid button[data-id="李"][aria-pressed=false]{
+  outline:2px solid var(--rust);outline-offset:1px}
+@media(max-width:680px),(max-height:520px){
+  #sheet .hall-foot.learning{padding:.67em .85em;gap:.71em}
+  #sheet .hall-foot.learning .btn{padding-inline:.63em;font-size:1.21em}
+  .hall-foot.learning>span{font-size:.92em;line-height:1.45}
+}
