@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ES2019",
+    "module": "ESNext",
+    "moduleResolution": "Node",
+    "experimentalDecorators": true,
+    "skipLibCheck": true,
+    "strict": false,
+    "allowJs": true
+  },
+  "include": [
+    "assets/scripts/**/*.ts",
+    "assets/scripts/**/*.d.ts"
+  ]
+}

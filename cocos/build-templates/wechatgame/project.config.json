@@ -1,0 +1,16 @@
+{
+  "description": "字镇山河 Cocos Creator 2D 微信小游戏",
+  "compileType": "game",
+  "projectname": "changban-zizhen-cocos",
+  "setting": {
+    "es6": true,
+    "minified": true,
+    "urlCheck": false,
+    "postcss": true,
+    "enhance": true,
+    "coverView": true,
+    "minifyJS": true,
+    "minifyWXML": true,
+    "minifyWXSS": true
+  }
+}

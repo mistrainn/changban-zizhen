@@ -1,5 +1,5 @@
 import { _decorator, Component, Node, Label, Graphics, Color, UITransform, Vec3, view, EventTouch } from 'cc';
-import { BOARD_CELLS, GameEvent, GameModel, GRID_COLS, GRID_ROWS } from './core/GameModel';
+import { BENCH_SIZE, BOARD_CELLS, GameEvent, GameModel, GRID_COLS, GRID_ROWS } from './core/LegacyGameModel';
 import { MiniGamePlatform, PlatformAdapter } from './platform/PlatformAdapter';
 
 const { ccclass } = _decorator;
@@ -26,6 +26,7 @@ export class ChangbanMain extends Component {
     private foodLabel!: Label;
     private timeLabel!: Label;
     private actionLabel!: Label;
+    private militaryPanel: Node | null = null;
     private draggingFrom = -1;
     private selected = -1;
     private cellSize = 48;
@@ -33,6 +34,7 @@ export class ChangbanMain extends Component {
     private boardHeight = GRID_ROWS * 48;
     private saveClock = 0;
     private renderClock = 0;
+    private settled = false;
     private readonly modelListener = (event: GameEvent) => this.onModelEvent(event);
 
     protected onLoad(): void {
@@ -107,12 +109,14 @@ export class ChangbanMain extends Component {
             if (this.model.useTactic()) this.platform.vibrate(false);
             this.refresh();
         });
-        this.createButton('分享战报', 0, -370, () => this.platform.share('字镇山河 · 我在长坂守住了城门'));
+        this.createButton('军府', -180, -370, () => this.toggleMilitaryPanel());
+        this.createButton('分享战报', 180, -370, () => this.platform.share('字镇山河 · 我在长坂守住了城门'));
     }
 
     private bindModel(model: GameModel): void {
         if (this.model) this.model.off(this.modelListener);
         this.model = model;
+        this.settled = false;
         this.model.on(this.modelListener);
     }
 
@@ -181,15 +185,16 @@ export class ChangbanMain extends Component {
                 g.stroke();
             }
         }
-        // 敌军行军路线，保持与原版「弯道守线」的识别方式。
+        // 直接绘制规则层生成的路线，保证随机地图与命中格一致。
         g.strokeColor = COLORS.road;
         g.lineWidth = Math.max(8, this.cellSize * 0.18);
-        g.moveTo(-halfW, halfH - this.cellSize * 0.5);
-        g.lineTo(-halfW + this.cellSize * 2, halfH - this.cellSize * 0.5);
-        g.lineTo(-halfW + this.cellSize * 2, halfH - this.cellSize * 3.5);
-        g.lineTo(halfW - this.cellSize * 2, halfH - this.cellSize * 3.5);
-        g.lineTo(halfW - this.cellSize * 2, -halfH + this.cellSize * 1.5);
-        g.lineTo(halfW, -halfH + this.cellSize * 1.5);
+        const path = this.model.state.path ?? [];
+        path.forEach((cell: number, index: number) => {
+            const px = -halfW + (cell % GRID_COLS + 0.5) * this.cellSize;
+            const py = halfH - (Math.floor(cell / GRID_COLS) + 0.5) * this.cellSize;
+            if (index === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+        });
         g.stroke();
         this.drawCards(g);
         this.drawEnemies(g);
@@ -278,7 +283,10 @@ export class ChangbanMain extends Component {
         const halfW = this.boardWidth / 2;
         const halfH = this.boardHeight / 2;
         if (x < -halfW || x > halfW || y > halfH || y < -halfH - this.cellSize) return -1;
-        if (y < -halfH) return GRID_COLS * GRID_ROWS + Math.floor((x + halfW) / this.cellSize);
+        if (y < -halfH) {
+            const bench = Math.floor((x + halfW) / this.cellSize);
+            return bench >= 0 && bench < BENCH_SIZE ? GRID_COLS * GRID_ROWS + bench : -1;
+        }
         const col = Math.floor((x + halfW) / this.cellSize);
         const row = Math.floor((halfH - y) / this.cellSize);
         return row * GRID_COLS + col;
@@ -286,19 +294,102 @@ export class ChangbanMain extends Component {
 
     private onModelEvent(event: GameEvent): void {
         if (event.type === 'kill') this.platform.vibrate(true);
-        if (event.type === 'end') this.status.string = '城门失守 · 可重新开始一局';
+        if (event.type === 'end') {
+            if (!this.settled) {
+                this.model.settle();
+                this.settled = true;
+                this.platform.save(this.model.snapshot());
+            }
+            this.status.string = '城门失守 · 军功已结算 · 可重新开始一局';
+        }
     }
 
     private refresh(): void {
         if (!this.model) return;
         const phaseText = this.model.phase === 'setup' ? '布阵中' : this.model.phase === 'fight' ? '坚守中' : '战局结束';
-        this.status.string = `${phaseText} · 击破 ${this.model.kills} · 城门 ${this.model.life}/5`;
+        this.status.string = `${phaseText} · 击破 ${this.model.kills} · 城门 ${this.model.life}/${this.model.lifeMax}`;
         this.foodLabel.string = `桃 ${this.model.food}`;
         this.timeLabel.string = `${Math.floor(this.model.time / 60).toString().padStart(2, '0')}:${Math.floor(this.model.time % 60).toString().padStart(2, '0')}`;
         this.actionLabel.string = this.model.phase === 'setup'
             ? `兵营换牌 ${this.model.recruitCost} 桃 · 拖动牌到沙盘 · 相同字牌可升星`
             : `落石 ${this.model.tacticCooldown > 0 ? `${this.model.tacticCooldown.toFixed(1)} 秒` : '就绪'} · 敌军 ${this.model.enemies.length}`;
         this.drawBoard();
+    }
+
+    private toggleMilitaryPanel(): void {
+        if (this.militaryPanel) {
+            this.militaryPanel.destroy();
+            this.militaryPanel = null;
+            return;
+        }
+        const summary = this.model.militarySummary();
+        const panel = new Node('MilitaryPanel');
+        const transform = panel.addComponent(UITransform);
+        transform.setContentSize(640, 520);
+        panel.setPosition(0, 20);
+        const bg = panel.addComponent(Graphics);
+        bg.fillColor = new Color(20, 48, 43, 246);
+        bg.roundRect(-320, -260, 640, 520, 18);
+        bg.fill();
+        this.node.addChild(panel);
+        this.militaryPanel = panel;
+
+        this.createPanelLabel(panel, '军府 · 山河字谱', 24, COLORS.gold, 0, 205);
+        this.createPanelLabel(panel,
+            `军功 ${summary.merit} · 累计 ${summary.earned}\n国君 ${summary.ruler} Lv.${summary.rulerLevel} · 战场 ${summary.field} Lv.${summary.fieldLevel}\n名将 ${summary.heroes} · 羁绊 ${summary.bonds} · 觉醒 ${summary.awake} · 敌将 ${summary.bosses}`,
+            16, COLORS.paper, 0, 105);
+        this.createPanelLabel(panel, '可操作项目会在军功足够时生效，购买与装备沿用浏览器版校验。', 13, COLORS.paper, 0, 25);
+        this.createPanelButton(panel, '购买李煜', -205, -70, () => this.militaryAction(() => this.model.purchaseRuler('shu')));
+        this.createPanelButton(panel, '装备李煜', -68, -70, () => this.militaryAction(() => this.model.equipRuler('shu')));
+        this.createPanelButton(panel, '购买官渡', 68, -70, () => this.militaryAction(() => this.model.purchaseField('官渡')));
+        this.createPanelButton(panel, '装备官渡', 205, -70, () => this.militaryAction(() => this.model.equipField('官渡')));
+        this.createPanelButton(panel, '解锁急鼓', -137, -145, () => this.militaryAction(() => this.model.equipTrial('haste')));
+        this.createPanelButton(panel, '关闭', 137, -145, () => this.toggleMilitaryPanel());
+    }
+
+    private createPanelLabel(parent: Node, text: string, size: number, color: Color, x: number, y: number): Label {
+        const node = new Node(`PanelLabel:${text.slice(0, 5)}`);
+        node.addComponent(UITransform).setContentSize(580, size * 3 + 16);
+        const label = node.addComponent(Label);
+        label.string = text;
+        label.fontSize = size;
+        label.lineHeight = size + 8;
+        label.color = color;
+        label.horizontalAlign = Label.HorizontalAlign.CENTER;
+        label.verticalAlign = Label.VerticalAlign.CENTER;
+        node.setPosition(x, y);
+        parent.addChild(node);
+        return label;
+    }
+
+    private createPanelButton(parent: Node, text: string, x: number, y: number, action: () => void): Node {
+        const node = new Node(`PanelButton:${text}`);
+        node.addComponent(UITransform).setContentSize(122, 42);
+        node.setPosition(x, y);
+        const graphics = node.addComponent(Graphics);
+        graphics.fillColor = COLORS.vermilion;
+        graphics.roundRect(-61, -21, 122, 42, 9);
+        graphics.fill();
+        const label = node.addComponent(Label);
+        label.string = text;
+        label.fontSize = 14;
+        label.color = COLORS.paper;
+        label.horizontalAlign = Label.HorizontalAlign.CENTER;
+        label.verticalAlign = Label.VerticalAlign.CENTER;
+        node.on(Node.EventType.TOUCH_END, action, this);
+        parent.addChild(node);
+        return node;
+    }
+
+    private militaryAction(action: () => string): void {
+        const message = action();
+        this.status.string = message || '军府操作已生效';
+        this.platform.save(this.model.snapshot());
+        if (this.militaryPanel) {
+            this.militaryPanel.destroy();
+            this.militaryPanel = null;
+        }
+        this.toggleMilitaryPanel();
     }
 }
 

@@ -4,7 +4,9 @@
   "private": true,
   "description": "字镇山河 · 随机无尽拼字塔防",
   "scripts": {
-    "test": "node tests/rules.test.cjs && node tests/render.cjs && node tests/demo.cjs",
+    "test": "node tests/rules.test.cjs && node tests/render.cjs && node tests/demo.cjs && node tests/cocos.cjs && node tests/cocos-game.cjs",
+    "test:cocos": "node tests/cocos.cjs && node tests/cocos-game.cjs",
+    "sync:cocos-rules": "node scripts/sync-cocos-rules.cjs",
     "soak": "node tests/soak.cjs",
     "balance": "node tests/balance.cjs",
     "preview": "wrangler dev",
