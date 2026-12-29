@@ -41,7 +41,7 @@ function trial(seed,profile){
         scene.draw(.08);scene.draw(.09);frames+=2;
       };
     }
-    scene.tempo=[1,3,5][at/60%3];
+    scene.tempo=[1,2,3][at/60%3];
     scene.reduced=at%300===240;
     scene.draw(.1);frames++;
     assert.deepEqual(state,loaded.state,'渲染改变战局');
@@ -52,7 +52,7 @@ function trial(seed,profile){
       g.tick=function(){
         C.Game.prototype.tick.call(this);
         resumed.tick();
-        if(!--left||!this.active){
+        if(!--left||this.s.phase!=='fight'){
           assert.deepEqual(resumed.s,state,'续局分叉 '+at+'s');
           resumes++;
           delete this.tick;

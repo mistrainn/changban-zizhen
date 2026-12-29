@@ -14,17 +14,17 @@
   ];
   const draw={button:'recruit',title:'补充兵营',action:'花 20 桃，点「换五张」',why:'击破敌军赚桃子。换牌越来越贵，先用好手牌。'};
   const chain={from:93,to:26,card:'起',title:'竖排连营',aim:'「白」下方的新格',why:'上姓下名也成将。两将共用一个「白」。'};
-  const march={button:'primary',title:'守住城门',action:'点「开战」，拦住敌军',why:'连营伤害 ×1.28，「诗剑双绝」让两人无视护甲。'};
-  const wait={button:'speed',title:'战法蓄力',action:'可点 3× 加快战斗',why:'武将自动放技能。落石就绪时，会暂停等你出手。'};
-  const cast={button:'tactic',title:'释放战法',action:'点亮起的「落石」',why:'战斗已暂停。落石可击溃最靠前的 7 名普通敌人。'};
+  const march={button:'primary',title:'守住城门',action:'点「迎敌」，守住第一波',why:'整备不限时。迎敌后可调阵，破波领桃再整备。'};
+  const wait={button:'speed',title:'战法蓄力',action:'武将自动出招，可点 3× 加速',why:'迎敌不停表。拖牌自动缓时，松手恢复倍速。'};
+  const cast={button:'primary',title:'释放战法',action:'点「落石」清敌',why:'落石击溃最前的 7 名普通敌人。错过也能自动破波。'};
   const pages=['book','rulers','fields','picks','trials','home'];
   const hallStep=key=>pages.includes(key)?'hall/'+key:'';
   const hallPage=step=>pages.find(key=>hallStep(key)===step);
   // 用棋盘推导下一步，刷新、撤销或取消选中都不依赖另外保存的步数。
   function task(s){
-    if(s.seed!==seed||s.field!=='虎牢关'||!s.run||s.phase==='ended')return null;
+    if(s.seed!==seed||s.field!=='虎牢关'||!s.run||s.phase==='ended'||s.wave!==1||s.carry)return null;
     let item,index;
-    if(s.phase==='setup'){
+    if(s.phase==='prep'){
       if(!s.draws){
         index=moves.findIndex(m=>s.slots[m.from]);
         if(index<0){index=5;item=draw;}
@@ -36,10 +36,8 @@
       if(!item||(item.card&&s.slots[item.from]?.k!==item.card)||(item===draw&&s.food<20))return null;
     }else{
       index=8;
-      // 点过落石后仍暂停，冷却刚好回满。用战场配置判断，避免依赖首轮蓄力时长。
-      if(s.tactic===C.tacticFor(s.field,s.run.fieldLevel).cd){
-        return {index,done:true,button:'primary',title:'初战入门',action:'点「继续」，自由布阵',why:'长按牌看详情。守满 60 秒可换图结算，失守自动结算。'};
-      }
+      // 首战起始冷却为 16 秒。施放后不再限制操作，清波时也会自动结束教学。
+      if(s.tactic>16)return null;
       item=s.tactic||!s.mobs.length?wait:cast;
     }
     return {...item,index};
@@ -54,9 +52,9 @@
   }
   function accepts(t,id){
     if(!t)return true;
-    if(id==='sound')return true;
+    if(id==='sound'||id==='menu')return true;
     if(id==='undo')return t.index<8;
-    if(t.button==='speed')return id==='primary'||id==='speed';
+    if(t.index===8)return id==='primary'||id==='speed'||id==='recruit';
     return t.button===id;
   }
   // 重温军府时用相同开局跑完一战。演练档从不接收正式档案，也不能向正式档案结算。
@@ -68,8 +66,9 @@
     }
     if(!game.start())throw Error('演练未能开战');
     let castOnce=false;
-    while(game.active&&game.s.time<600){
-      if(!castOnce&&task(game.s)?.button==='tactic')castOnce=game.useTactic();
+    while(game.active&&game.s.time<1200){
+      if(game.s.phase==='prep'&&!game.start())throw Error('演练未能迎敌');
+      if(!castOnce&&game.s.tactic===0)castOnce=game.useTactic();
       game.tick();
     }
     const receipt=C.settle(profile,game.s);

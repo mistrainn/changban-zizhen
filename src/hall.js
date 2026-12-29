@@ -125,7 +125,7 @@
 
   function atlas(p,section,s){
     const q=C.mastery(p),book=p.book,view=book[section];
-    const extra=s.phase==='fight'&&!p.history.includes(s.seed)?C.firstFinds(p,s.run.log):null;
+    const extra=(s.phase==='fight'||s.phase==='prep'&&s.wave>1)&&!p.history.includes(s.seed)?C.firstFinds(p,s.run.log):null;
     const open=key=>`<button data-h="section" data-id="${key}" aria-pressed="${section===key}">${C.titles[key]} <small>${count(book[key])}/${C.volumes[key].length}</small></button>`;
     const seen=C.seenGlyphs(p,s);
     const known=n=>!!book.heroes[n]||extra?.heroes.includes(n);
@@ -187,7 +187,7 @@
         <p><strong>${known.skillName}</strong>　${known.desc}</p>
         <p>每局出战得 20 熟练，每次击破再加 1 点。同名武将合并计算。</p>
         <p class="seal-guide"><b>${seal(lv)?'已佩'+seal(lv)+'印':'印绶牌面'}</b>　三阶亮淡金印，五阶换朱砂印。只改变成将后的字环和牌角。</p>`;
-      if(s.phase==='fight'&&C.has(s.run.log.heroes,n))body+='<p>本局已击破 '+s.run.log.heroes[n]+' 人，尚未结算。</p>';
+      if((s.phase==='fight'||s.phase==='prep'&&s.wave>1)&&C.has(s.run.log.heroes,n))body+='<p>本局已击破 '+s.run.log.heroes[n]+' 人，尚未结算。</p>';
     }else if(k==='bonds'){
       const b=C.bonds.find(v=>v.name===n);
       body=`<div class="duo">${b.a} ${icon('knot')} ${b.b}</div><p>${b.desc}。</p>`;
@@ -211,7 +211,7 @@
 
   function ledger(p,s){
     let live='';
-    if(s.phase==='fight'&&!p.history.includes(s.seed)){
+    if((s.phase==='fight'||s.phase==='prep'&&s.wave>1)&&!p.history.includes(s.seed)){
       const bill=C.estimate(p,s);
       const wait=Math.max(0,Math.ceil(C.retireAt-s.time));
       const parts=Object.entries(bill.parts).map(([k,n])=>`<span>${C.baseLabels[k]} <b>+${n}</b></span>`).join('');

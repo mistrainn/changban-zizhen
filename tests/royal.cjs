@@ -11,7 +11,7 @@ function arena(id,lv,field='虎牢关'){
   const s=C.fresh(907565,profile);
   s.path=[0,1,2,3,4,5,6,7,8,9,19,29,39,49,59,69,79,89,88,87,86,85,84,83,82,81,80];
   s.open=Array.from({length:FIELD},(_,i)=>!s.path.includes(i));
-  s.slots.fill(null);s.ground.fill('');s.phase='fight';s.bossAt=s.spawnIn=999;
+  s.slots.fill(null);s.ground.fill('');s.phase='fight';
   assert.ok(C.validate(s));
   const g=new Game(1,()=>{},s);
   const place=(i,text,lv=1)=>{
@@ -83,9 +83,9 @@ module.exports=test=>{
       for(const t of g.towers){close(t.base.cd/t.cd,lv>=3?1.25:1);close(t.range,t.base.range+(lv>=3?.4:0));}
       const saved=new Game(2,()=>{},clone(s));
       assert.equal(saved.awakeCount,g.awakeCount);
-      s.frozen[13]=3;g.rebuild();
+      s.hexes[13]={skill:'sima',left:3};g.rebuild();
       assert.equal(g.longest,1);assert.equal(g.awakeCount,0);close(g.towers[0].cd,g.towers[0].base.cd);
-      s.frozen[13]=0;g.rebuild();g.put(13,18);
+      s.hexes[13]=null;g.rebuild();g.put(13,18);
       assert.equal(g.longest,1);assert.equal(g.awakeCount,0);
       place(2,'李');assert.equal(g.longest,2);assert.equal(g.awakeCount,0);
     }
@@ -171,7 +171,7 @@ module.exports=test=>{
     for(const lv of [2,3,4,5]){
       const {g,s,place,profile}=arena('wuhou',lv);
       place(11,'李白');place(15,'赵云');
-      s.frozen[15]=4;g.rebuild();
+      s.hexes[15]={skill:'sima',left:4};g.rebuild();
       const boss=g.spawn(true,null,3);
       assert.equal(g.useTactic(),true);
       assert.equal(s.tactic,39*(lv>=3?.75:1));

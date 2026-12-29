@@ -2,7 +2,7 @@
 (function(root){
   'use strict';
   const common=typeof module!=='undefined'&&module.exports;
-  const C=common?{...require('./field.js'),...require('./war.js')}:root.Changban;
+  const C=common?{...require('./field.js'),...require('./war.js'),...require('./camps.js')}:root.Changban;
   const {point,dist2,pathAt,near,feat}=C;
   const alive=m=>m.hp>0;
   const inside=(a,b,r)=>dist2(a,b)<=r*r;
@@ -279,7 +279,7 @@
     },
     杜甫({g,t,p}){
       const s=g.s;
-      if(s.frozen.some(Boolean)){s.frozen.fill(0);g.pendingRefresh=true;}
+      if(C.thaw(s))g.pendingRefresh=true;
       p.targets=[];
       for(const ally of g.towers){
         if(t.awake&&!ally.def.support)ally.clock.rapid=Math.max(ally.clock.rapid,3);

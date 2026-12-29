@@ -202,7 +202,7 @@
       if(t.disabled||!t.hero)return;
       if(t.k==='韩信'){
         if(!this.mineSpace(t))return;
-      }else if(!list.length&&!(t.k==='杜甫'&&this.s.frozen.some(Boolean)))return;
+      }else if(!list.length&&!(t.k==='杜甫'&&this.s.hexes.some(C.isFrost)))return;
       C.cast(this,t,list);
     }
     addZone(z){
@@ -311,7 +311,7 @@
               if(scope.length)break;
             }
           }
-          if(scope.length||t.k==='韩信'||t.k==='杜甫'&&s.frozen.some(Boolean))this.castSkill(t,scope);
+          if(scope.length||t.k==='韩信'||t.k==='杜甫'&&s.hexes.some(C.isFrost))this.castSkill(t,scope);
         }
         if(!c.wait)this.attack(t,cast?this.targets(t):list);
       }

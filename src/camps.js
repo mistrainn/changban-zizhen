@@ -1,4 +1,4 @@
-/* 只依赖当前阵位，不把临时加成累乘进存档。改变任一字、冻结与解冻都重新计算。 */
+/* 只依赖当前阵位，不把临时加成累乘进存档。改变任一字、破阵与恢复都重新计算。 */
 (function(root) {
   'use strict';
   const common=typeof module!=='undefined'&&module.exports;
@@ -76,12 +76,12 @@
     let longest=0;
     const seen=new Set(),groups=[];
     for(const t of towers) {
-      if(!t.hero||t.disabled||seen.has(t))continue;
+      if(!t.hero||t.disabled||t.isolated||seen.has(t))continue;
       const team=[t];seen.add(t);
       for(let q=0;q<team.length;q++){
         const h=team[q];
         for(const i of [h.left,h.right])for(const u of byCell[i]){
-          if(u.hero&&!u.disabled&&!seen.has(u)){seen.add(u);team.push(u);}
+          if(u.hero&&!u.disabled&&!u.isolated&&!seen.has(u)){seen.add(u);team.push(u);}
         }
       }
       const mult=1.28**(team.length-1);
@@ -89,12 +89,15 @@
       longest=Math.max(longest,team.length);
       for(const v of team){
         v.camp=team.length;v.mult=mult;v.damage*=mult;
-        const ends=[v.left,v.right];
-        v.hubs=ends.filter(i=>new Set(byCell[i].filter(u=>u.hero&&!u.disabled).map(u=>u.k)).size>=2);
-        if(v.hubs.some(i=>slots[i].lv>=hubStar)||ends.every(i=>slots[i].lv===MAX_STAR)){
-          v.awake=awakening(v);
-          v.skillCd*=.8;
-        }
+      }
+    }
+    // 失联只切断倍率和羁绊，武将仍在原地攻击；压星按当前有效星级判定觉醒。
+    for(const v of towers)if(v.hero&&!v.disabled){
+      const ends=[v.left,v.right];
+      v.hubs=ends.filter(i=>new Set(byCell[i].filter(u=>u.hero&&!u.disabled).map(u=>u.k)).size>=2);
+      if(v.hubs.some(i=>slots[i].lv>=hubStar)||ends.every(i=>slots[i].lv===MAX_STAR)){
+        v.awake=awakening(v);
+        v.skillCd*=.8;
       }
     }
     return {groups,longest};
@@ -123,10 +126,12 @@
     return [...edges.values()];
   }
   function evaluate(towers,byCell,slots,path,state={},terms={}) {
-    const {ground=[],frozen=[],field}=state;
+    const {ground=[],hexes=[],field}=state;
     const live=new Set(),buffs=[],advisors=[];
     for(const t of towers) {
-      t.disabled=!!(frozen[t.left]||frozen[t.right]);
+      const a=hexes[t.left]?.skill,b=hexes[t.right]?.skill;
+      t.disabled=a==='sima'||b==='sima'||a==='blaze'||b==='blaze';
+      t.isolated=a==='riot'||b==='riot';
       t.bonds=[];t.hubs=[];t.camp=1;t.mult=1;t.vsBoss=field==='虎牢关'?1.25:1;
       t.ground=[...new Set([ground[t.left],ground[t.right]].filter(Boolean))];
       if(terms.join&&t.ground.some(k=>k==='high'||k==='focus')){
@@ -135,13 +140,13 @@
       if(t.ground.includes('high'))t.range+=.65;
       if(t.ground.includes('focus')){t.cd/=field==='八卦阵'?2:1.35;t.skillCd/=1.2;}
       if(t.disabled)continue;
-      if(t.hero)live.add(t.k);
+      if(t.hero&&!t.isolated)live.add(t.k);
       if(t.def.style==='advisor')advisors.push(t);
     }
     const camps=components(towers,byCell,slots,terms.hubStar||HUB_STAR);
     for(const bond of bonds){
       if(!live.has(bond.a)||!live.has(bond.b))continue;
-      const half=towers.filter(t=>!t.disabled&&(t.k===bond.a||t.k===bond.b));
+      const half=towers.filter(t=>!t.disabled&&!t.isolated&&(t.k===bond.a||t.k===bond.b));
       buffs.push({bond,from:half.find(t=>t.k===bond.a),to:half.find(t=>t.k===bond.b)});
       for(const t of half){t.bonds.push(bond);bond.apply(t);}
     }
@@ -192,39 +197,44 @@
     return items;
   }
 
-  // 拆阵技能锁定的是地格。移动或合并到别处能保住原牌。
+  // 干扰跟随地格；实体牌的身份、位置和真实星级只由玩家操作改变。
+  const hexDefs={
+    blaze:{name:'火笼',seconds:6,desc:'暂停出战与连营'},
+    howl:{name:'震慑',seconds:7,desc:'暂时压星，合星仍按原星级'},
+    riot:{name:'失联',seconds:6,desc:'连营倍率与羁绊暂失，仍可攻击'},
+    sima:{name:'霜封',seconds:4.5,desc:'暂停出战，春雨或定军可提前解除'}
+  };
+  function effectiveLevel(u,hex){
+    return hex?.skill==='howl'?Math.max(1,u.lv-(u.lv>=6?2:1)):u.lv;
+  }
+  function isFrost(h){return h?.skill==='sima';}
+  function thaw(s){
+    let changed=false;
+    for(let i=0;i<FIELD;i++)if(isFrost(s.hexes[i])){s.hexes[i]=null;changed=true;}
+    return changed;
+  }
   function targetCells(game,skill) {
-    const active=game.byCell.flatMap((ts,i)=>ts.some(t=>!t.disabled)&&(skill==='sima'||!game.s.slots[i]?.stele)?[i]:[]);
+    if(!F.has(hexDefs,skill))return [];
+    const s=game.s;
+    const active=game.byCell.flatMap((ts,i)=>ts.some(t=>!t.disabled)&&!s.slots[i]?.stele?[i]:[]);
     const cells=shuffle(active,()=>game.traffic());
     if(skill==='blaze'){
-      const rank=i=>game.byCell[i].length*10+game.s.slots[i].lv;
+      const rank=i=>game.byCell[i].filter(t=>t.hero&&!t.disabled).length*10+s.slots[i].lv;
       return cells.sort((a,b)=>rank(b)-rank(a)).slice(0,1);
     }
-    if(skill==='riot')return cells.slice(0,4);
-    if(skill==='howl'){
-      const high=cells.filter(i=>game.s.slots[i].lv>1);
-      return high.slice(0,Math.min(4,Math.ceil(high.length/2)));
-    }
-    return skill==='sima'?cells.slice(0,2):[];
+    if(skill==='howl')return cells.filter(i=>s.slots[i].lv>1).sort((a,b)=>s.slots[b].lv-s.slots[a].lv).slice(0,4);
+    if(skill==='riot')return cells.sort((a,b)=>game.byCell[b].length-game.byCell[a].length).slice(0,4);
+    return cells.slice(0,2);
   }
-  // 预警跟踪地格。目标换走后，界面与结算都对同一批仍会受损的牌作判断。
   function atRisk(slots,skill,targets) {
-    const occupied=targets.filter(i=>slots[i]&&(skill==='sima'||!slots[i].stele)&&(skill!=='howl'||slots[i].lv>1));
-    return skill==='riot'&&occupied.length<2?[]:occupied;
+    return targets.filter(i=>slots[i]&&(skill==='sima'||!slots[i].stele)&&(skill!=='howl'||slots[i].lv>1));
   }
   function disrupt(game,skill,targets) {
-    const s=game.s,cells=atRisk(s.slots,skill,targets);
-    if(skill==='blaze'){
-      for(const i of cells)s.slots[i]=null;
-    }else if(skill==='riot'&&cells.length>1){
-      const cards=cells.map(i=>s.slots[i]);
-      cells.forEach((i,n)=>s.slots[i]=cards[(n+1)%cells.length]);
-    }else if(skill==='howl'){
-      for(const i of cells)s.slots[i].lv=Math.max(1,s.slots[i].lv-1);
-    }else if(skill==='sima'){
-      for(const i of targets)s.frozen[i]=4.5;
-    }else return;
-    game.refreshField();
+    const def=hexDefs[skill],s=game.s;
+    if(!def)return;
+    const cells=atRisk(s.slots,skill,targets);
+    for(const i of cells)s.hexes[i]={skill,left:def.seconds};
+    if(cells.length)game.refreshField();
   }
   function useTactic(game) {
     const s=game.s,def=game.terms.tactic;
@@ -235,7 +245,7 @@
     if(s.field==='官渡'){
       for(const m of targets)game.burn(m,4,m.max*(m.k==='将'?.14:.75)/4,true);
     }else if(s.field==='八卦阵'){
-      s.frozen.fill(0);
+      thaw(s);
       for(const m of targets){
         if(m.k==='将'&&m.prep){m.prep=0;m.cells=[];m.bossCd=game.bossDelay(game.bossDef(m));}
         m.rage=0;m.stun=Math.max(game.duration(m,3),m.stun);
@@ -261,7 +271,7 @@
     }
     game.emit('tactic',{targets,name:def.name,field:s.field});return true;
   }
-  const camps={HUB_STAR,terrain,battlefields,generate,evaluate,attackRate,furyBonus,bonuses,targetCells,atRisk,disrupt,useTactic,bonds,awakening};
+  const camps={HUB_STAR,terrain,battlefields,generate,evaluate,attackRate,furyBonus,bonuses,hexDefs,effectiveLevel,isFrost,thaw,targetCells,atRisk,disrupt,useTactic,bonds,awakening};
   if(common)module.exports=camps;
   else Object.assign(root.Changban,camps);
 })(globalThis);

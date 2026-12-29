@@ -146,9 +146,9 @@ console.log('通过 · 会心数字、战中切换低动效、长短笔触采样
   assert.equal(game.put(68,55).type,'merge');
   assert.equal(s.slots[55].lv,3);
   check(['t','r','b','l'],12);
-  s.frozen[45]=1;game.rebuild();
+  s.hexes[45]={skill:'sima',left:1};game.rebuild();
   check(['r','b','l'],8);
-  s.frozen[45]=0;game.rebuild();
+  s.hexes[45]=null;game.rebuild();
   check(['t','r','b','l'],12);
   assert.equal(game.put(45,68).type,'move');
   check(['r','b','l'],8);

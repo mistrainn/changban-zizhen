@@ -18,7 +18,7 @@ function grid(seed=77,p=C.newProfile(),emit=()=>{}){
   s.open=Array.from({length:FIELD},(_,i)=>!s.path.includes(i));
   s.slots=Array(SIZE).fill(null);
   s.ground.fill('');
-  s.phase='fight';s.bossAt=s.spawnIn=999;
+  s.phase='fight';
   assert.ok(C.validate(s));
   return new Game(1,emit,s);
 }
@@ -47,9 +47,9 @@ module.exports=test=>{
     const p=C.newProfile(),g=grid(),s=g.s;
     row(g,'赵云');row(g,'赵云',21);
     g.probe(11,31);assert.deepEqual(s.run.log,C.emptyLog());
-    g.put(11,31);s.frozen[21]=2;g.rebuild();
+    g.put(11,31);s.hexes[21]={skill:'sima',left:2};g.rebuild();
     g.tick();assert.deepEqual(s.run.log,C.emptyLog());
-    s.frozen.fill(0);g.put(31,11);g.tick();
+    s.hexes.fill(null);g.put(31,11);g.tick();
     g.put(11,31);g.tick();g.put(31,11);g.tick();
     assert.deepEqual(s.run.log.heroes,{赵云:0});
     assert.equal(C.settle(p,s),null);
@@ -364,6 +364,7 @@ module.exports=test=>{
       a.start();b.start();
       let i=0;
       while(a.active&&i<60*900){
+        if(a.s.phase==='prep'){assert.ok(a.start());assert.ok(b.start());}
         if(i%60===0){
           assert.equal(a.recruit(),b.recruit());assert.equal(a.useTactic(),b.useTactic());
           assert.deepEqual(strip(b.s),a.s);

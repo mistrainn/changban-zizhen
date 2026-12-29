@@ -195,7 +195,7 @@ function run(seed,plan,limit=1800,snapshot,profile='base'){
   const account=makeProfile(profile);
   const tag=typeof profile==='string'?profile:'custom';
   const metrics={seed,plan,moves:0,leaks:0,spells:0,threats:0,breaks:0,peak:0,chain:0,heroes:0,awakens:0,
-    profile:tag,first:{},samples:[],bosses:[],pickHits:0,pickBatches:0,drawn:0,skills:0,perks:{},refund:0,trained:0,refreshed:0,ordersUsed:0,royalSeconds:0};
+    profile:tag,waves:[],first:{},samples:[],bosses:[],pickHits:0,pickBatches:0,drawn:0,skills:0,perks:{},refund:0,trained:0,refreshed:0,ordersUsed:0,royalSeconds:0};
   const picks=account&&!account.plan.pure?account.plan.picks:[];
   const g=new C.Game(seed,(event,p)=>{
     if(event==='guard')metrics.first.guard=Math.round(g.s.time);
@@ -217,6 +217,8 @@ function run(seed,plan,limit=1800,snapshot,profile='base'){
     }
     if(event==='warning'&&p.cells.length)metrics.threats++;
     if(event==='bossSkill'&&p.cells.length)metrics.breaks++;
+    if(event==='waveClear')metrics.waves.push({wave:p.wave.n,name:p.wave.name,seconds:+p.duration.toFixed(2),
+      boss:p.wave.boss?.name,reward:p.reward,life:g.s.life,draws:g.s.draws,food:g.s.food});
     if(event==='boss')metrics.bosses.push(g.bossDef(p.mob).name);
   },null,account);
   const s=g.s,bot=player(g,plan,metrics);
@@ -244,7 +246,8 @@ function run(seed,plan,limit=1800,snapshot,profile='base'){
   bot.arrange();
   if(!g.start())throw Error('无法开战 '+seed);
   for(let f=0;g.active&&f<limit/STEP;f++){
-    if(f%30===0)bot.defend();
+    if(f%30===0||s.phase==='prep')bot.defend();
+    if(s.phase==='prep'&&!g.start())throw Error('无法迎敌 '+seed+' 第 '+s.wave+' 波');
     if(f%60===0)check(f/60);
     g.tick();
   }

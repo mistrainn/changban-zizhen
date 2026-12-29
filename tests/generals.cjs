@@ -16,7 +16,7 @@ function field(name,awake=false,profile=null,nearLane=0){
   s.path=[0,1,2,3,4,5,6,7,8,9,19,29,39,49,59,69,79,89,88,87,86,85,84,83,82,81,80];
   if(nearLane===2)s.path=[20,21,22,23,24,25,26,27,28,29,39,49,59,69,79,89,88,87,86,85,84,83,82,81,80];
   s.open=Array.from({length:FIELD},(_,i)=>!s.path.includes(i));
-  s.phase='fight';s.bossAt=s.spawnIn=1e6;
+  s.phase='fight';
   const card=(i,k,lv=1)=>s.slots[i]=token(k,++s.id,lv);
   function place(k,i=12,lv=1){for(let j=0;j<k.length;j++)card(i+j,k[j],lv);}
   place(name,12,awake?7:1);
@@ -372,8 +372,8 @@ module.exports=test=>{
       const m=mob(3),h=mob(2,'医');
       m.hp=3e5;strike([m]);const hp=m.hp;
       h.pulse=0;g.march(STEP);close(m.hp-hp,m.max*.08*.65);close(C.marchSpeed(s,m),m.speed*.8);
-      s.frozen[62]=4;a.clock.skill=b.clock.skill=5;s.tactic=7;g.rebuild();
-      cast();close(a.clock.skill,2.5);close(b.clock.skill,2.5);assert.ok(!s.frozen.some(Boolean));
+      s.hexes[62]={skill:'sima',left:4};a.clock.skill=b.clock.skill=5;s.tactic=7;g.rebuild();
+      cast();close(a.clock.skill,2.5);close(b.clock.skill,2.5);assert.ok(!s.hexes.some(Boolean));
       assert.equal(a.clock.verse,true);assert.equal(!!b.clock.verse,awake);
       close(s.tactic,awake?4:7);close(get('弓').clock.rapid,awake?3:0);
       for(const power of [1.25,1]){
@@ -433,7 +433,7 @@ module.exports=test=>{
     assert.ok(letters.has('白')&&letters.has('李')&&letters.size>=8);
     assert.ok(!C.fresh(392508).slots.some(u=>u?.stele));
   });
-  test('古碑可连营、合星、拓印与冻结。移走、换位、焚毁、冲散和降星均不能带走古碑',()=>{
+  test('古碑可连营、合星、拓印与冻结。换位、火笼、失联和压星均不能带走古碑',()=>{
     const g=new Game(1),s=g.s,i=s.slots.findIndex(u=>u?.stele);
     assert.ok(i>=0);const {id,k}=s.slots[i];
     const give=(key,lv=1)=>s.slots[FIELD]=token(key,++s.id,lv);
@@ -449,12 +449,13 @@ module.exports=test=>{
     give('影',2);assert.equal(g.put(FIELD,i).type,'copy');
     assert.equal(s.slots[FIELD].k,k);assert.equal(s.slots[FIELD].stele,undefined);
     assert.equal(g.put(FIELD,i).type,'merge');assert.equal(s.slots[i].lv,3);assert.equal(g.awakeCount,2);
+    assert.ok(g.start());
     for(const skill of ['blaze','riot','howl']){
       assert.ok(!C.targetCells(g,skill).includes(i));
       C.disrupt(g,skill,[i,i+1]);
       assert.deepEqual(s.slots[i],{id,k,lv:3,stele:true});
     }
-    C.disrupt(g,'sima',[i]);assert.equal(g.longest,0);assert.equal(s.frozen[i],4.5);
+    C.disrupt(g,'sima',[i]);assert.equal(g.longest,0);assert.equal(s.hexes[i].left,4.5);
     const copy=clone(s);assert.ok(C.validate(copy));const again=new Game(123,()=>{},copy);
     assert.equal(again.s.slots[i].id,id);assert.ok(again.probe(i,FIELD).error);
     copy.slots[i].lv=1;assert.ok(!C.validate(copy));

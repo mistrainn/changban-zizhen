@@ -133,7 +133,7 @@
     return Object.keys(p.book.awake).every(n=>p.book.heroes[n]);
   }
 
-  // 仅在战斗帧采样；预览、暂停试摆、撤销和冻结中的名字都不会增加出战。
+  // 仅在战斗帧采样；预览、整备试摆、撤销和冻结中的名字都不会增加出战。
   function noteFormation(game){
     const log=game.s.run?.log;
     const s=game.s;
@@ -160,7 +160,7 @@
   const baseLabels={time:'坚守',boss:'击退敌将',camp:'最长连营',awake:'觉醒名将'};
   const retireAt=60;
   function estimate(p,s){
-    if(!s.run||s.phase==='setup')return null;
+    if(!s.run||s.phase==='prep'&&s.wave===1)return null;
     const {trials,log}=s.run,finds=firstFinds(p,log);
     const parts={time:Math.floor((s.time+1e-7)/10),boss:4*s.defeated,
       camp:4*Math.max(0,(s.peakCamp||0)-1),awake:8*Object.keys(log.awake).length};
@@ -172,7 +172,7 @@
   }
   // 同一地图种子的战局只可入账一次。导入旧进度、刷新战报和并行打开存档都不应叠加奖励。
   function settle(p,s,retreat=false){
-    if(!s.run||s.phase!=='ended'&&!(retreat&&s.phase==='fight'&&s.time+1e-7>=retireAt))return null;
+    if(!s.run||s.phase!=='ended'&&!(retreat&&s.time+1e-7>=retireAt))return null;
     if(p.history.includes(s.seed))return null;
     const bill=estimate(p,s),start=mastery(p),up=[],unlocked=[];
     const {log,trials:ids}=s.run,seconds=Math.floor(s.time+1e-7);

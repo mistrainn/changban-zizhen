@@ -77,7 +77,7 @@
   }
   function seal(root,t,plan){
     const node=document.createElement('span'),part=plan.cells.get(t.left);
-    node.className='bond'+(t.vertical?' vertical':'')+(t.disabled?' sealed':'')+(t.awake?' ascended':'')+(t.bonds.length?' tied':'');
+    node.className='bond'+(t.vertical?' vertical':'')+(t.disabled?' sealed':t.isolated?' isolated':'')+(t.awake?' ascended':'')+(t.bonds.length?' tied':'');
     node.dataset.king=t.awake?'觉':'将';
     node.style.left=t.x/C.COLS*100+'%';
     node.style.top=(t.y-(part?.group.lift||0)/P)/C.ROWS*100+'%';

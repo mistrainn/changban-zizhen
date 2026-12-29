@@ -93,7 +93,7 @@
         this.damaged.clear();
         this.impact=this.shake=0;
       }
-      // 设置页和暂停期间也要刷新已有的天气、战痕与受击帧。
+      // 设置页和整备拍也要刷新已有的天气、战痕与受击帧。
       this.draw(0);
     }
     reset(game) {
