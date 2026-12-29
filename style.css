@@ -1,4 +1,4 @@
-@font-face{font-family:Zhen;src:url('assets/brush.woff2?v=1.8.0-fix') format('woff2');font-display:swap;font-weight:100 1000}
+@font-face{font-family:Zhen;src:url('assets/brush.woff2?v=1.8.1') format('woff2');font-display:swap;font-weight:100 1000}
 :root{
   --ink:#21332c;--tide:#18564b;--rust:#a33020;--brown:#80582d;--muted:#736b59;
   --paper:#f5efdc;--stroke:#9d86585e;--gold:#c59643;
@@ -37,7 +37,7 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
 #land .slot:has(.terrain-base) .piece{z-index:1}
 #land .slot:has(.terrain-base) .pad{inset:10%;z-index:1}
 #aim{z-index:1}
-#land{z-index:2;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(9,1fr)}
+#land{z-index:2;container:battlefield / inline-size;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(9,1fr)}
 #battle{z-index:4}
 #signal{position:relative;flex:1;min-width:0}
 #signal:has(#notice:not([hidden])) #hint{visibility:hidden}
@@ -76,7 +76,11 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
 .piece.word{--paint:#865617;--face:#f7dfaa;border-color:#9a6b31}
 .piece.word .letter{color:#936327}
 .word .rank{color:#ffefbf;background:#967442}
-.word .rank:before{content:'待';font:600 .91em/1 var(--body);margin-right:.16em}
+.word .rank:before{content:'待';font:600 .82em/1 var(--body);margin-right:.12em}
+#bench .rank{font:700 clamp(10px,.232em,16px)/1 var(--body);font-variant-numeric:tabular-nums;
+  padding:.08em .24em;min-width:1.93em;bottom:1%;color:#fffbeb;text-shadow:0 1px 1px #21181499}
+#bench .rank svg{width:.78em;height:.78em}
+#bench .tool .rank{font-size:clamp(9px,.207em,15px)}
 .word.awake:where([data-lv="1"],[data-lv="2"]){--paint:#703e12;--face:#f9ce67;background:linear-gradient(165deg,#fff0b7,#f7cd69 58%,#efb847);border-color:#754610;box-shadow:0 .038em 0 -.001em #b47328,0 .057em 0 -.005em #69380c,0 .093em .068em #5538134a,inset 0 .016em #fff7bb,inset 0 -.024em .029em #89531347}
 .word.awake:where([data-lv="1"],[data-lv="2"]) .letter{color:#512409}
 .word.awake .rank{background:#803813}
@@ -86,10 +90,16 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
 #bench .piece{inset:2.5% 3.5% 7.5%}
 .slot.picked,.slot.target{z-index:5}
 .slot.picked .piece{translate:0 -.04em;box-shadow:0 0 0 .037em #f9edac,0 0 0 .071em #b4351c,0 .1em .095em #4b1c0c4f}
-.slot.target,.slot.mergeable{outline:.038em solid var(--tide);outline-offset:-.035em;border-radius:.1em;background:#a2cf9175}
-#bench .slot.mergeable,#bench .slot.target{outline-offset:-.016em}
-.slot.mergeable:after{content:"";position:absolute;right:.22em;top:.22em;width:.19em;height:.19em;border-radius:50%;background:#75d4a0;box-shadow:.34em 0 #75d4a0;z-index:7;opacity:.9}
-.slot.target{outline-color:#b23820;background:#efbd617a}
+/* 静置时仅标兵营中的场上对子，选中后才圈出真实目标。 */
+#bench .slot.field-pair:after{content:'合';position:absolute;right:-.04em;top:-.12em;z-index:4;pointer-events:none;
+  font:650 clamp(10px,.227em,16px)/1 var(--body);color:#fff5d3;padding:.18em .21em;
+  border-radius:45%;background:#18614a;box-shadow:0 0 0 1px #e8ce8b,0 1px 3px #30201166}
+.slot.mergeable:not(.target):after{content:'';position:absolute;inset:.012em;pointer-events:none;z-index:5;
+  border:max(2px,.045em) dashed #087658;border-radius:.13em;box-shadow:0 0 0 1px #fff6cb,inset 0 0 0 1px #fff6cb;
+  animation:merge-rim 1.35s ease-in-out infinite}
+@keyframes merge-rim{50%{box-shadow:0 0 0 1px #fff6cb,0 0 .13em .04em #1c8a65bf,inset 0 0 0 1px #fff6cb}}
+#bench .slot.target{outline-offset:-.016em}
+.slot.target{border-radius:.1em;background:#efbd617a}
 .slot.bounce .piece{animation:bounce .25s ease-out}
 .slot.flash .piece{animation:combine .38s ease-out}
 .slot.shoot .piece{animation:shoot .15s ease-out}
@@ -169,7 +179,7 @@ noscript{position:fixed;inset:0;display:grid;place-items:center;z-index:56;backg
 }
 body{position:relative;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;isolation:isolate;touch-action:manipulation;overflow:hidden;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  font:500 var(--f)/1.45 var(--body);color:var(--light);background:url("assets/shanhe.svg?v=1.8.0-fix") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 25%,#23534a,#103936 61%,#082828)}
+  font:500 var(--f)/1.45 var(--body);color:var(--light);background:url("assets/shanhe.svg?v=1.8.1") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 25%,#23534a,#103936 61%,#082828)}
 .noise{opacity:.055;mix-blend-mode:screen}
 button:focus-visible{outline-color:#f6c569}
 header,nav,.brand,.metrics,.cap,.actions,.supplies,#lineup,.minor{display:flex;align-items:center}
@@ -207,7 +217,6 @@ nav button svg{width:1.23em;height:1.23em}
 #recruit:not(.dim){background:linear-gradient(170deg,#f6d48e,#e4ad56)}
 #primary.red{background:linear-gradient(170deg,#c34c29,#9f301d)}
 .btn:not(.dim):active{filter:brightness(1.06)}
-.slot.mergeable{outline-color:#51c397}
 .slot.picked .piece{box-shadow:0 0 0 .037em #fff8c4,0 0 0 .075em #ad3624,0 .09em .1em #47220e6b}
 .slot.target{outline:.061em solid #137158;outline-offset:-.055em;z-index:12}
 .slot.invalid{outline-color:#87544a;background:#ae292738}
@@ -235,8 +244,6 @@ nav button svg{width:1.23em;height:1.23em}
   #sheet{padding:1.5em 1.35em}
 }
 @media(max-width:912px), (max-height:540px){
-  #land .rank{font-size:clamp(7px,.209em,10px);bottom:0;padding:.06em .23em .09em}
-  #land .rank svg{width:.86em;height:.86em}
   #land .piece .letter{font-size:.566em;padding-bottom:.25em}
   #land .piece{border-width:1px}
 }
@@ -414,16 +421,13 @@ body.quiet *,body.quiet *:before,body.quiet *:after{animation-duration:.01ms!imp
 #threads .silk{stroke-width:3.8px;stroke:#ffe497;stroke-dasharray:13 11;animation:ribbon 1.75s linear infinite}
 @keyframes ribbon{to{stroke-dashoffset:-72}}
 .slot.partner .piece{outline:.043em solid #b7351c;outline-offset:.005em;box-shadow:0 0 0 .075em #ffe1a1,0 0 .17em #cf6b18a6}
-.piece .rise{display:none;position:absolute;right:-.055em;top:-.064em;z-index:2;place-items:center;color:#eeffcd;background:#166856;box-shadow:0 0 0 .014em #fbf0ba;width:.237em;height:.253em;border-radius:.06em .06em .1em .1em}
-.piece .rise svg{width:.206em;height:.206em}
-.rushing .rise{display:grid}
 .slot.blessed .word.awake:before{border-color:#ae2c16;opacity:1;border-width:max(1px,.021em)}
 .slot.supported .piece:before{border-color:#664192}
-.slot.divine .word.awake:after{content:'';position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,transparent 40%,#fffde773 50%,transparent 60%) 140% 0/350% 100%;animation:glint 4.6s linear infinite}
-@keyframes glint{0%,60%{background-position:140% 0}98%,100%{background-position:-40% 0}}
+.slot.divine .word.awake:after{content:'';position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,transparent 40%,#fffde773 50%,transparent 60%) 140% 0/350% 100%;animation:gold-sheen 4.6s linear infinite}
+@keyframes gold-sheen{0%,60%{background-position:140% 0}98%,100%{background-position:-40% 0}}
 #hint{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tactic.available{border-color:#ffdf86;background:linear-gradient(#ffeaa6,#eeb453);box-shadow:inset 0 0 0 1px #bd822f,0 0 .85em #f2c26430}
-#tactic.available:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 40%,#fffadc91 50%,transparent 60%) 140% 0/350% 100%;animation:glint 3.2s linear infinite}
+#tactic.available:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 40%,#fffadc91 50%,transparent 60%) 140% 0/350% 100%;animation:gold-sheen 3.2s linear infinite}
 #tactic.urgent{background:linear-gradient(#ca4923,#952415);border-color:#ffea80;color:#fff4bc;box-shadow:0 0 0 2px #eb9033,inset 0 0 0 1px #eb7d22;animation:call 1s ease-in-out infinite}
 #tactic.urgent b{color:white}
 #tactic.urgent #fieldName{font-weight:700;color:#ffeb92}
@@ -431,7 +435,7 @@ body.quiet *,body.quiet *:before,body.quiet *:after{animation-duration:.01ms!imp
 #tactic.urgent svg{animation:callIcon .88s ease-in-out infinite}
 @keyframes call{50%{box-shadow:0 0 0 3px #e48a24,0 0 1.2em .19em #fb931385,inset 0 0 .48em #ffb31f}}
 @keyframes callIcon{50%{scale:1.14;rotate:-13deg}}
-@media(prefers-reduced-motion:reduce){#capital .crest,#capital.critical #hearts,#tactic.urgent,#tactic.urgent svg,#tactic.available:after,.slot.divine .word.awake:after,.rushing .rise svg,#threads .silk{animation:none}}
+@media(prefers-reduced-motion:reduce){#capital .crest,#capital.critical #hearts,#tactic.urgent,#tactic.urgent svg,#tactic.available:after,.slot.divine .word.awake:after,#threads .silk{animation:none}}
 body.quiet *,body.quiet *:before,body.quiet *:after{animation-iteration-count:1!important}
 
 /* 只给本次征兵实际命中的牌盖印，留牌位右上角仍留给「留」。 */
@@ -448,7 +452,7 @@ body:not(.quiet) #bench .writ-mark{animation:stamp-in .35s ease-out both}
 
 /* 古碑在阵中保留石青底签，成将后仍能一眼认出固定字。 */
 #land .stele .word .rank{background:#174c47;color:#fff2be;letter-spacing:.04em}
-#land .stele .word .rank:before{content:'碑';font:650 1em/1 var(--body);margin-right:.14em}
+#land .stele .word .rank:before{content:'碑';font:650 .82em/1 var(--body);margin-right:.12em}
 #land .stele .rank svg{display:none}
 #land .slot[data-seal]{--seal-ink:#fff4a9;--seal-deep:#8b5016}
 #land .slot[data-seal="朱砂"]{--seal-ink:#b12518;--seal-deep:#fff4ba}
@@ -527,7 +531,6 @@ body:not(.quiet) #bench .writ-mark{animation:stamp-in .35s ease-out both}
   conic-gradient(var(--hex-edge) calc(var(--left,1)*1turn),#2a170f 0)}
 .hex small{position:absolute;bottom:-.06em;right:50%;transform:translateX(50%);font:bold 1.1em/1.04 var(--body);
   padding:0 .12em .03em;border-radius:.22em;box-shadow:0 0 0 1px var(--hex-edge);color:#fff6cd;background:#49152c}
-#land .slot[data-hex] .piece .letter{padding:0 0 .1em;font-size:.49em}
 #links .bond.disrupted{display:none}
 .hex small:empty,#land .slot:has(.hex small:not(:empty)) .rank{display:none}
 #capital.peril .palace{animation:peril .78s ease-in-out infinite}

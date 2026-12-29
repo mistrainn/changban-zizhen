@@ -2,7 +2,7 @@
 (function(C){
   'use strict';
   const {Game,Scene,Effects,FIELD,SIZE,COLS,ROWS,PACK,STASH,SHADOW,STEP,TOOL,VERSION,soldiers,basics,bosses,foes,partners,
-    mergeable,clone}=C;
+    clone}=C;
   const T=C.tutorial;
   const $=id=>document.getElementById(id);
   const icon=(id,extra='')=>`<svg class="symbol ${extra}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
@@ -63,7 +63,7 @@
   let selected=-1,selectedId=null,drag=null,previewIndex=-1,noticeTimer;
   let undo=[],changed=false,lastFocus=null,pressedInDialog=false;
   const seen=new Set();
-  let links=[],holdTimer;
+  let links=[],holdTimer,warnedCells;
   let urgent='',lastDanger=-Infinity,grace=0,dangerGrace=0,auto=pref.auto,chainLeft=0,waveHUD;
   // 一波险情只减速一次。离开危险八秒后，下波敌军重新给出反应时间。
   const battleTempo=()=>game.s.phase==='fight'?C.battleRate(pref.speed,{
@@ -192,12 +192,18 @@
   }
   function drawMarks() {
     const s=game.s,u=s.slots[selected],step=currentTask();
+    warnedCells=game.telegraph?.cells;
+    const targets=game.mergeTargets(selected);
     for(const [i,b] of slots.entries()){
       b.classList.toggle('picked',i===selected);
       b.classList.toggle('held',i===selected&&!!drag?.moved);
       const highlight=!step||step.to===i;
-      const staticPair=!u&&!!s.slots[i]&&s.slots.some((v,j)=>j!==i&&mergeable(s.slots[i],v));
-      b.classList.toggle('mergeable',highlight&&((!!u&&i!==selected&&mergeable(u,s.slots[i]))||staticPair));
+      const pair=!u&&!step&&i>=FIELD&&game.mergeTargets(i).some(j=>j<FIELD);
+      b.classList.toggle('field-pair',pair);
+      const match=highlight&&targets.includes(i);
+      b.classList.toggle('mergeable',match);
+      if(pair||match)b.setAttribute('aria-description',pair?'场上有可合星的牌':'可在此合星');
+      else if(!s.hexes[i])b.removeAttribute('aria-description');
       b.classList.toggle('diggable',highlight&&u?.k===TOOL&&!s.open[i]&&game.onLand(i));
       b.setAttribute('aria-pressed',String(i===selected));
     }
@@ -270,6 +276,7 @@
   function updateHUD(){
     teach();
     const s=game.s;
+    if(warnedCells!==game.telegraph?.cells)drawMarks();
     if(s.life!==hpPrev){hpPrev=s.life;emblems.health(game);}
     if(emblems.refresh(selected))updateHint();
     if(s.food!==foodPrev){
@@ -311,13 +318,12 @@
   function updateDiscoveries(){
     const s=game.s,unread=C.inProgress(s)&&!replayed?C.totalFinds(C.firstFinds(profile,s.run.log)):0;
     const office=$('office');
-    const affordable=cost=>cost!==null&&cost<=profile.merit;
-    const upgrade=affordable(C.priceFor(profile,'slots'))||['rulers','fields'].some(kind=>
-      Object.keys(profile[kind]).some(id=>affordable(C.priceFor(profile,kind,id))));
-    office.classList.toggle('upgrade',upgrade&&!unread);
+    const unlock=C.pendingUnlocks(profile,s).length>0;
+    office.classList.toggle('has-unlock',unlock&&!unread);
     office.classList.toggle('new-find',unread>0);
     office.dataset.finds=unread;
-    office.title=unread?'军府 · '+unread+' 项字谱新发现':upgrade?'军府 · 军功可用，前往解锁或升级':'军府 · 备战与山河字谱';
+    const info=[unread?unread+' 项字谱新发现':'',unlock?'有新内容可解锁':''].filter(Boolean);
+    office.title='军府 · '+(info.join('，')||'备战与山河字谱');
     office.setAttribute('aria-label',office.title);
   }
   function lightPlaque(t){
@@ -720,6 +726,7 @@
     const merit=top?`<button class="first-merit" data-do="first-merit" aria-controls="battle-rank">
       ${icon('flag')}<span>本局首功</span><b>${top.name}</b><strong>${battleNumber(top.damage)}</strong><span>会心 ${top.crits}</span>${icon('next')}</button>`:'';
     const next=lessonReport?'学用军府':'前往军府';
+    const unlocking=C.pendingUnlocks(profile,s).length>0;
     const subtitle=practice?'演练已推演到失守，军功只供本次练习。':
       lessonReport?'首战军功已到账。去军府看看能解锁什么。':
       record?'本局刷新了破波纪录！':game.ruler.name+'体力耗尽，城门失守。';
@@ -734,7 +741,7 @@
       </div>
       ${warPanel(s)}
       <div class="dialog-actions settle-next">
-        <button class="btn green" data-do="hall" ${lessonReport?'data-focus':''}>${next}${lessonReport?icon('next'):''}</button>
+        <button class="btn green ${unlocking?'has-unlock':''}" data-do="hall" ${lessonReport?'data-focus':''}>${next}${lessonReport?icon('next'):''}</button>
         ${practice?button('leave','退出演练'):`<button ${lessonReport?'':'data-focus'} class="btn ${lessonReport?'':'red'}" data-do="fresh">${icon('shuffle')}再战</button>`}
       </div>
       ${practice?'':'<div class="footlinks"><button data-do="lessons">新手教程</button><button data-do="guide">玩法兵书</button><button data-do="export">导出全档</button></div>'}`);
@@ -772,11 +779,12 @@
   }
   const hall=new C.Hall({profile:()=>profile,state:()=>game.s,apply:applyPlan,footer:hallFooter,
     practice:()=>!!practice,
+    viewed:()=>{updateDiscoveries();save();},
     tour:tab=>T.hallPage(lesson)?C.lessons.hallLesson(tab,profile,!!practice):null,
     navigate:tab=>{if(T.hallPage(lesson)){lesson=T.hallStep(tab);save();}},
     commit:paid=>{
       if(untouched()&&planChanged())applyToEmptyBoard();
-      save();if(paid){updateDiscoveries();sfx.play('seal');}
+      updateDiscoveries();save();if(paid)sfx.play('seal');
     }});
   function openHall(){
     previous=game.s.phase==='ended'?'end':overlay==='menu'?'menu':'';
@@ -1065,7 +1073,7 @@
     <div class="roster report-details" data-report="overview" id="formation-info" tabindex="0" role="region" aria-label="出战阵容">
       <p class="subtitle">${s.open.filter((v,i)=>v&&!s.slots[i]).length} 空位　${game.buffs.length} 羁绊　${awake} 将觉醒</p>
       ${info}${bonds}
-      <p class="small">${icon('knot')} 红结表示羁绊，点牌查看相连武将。${icon('power')} 双箭头表示强化。字环上的「诗」代表诗韵，「醉」代表醉剑。长按牌面查看层数。</p>
+      <p class="small">${icon('knot')} 红结表示羁绊，点牌查看相连武将。牌底金焰表示攻速强化。字环上的「诗」代表诗韵，「醉」代表醉剑。长按牌面查看层数。</p>
       <p class="copy"><b>共享字觉醒</b>两位不同武将共用一张 ${game.terms.hubStar} 星或更高的字牌，即可一起觉醒。断开后重新判定。双 7 星的武将也能独立觉醒。</p>
     </div>${warPanel(s)}`);
     $('sheet').classList.add('final-report','army-report');
@@ -1090,11 +1098,11 @@
       <p class="copy"><b>古碑</b>有时会在贴近弯道的阵位发现「碑」字标记。碑上已有一枚固定的二星字牌。向旁边开格就能拼将，同字同星可以往碑上合。</p>
       <p class="copy"><b>战功榜</b>点「当前阵势」或查看战报，可看本局每位名将和各兵种的实际伤害、击破与会心。离阵后的战功也会保留。</p>
       <p class="copy"><b>军功</b>每破一波 +${C.waveMerit}，击退敌将 +4，最长连营从第 2 将起每将 +4，每位不同名将觉醒 +8。首次入谱的名将 +8、羁绊 +12、觉醒 +15、敌将 +6。失守自动结算，破 ${C.retireWaves} 波或坚守满 ${C.retireAt} 秒即可收兵。</p>
-      <p class="copy"><b>摆牌</b>点选一张牌再点目标，也能拖放。整备拍不限时，可布阵、换牌和撤销。迎敌拍仍可拖牌微调，拖动牌面会自动进入 0.25 倍缓时。异牌换位，同字同星叠到目标升星，最高 7 星。长按字牌、敌人或地块查看详情。</p>
+      <p class="copy"><b>摆牌</b>点选一张牌再点目标，也能拖放。整备拍不限时，可布阵、换牌和撤销。迎敌拍仍可拖牌微调，拖动牌面会自动进入 0.25 倍缓时。异牌换位，同字同星叠到目标升星，最高 7 星。兵营的「合」表示场上有匹配牌，选中后虚线圈出可合位置。长按字牌、敌人或地块查看详情。</p>
       <p class="copy"><b>成将</b>兵牌单独出战。将字须在战场横向从左到右或纵向从上到下紧邻成名，才能出战。同一字可以参与多个姓名。「将」字环显示技能充能。</p>
       <p class="copy"><b>整批征兵</b>每次用桃子换五张，剩下的牌会被替换。价格逐批上涨，刘恒前十批不涨价。钦点牌在对应牌池权重 ×${C.weight}，命中显示「钦」印。击破主将后未入场的护卫撤退。破波时领取整笔军粮，击破和守城仍有额外补给。铲子随机出现，只能开一格。</p>
       <p class="copy"><b>留牌与影</b>最右的「留」格不会刷新。「影」能在原位复制同星的兵牌或将字。</p>
-      <p class="copy"><b>连营与羁绊</b>共享字相连的武将每多一位，整支连营伤害再乘 1.28。断开后按剩余连通情况重算。有渊源的武将同场会触发羁绊，出现红色绳结。点牌看连线，右上角双箭头表示有强化，长按看实际加成。</p>
+      <p class="copy"><b>连营与羁绊</b>共享字相连的武将每多一位，整支连营伤害再乘 1.28。断开后按剩余连通情况重算。有渊源的武将同场会触发羁绊，出现红色绳结。点牌看连线，牌底金焰表示攻速强化，长按看实际加成。</p>
       <p class="copy"><b>觉醒</b>两字都达到 7 星，或一个 ${game.terms.hubStar} 星及以上的共享字同时连出不同武将时，技能冷却缩短 20% 并解锁专属能力。</p>
       <p class="copy"><b>中后期</b>第 4 波起，已出战武将的相关字更易抽到。第 6 波起有机会直接抽到 2 星字牌。第 24 至 43 波，敌军逐渐抵抗控制和按生命上限计算的战法伤害。</p>
       <p class="copy"><b>战场</b>随机或在军府自选，整备时点战法查看详情，迎敌时点主按钮释放。危急时战法会亮起红金色提示。高台加射程，聚灵加速，山石无法开挖，藏宝格可取补给。敌将红圈出现时高倍速自动降至 0.75 倍，点被锁牌可闪避到最近安全格，及时拖牌也会进入缓时。</p>

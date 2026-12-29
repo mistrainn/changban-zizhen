@@ -44,6 +44,44 @@ function strip(x){
   return s;
 }
 module.exports=test=>{
+  test('军府只提醒可解锁的新内容，同页同价只报一次，新增价位和别页不受影响',()=>{
+    const p=funded(40),s=C.fresh(81,p);
+    const hints=()=>C.pendingUnlocks(p,s).map(u=>u.key);
+    assert.deepEqual(hints(),[]);
+    p.merit=p.earned=90;
+    assert.deepEqual(hints(),['rulers/90',...C.fields.map(()=>'fields/55')]);
+    assert.equal(C.viewUnlocks(p,s,'fields'),true);
+    assert.deepEqual(p.viewedUnlocks,['fields/55']);
+    assert.equal(C.viewUnlocks(p,s,'fields'),false);
+    assert.deepEqual(hints(),['rulers/90']);
+    assert.equal(C.viewUnlocks(p,s,'rulers'),true);
+    assert.equal(C.purchase(p,'fields',C.fields[0]),'');
+    p.merit+=55;p.earned+=55;
+    assert.deepEqual(hints(),[]);
+    p.merit+=70;p.earned+=70;
+    assert.deepEqual(hints(),['rulers/130','rulers/150','picks/160']);
+    assert.ok(C.validProfile(p));
+    assert.deepEqual(unpack(JSON.parse(encode(p,s))).profile.viewedUnlocks,p.viewedUnlocks);
+    for(const values of [['fields/55','fields/55'],['unknown'],null]){
+      assert.equal(C.validProfile({...p,viewedUnlocks:values}),false);
+    }
+  });
+  test('战斗、纯净和仅可升阶时不报解锁，结算仍可查看新内容',()=>{
+    const p=funded(),s=C.fresh(82,p);
+    s.phase='fight';
+    assert.deepEqual(C.pendingUnlocks(p,s),[]);
+    assert.equal(C.viewUnlocks(p,s,'rulers'),false);
+    s.phase='ended';
+    assert.ok(C.pendingUnlocks(p,s).length>0);
+    p.plan.pure=true;
+    assert.deepEqual(C.pendingUnlocks(p,s),[]);
+    p.plan.pure=false;
+    for(const k of C.lords)if(!p.rulers[k])assert.equal(C.purchase(p,'rulers',k),'');
+    for(const k of C.fields)assert.equal(C.purchase(p,'fields',k),'');
+    assert.equal(C.purchase(p,'slots',''),'');
+    assert.ok(C.validProfile(p));
+    assert.deepEqual(C.pendingUnlocks(p,s),[]);
+  });
   test('字谱只采集实战，预览、暂停时撤牌、封冻与同名复数不会多记出战',()=>{
     const p=C.newProfile(),g=grid(),s=g.s;
     row(g,'赵云');row(g,'赵云',21);

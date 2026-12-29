@@ -38,7 +38,7 @@
         const piece=node.querySelector('.piece');
         if(!piece)continue;
         if(ts.length){
-          if(!piece.querySelector('.rise'))piece.insertAdjacentHTML('beforeend','<i class="rise">'+icon('power')+'</i>');
+          if(!piece.querySelector('.rise'))piece.insertAdjacentHTML('beforeend','<i class="rise" aria-hidden="true"></i>');
           this.units.push({i,node,ts,rapid:false});
         }
       }

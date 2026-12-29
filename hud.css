@@ -36,10 +36,9 @@ nav button svg{width:53%;height:53%}
   background:linear-gradient(#365946,#18362c);color:#f1d397;box-shadow:inset 0 0 0 2px #183226,inset 0 0 0 3px #cda46745,0 2px 2px #07181166}
 #office svg{width:25%;height:57%}
 #office b{font:normal calc(5*var(--u))/1 var(--brush)}
-#office:is(.new-find,.upgrade):after{content:attr(data-finds);display:grid;place-items:center;position:absolute;top:-.54em;right:-.43em;
+#office.new-find:after{content:attr(data-finds);display:grid;place-items:center;position:absolute;top:-.54em;right:-.43em;
   min-width:1.32em;padding:0 .13em;height:1.45em;font:600 max(9px,.78em)/1 var(--body);color:var(--paper);
   background:#a42e20;border:1px solid #e5bc7d;box-shadow:0 1px 2px #21161180;border-radius:2px;rotate:6deg}
-#office.upgrade:after{content:'升'}
 #office.has-trials{border-color:#d69765}
 
 /* 上区战报签和敌将急令 */

@@ -122,6 +122,54 @@ test('第六波后军府预估、红点和主动重开入账，刷新不重发',
   assert.deepEqual((await archive(p)).profile,a.profile);
 });
 
+test('军府按标签和条目标记，已读跨刷新保存，迎敌不报解锁',async b=>{
+  const f=setup(1,180);
+  f.profile.seen=[...C.glyphs];
+  const p=await open(b,f,320,568);
+  assert.equal(await p.locator('#office.has-unlock').count(),1);
+  await tap(p,'#office');
+  assert.equal(await p.locator('.hall-tabs .has-unlock').count(),3);
+  await tap(p,'.hall-tabs [data-id=fields]');
+  assert.equal(await p.locator('.purchase.has-unlock').count(),C.fields.length);
+  assert.deepEqual((await archive(p)).profile.viewedUnlocks,['fields/55']);
+  await p.reload();await p.waitForSelector('body.ready');
+  await tap(p,'#office');
+  assert.equal(await p.locator('.hall-tabs .has-unlock').count(),2);
+  await tap(p,'.hall-tabs [data-id=rulers]');
+  assert.equal(await p.locator('.purchase.has-unlock').count(),C.lords.length-1);
+  assert.equal(await p.locator('.purchase.has-unlock[data-id=han]').count(),0);
+  await tap(p,'.hall-tabs [data-id=book]');
+  assert.equal(await p.locator('.pages .trace').count(),C.names.length);
+  assert.doesNotMatch(await text(p,'.pages'),/undefined|赵云|李白/);
+  await tap(p,'.exit-hall');
+  assert.equal(await p.locator('#office.has-unlock').count(),1);
+  await tap(p,'#primary');await tap(p,'#office');
+  assert.equal(await p.locator('.has-unlock').count(),0);
+  await tap(p,'.hall-tabs [data-id=picks]');
+  assert.ok(!(await archive(p)).profile.viewedUnlocks.includes('picks/160'));
+});
+
+test('兵营仅标场上可合，选中只圈匹配牌，受干扰目标恢复后再提示',async b=>{
+  const f=setup(2),s=f.state;
+  s.slots[92]=C.token('白',++s.id);
+  s.slots[15]=C.token('枪',++s.id,2);
+  s.phase='fight';s.hexes[44]={skill:'blaze',left:.5};
+  const p=await open(b,f,320,568);
+  const indices=sel=>p.locator(sel).evaluateAll(els=>els.map(e=>+e.dataset.index));
+  assert.deepEqual(await indices('.field-pair'),[93]);
+  assert.deepEqual(await indices('.mergeable'),[]);
+  assert.ok(await p.locator('#land .rank').evaluateAll(els=>els.every(el=>parseFloat(getComputedStyle(el).fontSize)>=11)));
+  await p.clock.runFor(700);
+  assert.deepEqual(await indices('.field-pair'),[91,93]);
+  await tap(p,slot(91));
+  assert.deepEqual(await indices('.field-pair'),[]);
+  assert.deepEqual(await indices('.mergeable'),[44]);
+  await tap(p,slot(91));await tap(p,slot(92));
+  assert.deepEqual(await indices('.mergeable'),[94]);
+  await tap(p,slot(92));await tap(p,slot(93));
+  assert.deepEqual(await indices('.mergeable'),[52]);
+});
+
 test('首战按 3× 推进，落石就绪不逐帧写入，错过施放也能破波并结束引导',async b=>{
   const f=setup();f.lesson='board';
   for(let step; (step=T.task(f.state))?.index<7;){

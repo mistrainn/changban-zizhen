@@ -27,16 +27,25 @@
   background:linear-gradient(145deg,#fff5d9,transparent 55%,#a7652240),repeating-linear-gradient(92deg,#cdab6924 0 1px,transparent 1px .135em),#edd3a0}
 #land .joined .piece[data-lv="2"]{background-color:#e6c78e}
 #land .joined .piece:is([data-lv="1"],[data-lv="2"]) .letter{color:#462818}
-#land .joined .piece .letter{font-size:.605em;padding-bottom:.105em}
 #land .slot .piece .rank{
-  right:4%;bottom:3%;left:auto;min-width:0;gap:.05em;display:flex;align-items:center;
-  padding:.08em .17em;border-radius:.18em;font:bold clamp(8px,.169em,16px)/1 Georgia,serif;
-  color:#fff4ce;background:#783522;box-shadow:0 0 0 .07em #e4bd73;text-shadow:0 1px #40201d;
+  z-index:2;right:-3%;bottom:-5%;left:auto;min-width:1.38em;gap:.03em;display:flex;align-items:center;
+  padding:.055em .17em .065em;border-radius:.23em;font:750 clamp(11px,.31em,21px)/1 var(--body,sans-serif);
+  font-variant-numeric:tabular-nums;color:#fffbea;background:#682a1a;box-shadow:0 0 0 1px #eecc87;text-shadow:0 1px #40201d;
 }
-#land .piece .rank svg{width:.85em;height:.85em;color:#ffe5a0}
-#land .slot.stele .rank{background:#144d49}
-#land .slot.divine .rank{background:#643159}
-#land .slot.join-b .rank{right:29%;bottom:3%}
+#land .slot .piece.basic .rank{background:#173d34}
+#land .slot .piece.word:not(.awake) .rank{background:#65431e}
+#land .slot .piece.shadow .rank{background:#463568}
+#land .piece .rank svg{width:.75em;height:.75em;color:#ffda87}
+#land .slot.stele .piece .rank{background:#144d49}
+#land .slot.divine .piece .rank{background:#603054}
+#land .slot.join-b .rank{right:13%;bottom:3%}
+#land .slot.join-r .rank{right:3%}
+#land .slot .piece .letter{font-size:.556em;padding-bottom:.33em}
+#land .slot.join-b .piece .letter{padding-bottom:.4em}
+#land .slot[data-hex] .piece .letter{font-size:.48em;padding-bottom:.09em}
+#land .slot[data-hex] .rank{bottom:-8%}
+#land .slot[data-hex] .rank svg{display:none}
+#land .slot.mergeable:not(.target){z-index:22}
 
 #land .joined.glint .piece{animation:glint .36s ease-out}
 #land .joined.welding .piece{animation:weld .43s ease-out}
@@ -126,23 +135,36 @@ body.quiet #land .slot:is(.welding,.glint) .piece,body.quiet #land .opened[data-
   .slot .piece{transition:none}
   #land .slot:is(.welding,.glint) .piece,#land .opened[data-ground=focus]:not(.frozen,.mergeable):after,.bond.stamping:before{animation:none}
 }
-/* 冲锋：右上双箭纹，火金流光（只改颜色与动效，不动定位与尺寸） */
-.slot.rushing .rise,.slot.rushing .rise svg{color:#d49a38}
-.slot.rushing .rise svg{
-  filter:drop-shadow(0 0 .05em rgba(212,154,56,.9)) drop-shadow(0 0 .22em rgba(180,51,34,.6));
-  animation:mount-rush 1.2s ease-in-out infinite;
-}
-
+/* 金焰贴近左下边缘，给右上角的临时干扰和右下角的星签留出空间。 */
+.piece .rise{display:none;position:absolute;bottom:-3%;left:-4%;width:.27em;height:.4em;
+  filter:drop-shadow(0 0 .025em #964111) drop-shadow(0 0 .048em #f9be42);transform-origin:left bottom}
+.slot.rushing .rise{display:block;animation:mount-rush 1.35s ease-in-out infinite}
+.rise:before,.rise:after{content:'';position:absolute;inset:0;clip-path:polygon(40% 100%,4% 81%,0 30%,34% 59%,51% 1%,60% 52%,100% 25%,88% 80%,66% 100%);
+  background:linear-gradient(#fff6bf 12%,#ffd663 64%,#d76b1e)}
+.rise:after{inset:48% 21% 4%;background:#fff6c2}
 @keyframes mount-spin{to{transform:rotate(360deg)}}
 @keyframes mount-breathe{50%{opacity:.3}}
-@keyframes mount-rush{
-  0%,100%{color:#b43322;opacity:.86;scale:1;filter:drop-shadow(0 0 .04em #d49a38) drop-shadow(0 0 .14em rgba(180,51,34,.6))}
-  45%{color:#d49a38;opacity:1;scale:1.06;filter:drop-shadow(0 0 .07em #f7f0d6) drop-shadow(0 0 .3em rgba(212,154,56,.8))}
-}
+@keyframes mount-rush{50%{scale:1 1.14;opacity:.82}}
 
 /* 低特效与系统减动效：一律静止，只留静态配色 */
-body.quiet .terrain-base.focus::before,body.quiet .terrain-base.focus::after,body.quiet .slot.rushing .rise svg{animation:none}
-body.quiet .slot.rushing .rise svg{filter:none}
+body.quiet .terrain-base.focus::before,body.quiet .terrain-base.focus::after,body.quiet .slot.rushing .rise{animation:none}
 @media (prefers-reduced-motion:reduce){
-  .terrain-base.focus::before,.terrain-base.focus::after,.slot.rushing .rise svg{animation:none}
+  .terrain-base.focus::before,.terrain-base.focus::after,.slot.rushing .rise{animation:none}
+}
+
+/* 棋盘宽度随可用高度变化。小格保留星数与古碑标记，省去星形和待字。 */
+@container battlefield (max-width:335px){
+  #land .slot .piece .rank{min-width:.96em;padding:.02em .11em .04em;bottom:-7%;right:-5%;border-radius:.2em}
+  #land .slot .piece .rank svg{display:none}
+  #land .slot:not(.stele) .piece .rank:before{content:none}
+  #land .slot .piece .letter{font-size:.59em;padding-bottom:.22em;translate:-.11em -.04em}
+  #land .slot.join-b .rank{right:13%;bottom:2%}
+  #land .slot.join-r .rank{right:3%}
+  #land .slot.stele .piece .rank{min-width:1.72em;right:-2%}
+  #land .slot.stele .piece .letter{font-size:.55em;padding-bottom:.54em;translate:0 -.04em}
+  #land .slot[data-hex] .piece .letter{font-size:.49em;padding:0;translate:-.15em .025em}
+  #land .slot[data-hex=howl] .piece .letter{translate:0 -.03em}
+  .hex{inset:-.79em 0 0}
+  .hex small{bottom:-.16em}
+  .slot.rushing .rise{width:.23em;height:.29em}
 }

@@ -269,7 +269,7 @@
     const rows=Object.entries(bill.parts).map(([k,v])=>`<span>${C.baseLabels[k]} <b>+${v}</b></span>`).join('');
     return `<div class="pay-report">
         <div><strong>${icon('medal')} 军功 +${bill.total}</strong><span>结余 ${p.merit}</span></div>
-        <p>${nextGoal(p)}</p></div><div class="credits">${rows}</div>
+        </div><div class="credits">${rows}</div>
         <div class="extras">字谱首获 +${bill.first}　${s.run.trials.length?'天命 '+bonus(s.run.trials)+' · +'+bill.bonus:s.run.pure?'纯净无尽 · 独立纪录':'会心 '+s.run.crits+' 次'}</div>
         ${s.run.picks.length?`<p class="prize"><b>钦点</b> ${s.run.picks.join('、')} · 换牌命中 ${s.run.hits||0} 张</p>`:''}
         ${finds.length?'<p class="prize"><b>初见</b> '+tags(finds)+'</p>':''}
@@ -295,13 +295,21 @@
       const pos=top?0:$('hallBody')?.scrollTop||0;
       const views={home,book:()=>atlas(p,this.section,s),rulers:rulerPage,fields:fieldPage,picks:writPage,trials:trialPage};
       const pure=p.plan.pure&&!['home','book'].includes(tab);
+      const hints=C.pendingUnlocks(p,s);
+      const tabsWithUnlock=new Set(hints.map(item=>item.tab));
+      const finds=C.inProgress(s)&&!p.history.includes(s.seed)?C.totalFinds(C.firstFinds(p,s.run.log)):0;
       const tip=this.api.tour(tab),f=tip||this.api.footer();
       sheet.className='hall-sheet';
       sheet.innerHTML=`<div class="hall-head"><h2 id="dlgTitle">军府</h2>
         <button class="wallet" data-h="ledger" aria-label="军功簿，可用军功 ${p.merit}">${icon('medal')} 军功 <b>${p.merit}</b>${icon('next')}</button>
         <button class="exit-hall" data-do="back" aria-label="关闭军府">${icon('cross')}</button></div>
         <div class="hall-tabs" role="group" aria-label="军府">
-          ${Object.entries(tabs).map(([k,label])=>`<button data-h="tab" data-id="${k}" aria-pressed="${tab===k}">${label}</button>`).join('')}
+          ${Object.entries(tabs).map(([k,label])=>{
+            const unlock=k!==tab&&tabsWithUnlock.has(k),discovery=k==='book'&&finds>0;
+            const hint=unlock?'，可解锁新内容':discovery?'，'+finds+' 项待结算':'';
+            return `<button data-h="tab" data-id="${k}" class="${unlock?'has-unlock':discovery?'pending-find':''}"
+              aria-pressed="${tab===k}" aria-label="${label+hint}">${label}</button>`;
+          }).join('')}
         </div>
         <div id="hallBody" class="hall-scroll" data-page="${tab}">
           ${pure?'<div class="pure-lock">纯净局不使用养成效果<button data-h="mode" data-id="0">切回养成</button></div>':''}
@@ -311,6 +319,15 @@
           <span role="status" class="${this.message?'active':''}">${tip?`<b>${tip.step}</b> `:''}${this.message||f.tip}</span>
           <button class="btn green" ${tip?.next?`data-h="advance" data-id="${tip.next}"`:'data-h="apply"'}>${f.label}${icon('next')}</button>
         </div>`;
+      // 首次进入仍给具体解锁按钮留定位标记，离开后不再重复提示这批价位。
+      if(tabsWithUnlock.has(tab)){
+        for(const b of sheet.querySelectorAll('.purchase')){
+          if(!hints.some(u=>u.kind===b.dataset.kind&&u.id===b.dataset.id))continue;
+          b.classList.add('has-unlock');
+          b.setAttribute('aria-label',b.getAttribute('aria-label')+'，当前可解锁');
+        }
+        if(C.viewUnlocks(p,s,tab))this.api.viewed();
+      }
       $('hallBody').scrollTop=pos;
       if(top)sheet.querySelector('.hall-tabs [aria-pressed="true"]').focus({preventScroll:true});
       this.message='';

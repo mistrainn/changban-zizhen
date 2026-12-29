@@ -69,6 +69,24 @@
     if(n===5)return null;
     return !n&&kind==='rulers'?rulers[id].price:prices[kind][n];
   }
+  // 只提醒首次解锁。一个标签下同价的选项共用已读状态，消费后再攒到同一价位也不重报。
+  const unlocks=[
+    ...lords.filter(id=>rulers[id].price).map(id=>({tab:'rulers',kind:'rulers',id,cost:rulers[id].price})),
+    ...fields.map(id=>({tab:'fields',kind:'fields',id,cost:prices.fields[0]})),
+    {tab:'picks',kind:'slots',id:'',cost:prices.slots}
+  ].map(u=>({...u,key:u.tab+'/'+u.cost}));
+  const unlockKeys=[...new Set(unlocks.map(u=>u.key))];
+  function pendingUnlocks(p,s){
+    if(s.phase==='fight'||p.plan.pure)return [];
+    return unlocks.filter(u=>u.cost<=p.merit&&!p.viewedUnlocks?.includes(u.key)&&
+      (u.kind==='slots'?p.slots===1:!p[u.kind][u.id]));
+  }
+  function viewUnlocks(p,s,tab){
+    const seen=pendingUnlocks(p,s).filter(u=>u.tab===tab);
+    if(!seen.length)return false;
+    p.viewedUnlocks=[...new Set([...(p.viewedUnlocks||[]),...seen.map(u=>u.key)])];
+    return true;
+  }
   function purchase(p,kind,id){
     const price=priceFor(p,kind,id);
     if(price===null)return '已满级';
@@ -113,6 +131,7 @@
   function validProfile(p){
     if(!obj(p)||p.version!==1||!obj(p.plan)||!obj(p.book)||!obj(p.records)||!obj(p.records.marks))return false;
     if(p.seen!==undefined&&!unique(p.seen,glyphs))return false;
+    if(p.viewedUnlocks!==undefined&&!unique(p.viewedUnlocks,unlockKeys))return false;
     if(!count(p.merit)||!count(p.earned)||!range(p.slots,1,2)||!Array.isArray(p.history)||
        !p.history.every(n=>range(n,1,0xffffffff))||new Set(p.history).size!==p.history.length)return false;
     const a=p.plan,r=p.records;
@@ -218,7 +237,7 @@
   const data={volumes,titles,ranks,markTotal,writs,trials,trialKeys,stages,fields,lords,prices,firstMerit,
     markTime,markWaves,trialUnlock,baseLabels,retireAt,retireWaves,waveMerit,inProgress,canRetire,bestWaves,recordProgress,
     emptyLog:empty,newProfile,validProfile,unique,rank,xp,level,
-    mastery,critAt,mask,hasMark,difficulty,recordKey,priceFor,purchase,equip,noteFormation,noteKill,
+    mastery,critAt,mask,hasMark,difficulty,recordKey,priceFor,pendingUnlocks,viewUnlocks,purchase,equip,noteFormation,noteKill,
     firstFinds,totalFinds,estimate,settle,noteCards,seenGlyphs,clue};
   if(common)module.exports=data;
   else Object.assign(root.Changban,data);

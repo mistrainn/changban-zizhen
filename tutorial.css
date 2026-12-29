@@ -81,10 +81,10 @@ body:not(.quiet) #coachAction.correcting{animation:retry .3s ease-out}
 #coachMarks .guide-route{stroke-width:2.6;stroke:#fff1a5;stroke-dasharray:4 7}
 body:not(.quiet) #coachMarks .guide-route{animation:travel 1s linear infinite}
 body:not(.quiet) #coachMarks .beacon{animation:point-to .76s ease-in-out infinite alternate}
-body:not(.quiet) #coachMarks .mark-now .shimmer{animation:glint .85s ease-in-out infinite alternate}
+body:not(.quiet) #coachMarks .mark-now .shimmer{animation:coach-glint .85s ease-in-out infinite alternate}
 @keyframes travel{to{stroke-dashoffset:-44}}
 @keyframes point-to{to{translate:0 -4px}}
-@keyframes glint{to{stroke:#fff7c6;fill:#ffec6329}}
+@keyframes coach-glint{to{stroke:#fff7c6;fill:#ffec6329}}
 @media(pointer:coarse) and (min-aspect-ratio:6/5){
   #coach{font-size:clamp(11px,calc(.042*var(--rail)),14px);padding:.5em .75em .69em;gap:.37em;margin-bottom:.58em}
   #coachTitle{font-size:1.48em}
