@@ -85,7 +85,7 @@ body:not(.quiet) #coachMarks .mark-now .shimmer{animation:glint .85s ease-in-out
 @keyframes travel{to{stroke-dashoffset:-44}}
 @keyframes point-to{to{translate:0 -4px}}
 @keyframes glint{to{stroke:#fff7c6;fill:#ffec6329}}
-@media(min-aspect-ratio:6/5) and (max-height:620px),(min-aspect-ratio:6/5) and (max-width:1010px){
+@media(pointer:coarse) and (min-aspect-ratio:6/5){
   #coach{font-size:clamp(11px,calc(.042*var(--rail)),14px);padding:.5em .75em .69em;gap:.37em;margin-bottom:.58em}
   #coachTitle{font-size:1.48em}
   #coachSound{width:26px}
@@ -94,7 +94,7 @@ body:not(.quiet) #coachMarks .mark-now .shimmer{animation:glint .85s ease-in-out
   #coachAction{font-size:1.18em}
   #coachReason{line-height:1.4}
 }
-@media(max-aspect-ratio:6/5){
+@media not all and (pointer:coarse) and (min-aspect-ratio:6/5){
   #app.coaching header,#app.coaching #report{display:none}
   #coach{flex:none;font-size:clamp(12px,calc(.365*var(--p)),20px);height:calc(3.25*var(--p));min-height:99px;
     margin:0;gap:.17em;padding:.54em 1em .69em}
@@ -103,16 +103,16 @@ body:not(.quiet) #coachMarks .mark-now .shimmer{animation:glint .85s ease-in-out
   .coach-copy{gap:.14em}
   #coachAction{font-size:1.26em}
   #coachReason{line-height:1.42}
-}
-@media(max-aspect-ratio:6/5) and (max-height:720px){
-  #coach{font-size:12px;padding:.22em .74em .38em;min-height:94px;height:calc(3.05*var(--p))}
-  #coachTitle{font-size:1.47em}
-  #coachExit,#coachSound{min-height:34px;margin-block:-4px}
-  #coachAction{font-size:1.19em;line-height:1.33}
-  #coachReason{line-height:1.3}
-  #app.coaching{--p:max(24px,min(calc((var(--w) - 7px)/10.65),calc((var(--h) - 100px)/17.9)));
-    --rail:min(calc(var(--w) - 12px),calc(11.1*var(--p)))}
-  #app.coaching .slot{scroll-margin-top:5px}
+  @media(max-height:720px){
+    #coach{font-size:12px;padding:.22em .74em .38em;min-height:94px;height:calc(3.05*var(--p))}
+    #coachTitle{font-size:1.47em}
+    #coachExit,#coachSound{min-height:34px;margin-block:-4px}
+    #coachAction{font-size:1.19em;line-height:1.33}
+    #coachReason{line-height:1.3}
+    #app.coaching{--p:max(24px,min(calc((var(--w) - 7px)/10.65),calc((var(--h) - 100px)/17.9)));
+      --rail:min(calc(var(--w) - 12px),calc(11.1*var(--p)))}
+    #app.coaching .slot{scroll-margin-top:5px}
+  }
 }
 .coach-example{display:none}
 @container teaching (min-height:224px){

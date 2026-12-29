@@ -9,14 +9,9 @@
   border:1px solid #ffe2a3;border-radius:1em;box-shadow:0 0 .45em #df7c3b;animation:show .22s}
 #office.has-trials{border-color:#da744c}
 #app nav{gap:min(.42em,calc(.018*var(--rail)))}
-@media(min-aspect-ratio:6/5){
-  #app .brand h1{font-size:calc(.09*var(--rail))}
+@media(pointer:coarse) and (min-aspect-ratio:6/5){
   #app nav{gap:calc(.012*var(--rail))}
   #app .brand{gap:.34em}
-  #app nav button:not(#office){width:min(2.28em,calc(.086*var(--rail)));height:min(2.28em,calc(.086*var(--rail)))}
-  #office{min-width:calc(.155*var(--rail));font-size:calc(.037*var(--rail))}
-}
-@media(min-aspect-ratio:6/5) and (max-height:600px), (min-aspect-ratio:6/5) and (max-width:980px){
   #book{display:none}
   #app nav button:not(#office){width:calc(.113*var(--rail));height:calc(.113*var(--rail))}
   #office{min-width:calc(.17*var(--rail));font-size:calc(.049*var(--rail));height:calc(.113*var(--rail))}
@@ -24,16 +19,16 @@
   #app .brand h1{font-size:calc(.091*var(--rail))}
   #app .brand i{display:none}
 }
-@media(max-aspect-ratio:6/5){
+@media not all and (pointer:coarse) and (min-aspect-ratio:6/5){
   #app .brand h1{font-size:calc(.69*var(--p))}
   #app nav{gap:calc(.128*var(--p))}
   #office{min-width:calc(1.64*var(--p))}
-}
-@media(max-width:448px) and (max-aspect-ratio:6/5), (max-height:710px) and (max-aspect-ratio:6/5){
-  #book{display:none}
-  #app nav{gap:calc(.17*var(--p))}
-  #office{min-width:calc(1.87*var(--p))}
-  #office b{font-size:calc(.47*var(--p))}
+  @media(max-width:448px), (max-height:710px){
+    #book{display:none}
+    #app nav{gap:calc(.17*var(--p))}
+    #office{min-width:calc(1.87*var(--p))}
+    #office b{font-size:calc(.47*var(--p))}
+  }
 }
 @media(max-width:360px){
   #sheet .footlinks{gap:.32em}
@@ -41,7 +36,7 @@
 #sheet.hall-sheet{
   --shade:#194f45;--faint:#e1d8b9;--ink-border:#9b794849;--type:#203f36;--lit:#8e3524;
   display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden;
-  width:min(810px,100%);height:min(748px,100%);padding:0;line-height:1.5;
+  width:min(680px,100%);height:min(760px,100%);padding:0;line-height:1.5;
   color:var(--type);font-size:clamp(14px,1.2vw,16px);
   background:#f6f0dc;border:1px solid #f5d28c;box-shadow:0 18px 80px #091f1db0,0 0 0 3px #685337;
   animation:show .18s;
@@ -260,23 +255,8 @@
 .prize span{display:inline-block;white-space:nowrap;padding:0 .12em}
 .prize b{font-weight:650;color:#983920;margin-right:.5em}
 
-@media(min-width:681px) and (min-height:541px){
-  .hall-scroll[data-page="home"] .hall-view{padding-top:1.06em;padding-bottom:1.06em}
-  .hall-scroll[data-page="home"] .path-list{margin:.74em auto;gap:.45em}
-  .hall-scroll[data-page="home"] .path-link{padding:.64em 1.1em}
-  #sheet .hall-scroll[data-page="home"] .banner{padding:1.06em 1.26em;margin-top:.73em}
-  .hall-scroll[data-page="home"] .atlas-summary{padding:.76em 1.2em}
-}
-@media(min-width:681px) and (min-height:541px) and (max-height:772px){
-  #sheet.hall-sheet{font-size:clamp(14px,1.94vh,15px)}
-}
-@media(hover:hover){
-  #office:hover{background:#335547}
-  .hall-view button:not(:disabled):hover,.hall-tabs button:hover{filter:brightness(.96);border-color:#61886a}
-}
 @media(max-width:680px){
   #modal:has(.hall-sheet){padding:max(7px,env(safe-area-inset-top)) max(7px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(7px,env(safe-area-inset-left))}
-  #sheet.hall-sheet{height:min(760px,100%)}
   #sheet .hall-head{padding:.82em .93em .82em 1.4em;gap:.7em}
   #sheet .hall-head h2{font-size:1.94em}
   .hall-tabs{padding:0 .4em}

@@ -59,11 +59,11 @@
   const slots=[],sfx=new Effects(),emblems=new C.Emblems(slots);
   const rosterWord=(n)=>game.buffs.length?game.buffs.length+' 羁绊':n>1?'连营 '+n:
     '空位 '+game.s.open.filter((v,i)=>v&&!game.s.slots[i]).length;
-  const aiming=()=>!!(pref.steady&&drag?.moved&&drag.touch&&game.s.slots[drag.i]);
+  const aiming=()=>!!(pref.steady&&drag?.moved&&game.s.slots[drag.i]);
   const shorten=(n)=>n>=10000?(n/10000).toFixed(n<100000?1:0)+'万':Math.ceil(n);
   let game,scene,paused=false,overlay='',previous='',toImport=null;
   let started=false,lastFrame=0,delta=0,saveAfter=0,hpPrev=-1,foodPrev=-1,cmdPrev='';
-  let selected=-1,selectedId=null,drag=null,previewIndex=-1,hoverIndex=-1,noticeTimer;
+  let selected=-1,selectedId=null,drag=null,previewIndex=-1,noticeTimer;
   let undo=[],changed=false,lastFocus=null,pressedInDialog=false;
   const seen=new Set();
   let links=[],holdTimer;
@@ -207,7 +207,7 @@
       $('undo').innerHTML=cancel?icon('cross')+'取消':icon('back')+'撤销';
     }
     $('undo').disabled=!cancel&&!undo.length;
-    if(scene)scene.preview(game.byCell[selected>=0?selected:hoverIndex]);
+    if(scene)scene.preview(game.byCell[selected]);
     teach();
   }
   function clearTarget(){
@@ -215,7 +215,7 @@
     $('reticle').hidden=true;
   }
   function select(i) {
-    selected=i;selectedId=game.s.slots[i]?.id;clearTarget();hoverIndex=-1;
+    selected=i;selectedId=game.s.slots[i]?.id;clearTarget();
     if(i>=0)$('notice').hidden=true;
     drawMarks();
   }
@@ -539,30 +539,31 @@
     return {board:boardView(),
       hand:slots.slice(FIELD).map(n=>n.getBoundingClientRect())};
   }
-  function hit(x,y,touch=false,rects=drag?.rects){
-    const view=rects?.board||boardView();
+  function hit(x,y,rects,moving=false){
+    const view=rects.board;
     const {cx,cy}=C.plaque.unproject(x,y,view);
     const dx=(view.w||view.rect.width)/COLS;
-    if(touch&&previewIndex>=0&&previewIndex<FIELD&&!slots[previewIndex].classList.contains('invalid')){
+    if(moving&&previewIndex>=0&&previewIndex<FIELD&&!slots[previewIndex].classList.contains('invalid')){
       const c=C.point(previewIndex);
       if(Math.abs(cx-c.x)<=.61&&Math.abs(cy-c.y)<=.61)return previewIndex;
     }
     if(cx>=0&&cx<COLS&&cy>=0&&cy<ROWS)return C.cell(Math.floor(cx),Math.floor(cy));
-    const pad=touch?Math.min(5,dx*.1):0;
+    const pad=moving?Math.min(5,dx*.1):0;
     for(let i=FIELD;i<SIZE;i++){
-      const b=rects?.hand[i-FIELD]||slots[i].getBoundingClientRect();
+      const b=rects.hand[i-FIELD];
       if(x>=b.left-pad&&x<b.right+pad&&y>=b.top-pad&&y<b.bottom+pad)return i;
     }
     return -1;
   }
+  const dragThreshold=8;
   function down(e){
     if(e.target.closest('#capital'))return;
     if(overlay||!started||drag||!e.isPrimary||e.button!==0)return;
-    const rects=bounds(),i=hit(e.clientX,e.clientY,false,rects);
+    const rects=bounds(),i=hit(e.clientX,e.clientY,rects);
     if(i<0||!targetAllowed(i))return;
     e.preventDefault();
     drag={id:e.pointerId,i,x:e.clientX,y:e.clientY,moved:false,source:game.s.slots[i]?.id,
-      node:e.currentTarget,touch:e.pointerType!=='mouse',rects};
+      node:e.currentTarget,rects};
     drag.node.setPointerCapture(e.pointerId);
     slots[i].classList.add('pressing');
     if(currentTask())return;
@@ -572,17 +573,11 @@
     },435);
   }
   function pointing(e){
-    if(!started||overlay)return;
+    if(!drag||drag.id!==e.pointerId)return;
     const x=e.clientX,y=e.clientY;
-    if(!drag){
-      if(e.pointerType!=='mouse'||selected!==-1||currentTask())return;
-      const i=hit(x,y);if(i===hoverIndex)return;
-      hoverIndex=i;scene.preview(game.byCell[i]);return;
-    }
-    if(drag.id!==e.pointerId)return;
     const u=game.s.slots[drag.i];
     if(!drag.moved){
-      if(Math.hypot(x-drag.x,y-drag.y)<(drag.touch?8:5))return;
+      if(Math.hypot(x-drag.x,y-drag.y)<dragThreshold)return;
       clearTimeout(holdTimer);slots[drag.i].classList.remove('pressing');
       if(u?.stele){
         cancelPointer();notice('古碑不能移动，拖入同字同星牌可升星');return;
@@ -592,16 +587,15 @@
       select(drag.i);
       const ghost=$('ghost');
       ghost.innerHTML=`<span class="lifted">${face(u)}</span><span class="drop-info"><b id="dropVerb">松开取消</b><small id="dropPlace">移到目标格</small></span>`;
-      ghost.classList.toggle('touch',drag.touch);
       ghost.classList.add('bad');ghost.hidden=false;
-      if(drag.touch)updateHUD();
+      updateHUD();
     }
     if(!u)return;
-    const offset=drag.touch?Math.max(79,Math.min(110,scene.p*1.56)):0;
-    const px=drag.touch?Math.max(77,Math.min(innerWidth-77,x)):x;
-    const py=drag.touch&&y<offset+44?y+offset:y-offset;
+    const offset=Math.max(79,Math.min(110,scene.p*1.56));
+    const px=Math.max(77,Math.min(innerWidth-77,x));
+    const py=y<offset+44?y+offset:y-offset;
     $('ghost').style.transform=`translate3d(${px}px,${py}px,0) translate(-50%,-50%)`;
-    preview(hit(x,y,drag.touch));
+    preview(hit(x,y,drag.rects,true));
   }
   function cancelPointer(){
     clearTimeout(holdTimer);
@@ -609,18 +603,18 @@
     const d=drag;drag=null;
     slots[d.i].classList.remove('pressing');
     if(d.node.hasPointerCapture(d.id))d.node.releasePointerCapture(d.id);
-    $('ghost').hidden=true;hoverIndex=-1;
+    $('ghost').hidden=true;
     if(d.moved){select(-1);updateHUD();}
     else clearTarget();
   }
   function up(e){
     if(!drag||drag.id!==e.pointerId)return;
-    const d=drag,i=hit(e.clientX,e.clientY,d.touch&&d.moved);
+    const d=drag,i=hit(e.clientX,e.clientY,d.rects,d.moved);
     cancelPointer();
     if(d.moved){
       if(i<0||i===d.i||!d.source||game.s.slots[d.i]?.id!==d.source)return;
       move(d.i,i);
-    }else if(i===d.i||d.touch&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<8){
+    }else if(i===d.i||Math.hypot(e.clientX-d.x,e.clientY-d.y)<dragThreshold){
       if(game.road.has(d.i))select(-1);
       else clickSlot(d.i);
     }
@@ -641,8 +635,9 @@
     for(const id of ['board','bench']){
       const n=$(id);
       n.addEventListener('pointerdown',down);
+      n.addEventListener('pointermove',pointing);
       n.addEventListener('pointerup',up);
-      n.addEventListener('pointercancel',cancelPointer);
+      n.addEventListener('pointercancel',e=>{if(drag?.id===e.pointerId)cancelPointer();});
       n.addEventListener('lostpointercapture',e=>{if(drag?.id===e.pointerId)cancelPointer();});
       n.addEventListener('contextmenu',e=>e.preventDefault());
     }
@@ -1217,7 +1212,6 @@
       sfx.unlock();
       if(!overlay&&!drag&&e.target===document.body)select(-1);
     },{capture:true});
-    document.addEventListener('pointermove',pointing);
     const onHide=()=>{
       if(!started)return;
       cancelPointer();

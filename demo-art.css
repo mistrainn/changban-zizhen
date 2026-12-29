@@ -1,9 +1,9 @@
 /* demo-art.css · 案头宣纸沙盘 · 金石笔墨（离线美术演示页专用）
-   全部规则以 .demo- / body.demo 开头，不覆盖正式 style.css；手机优先，桌面居中。 */
+   全部规则以 .demo- / body.demo 开头，不覆盖正式 style.css。 */
 
 body.demo {
   margin: 0;
-  min-height: 100vh;
+  min-height: 100dvh;
   color: #f7f0d6;
   font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", serif;
   line-height: 1.5;
@@ -19,9 +19,10 @@ body.demo {
   display: flex;
   flex-direction: column;
   gap: 0.875rem;
-  width: min(100%, 64rem);
+  width: min(100%, 34rem);
   margin: 0 auto;
-  padding: 1rem 0.875rem 2rem;
+  padding: max(1rem, env(safe-area-inset-top)) max(.875rem, env(safe-area-inset-right))
+           max(2rem, env(safe-area-inset-bottom)) max(.875rem, env(safe-area-inset-left));
 }
 .demo-title { margin: 0; text-align: center; font-size: 1.375rem; letter-spacing: 0.3em; text-indent: 0.3em; }
 .demo-title::after { content: ""; display: block; width: 4rem; height: 2px; margin: 0.625rem auto 0; background: linear-gradient(90deg, transparent, #d49a38, transparent); }
@@ -33,7 +34,7 @@ body.demo {
   position: relative;
   box-sizing: border-box;
   width: calc(100% - 1.5rem);
-  max-width: max(17.5rem, calc((100vh - 13rem) * 10 / 9));
+  max-width: max(17.5rem, calc((100dvh - 13rem) * 10 / 9));
   margin: 0.45rem auto 1.35rem;
   padding: 0.5rem;
   border-radius: 0.35rem;
@@ -126,7 +127,6 @@ body.demo {
   background-color: rgba(247, 240, 214, 0.08);
   border: 1px solid rgba(212, 154, 56, 0.55);
   border-radius: 0.25rem;
-  cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 .demo-controls button[aria-pressed="true"],
@@ -137,10 +137,6 @@ body.demo {
   background-color: #b43322;
   border-color: #d49a38;
   box-shadow: inset 0 0 0 1px rgba(247, 240, 214, 0.35);
-}
-@media (hover: hover) {
-  .demo-controls button:hover,
-  .demo-controls select:hover { border-color: #f7f0d6; }
 }
 .demo-controls button:focus-visible,
 .demo-controls select:focus-visible { outline: 2px solid #f7f0d6; outline-offset: 2px; }
@@ -176,13 +172,6 @@ body.demo {
   to { opacity: 1; translate: 0 0; }
 }
 
-@media (min-width: 48rem) {
-  .demo-shell { gap: 1.125rem; padding: 2.5rem 2rem 3.5rem; }
-  .demo-title { font-size: 1.75rem; }
-  .demo-frame { padding: 0.65rem; }
-  .demo-caption { font-size: 0.875rem; }
-  .demo-controls { justify-content: center; padding: 0.75rem; }
-}
 @media (prefers-reduced-motion: reduce) {
   .demo-frame, .demo-stage { animation: none; }
   .demo-controls button, .demo-controls select { transition: none; }

@@ -29,5 +29,5 @@
 .demo-stage .demo-rock{position:absolute;left:79.5%;top:8.5%;width:11%;height:14%;z-index:2;transform-origin:center 86%;transform:perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.45));filter:drop-shadow(.7cqw 1.1cqw .45cqw #2e281f80)}
 .demo-stage .stele .piece .letter{color:#fff4d2}
 .demo-tilt{display:inline-flex;align-items:center;gap:.45rem;font-size:.875rem;color:#f7f0d6;padding:0 .35rem}
-.demo-tilt input{width:6.2rem;accent-color:#d49a38;cursor:pointer}
+.demo-tilt input{width:6.2rem;accent-color:#d49a38}
 .demo-tilt output{min-width:2.2rem;text-align:right;font-variant-numeric:tabular-nums;color:#ffe4a0}
