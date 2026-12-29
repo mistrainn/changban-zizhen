@@ -10,15 +10,16 @@
 
 ## 自动部署
 
-在 Cloudflare 的 Workers Builds 中连接此仓库，选择 `main`，根目录保持为仓库根目录。依赖由锁文件安装，无需打包。
+在 Cloudflare 的 Workers Builds 中连接此仓库，生产分支选择 `main`，根目录保持为仓库根目录。依赖由锁文件安装，无需打包。
 
 | 设置 | 值 |
 | --- | --- |
 | 构建命令 | `npm test` |
 | 部署命令 | `npx wrangler deploy` |
+| 预览命令 | `npx wrangler preview` |
 | 自定义域名 | `zhaoyun.hongshuytao.icu` |
 
-推送到生产分支会触发部署。需要预览时先在本地运行，避免重复发布。发布后在 Cloudflare 部署记录核对提交号，并在生产域名刷新确认首页和静态文件已更新。
+推送到 `main` 会触发生产部署。要部署测试分支，在 Cloudflare 的 Workers & Pages、`changban-zizhen`、Settings、Builds 中打开 Preview builds。之后推送 `dev/v1.7-rework` 或其他非生产分支，就会执行预览命令并更新该分支自己的 Preview URL。预览地址在 Worker 的 Previews 页面查看，不会替换生产域名。发布后仍需在 Cloudflare 部署记录核对提交号。
 
 ## 本地预览与手动发布
 
