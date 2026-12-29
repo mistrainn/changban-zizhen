@@ -267,7 +267,8 @@
       if(due)this.emit('perk',{key:'rebate',refund,trained});
       return '';
     }
-    probe(a,b) {
+    // 快捷操作和拖动共用判定。遍历候选格时无需逐格重建全盘武将。
+    checkMove(a,b) {
       const s=this.s,from=s.slots[a],to=s.slots[b];
       if(!this.active||!this.available(a)||!from||!Number.isInteger(b)||b<0||b>=SIZE||a===b)return {error:'请选择另一格'};
       if(from.stele)return {error:'古碑固定在此，可向碑上合星'};
@@ -283,13 +284,20 @@
       }
       if(!this.available(b))return {error:'先用铲子开格'};
       if(a<FIELD&&to?.k===TOOL)return {error:'铲子只能用来开地'};
-      const slots=s.slots.slice();
-      let type=to?'swap':'move';
       if(from.k===SHADOW&&to&&to.k!==SHADOW&&to.k!==TOOL){
         if(from.lv!==to.lv)return {error:'影只能复制同星牌'};
-        type='copy';slots[a]=token(to.k,from.id,from.lv);
-      }else if(mergeable(from,to)){
-        type='merge';slots[a]=null;slots[b]={...to,lv:to.lv+1};
+        return {type:'copy',a,b};
+      }
+      return {type:mergeable(from,to)?'merge':to?'swap':'move',a,b};
+    }
+    probe(a,b) {
+      const result=this.checkMove(a,b);
+      if(result.error||result.type==='dig')return result;
+      const {type}=result,s=this.s,slots=s.slots.slice(),from=slots[a],to=slots[b];
+      if(type==='copy'){
+        slots[a]=token(to.k,from.id,from.lv);
+      }else if(type==='merge'){
+        slots[a]=null;slots[b]={...to,lv:to.lv+1};
       }else{
         slots[a]=to;slots[b]=from;
       }
@@ -346,10 +354,15 @@
       if(group||newBonds.length||awakened.length)this.emit('formation',{newBonds,awakened,group});
       return r;
     }
-    // 闪避只走空格，不会误换、合星或挪入另一个红圈。等距时优先保住武将。
+    threatened(i){
+      const boss=this.telegraph;
+      return !!boss&&boss.cells.includes(i)&&!this.s.slots[i]?.stele&&
+        C.atRisk(this.s.slots,this.bossDef(boss).skill,[i]).length>0;
+    }
+    // 自动闪避只走场上空格。等距时优先保住武将。
     dodgeTarget(i){
       const s=this.s,boss=this.telegraph;
-      if(!boss||!boss.cells.includes(i)||!s.slots[i]||s.slots[i].stele)return -1;
+      if(!this.threatened(i))return -1;
       const free=s.open.flatMap((open,j)=>open&&!s.slots[j]&&!s.hexes[j]&&!boss.cells.includes(j)?[j]:[]);
       if(!free.length)return -1;
       const distance=j=>dist2(point(i),point(j)),min=Math.min(...free.map(distance));
@@ -357,9 +370,50 @@
       options.sort((a,b)=>a.lost.length-b.lost.length||b.formed.length-a.formed.length||a.b-b.b);
       return options[0]?.b??-1;
     }
+    // 无空阵位时仍可手选换位或撤回兵营。影的复制留在原格，不能拿来闪避。
+    escapeTargets(i){
+      if(!this.threatened(i))return [];
+      const {slots,hexes}=this.s,locked=this.telegraph.cells;
+      const choices=[];
+      for(let j=0;j<SIZE;j++){
+        if(locked.includes(j)||hexes[j])continue;
+        const {type}=this.checkMove(i,j);
+        if(type==='move'||type==='swap')choices.push(j);
+      }
+      // 优先空格，再选未成将的低星牌。已留的牌只允许手动换出。
+      const score=j=>j===STASH?100:!slots[j]?0:slots[j].lv+(this.byCell[j]?.length||0)*8;
+      return choices.sort((a,b)=>score(a)-score(b)||a-b);
+    }
+    digTargets(i){
+      if(this.s.slots[i]?.k!==TOOL)return [];
+      const {ground,path}=this.s,choices=[];
+      for(let j=0;j<FIELD;j++){
+        const dig=this.checkMove(i,j);
+        if(dig.type!=='dig')continue;
+        // 先取补给，其次是特殊地形。同类选择能覆盖更多道路的阵位。
+        const near=path.filter(k=>dist2(point(j),point(k))<=2).length;
+        const value=ground[j]==='chest'?3:ground[j]?2:dig.built?1:0;
+        choices.push({j,score:value*10+near});
+      }
+      return choices.sort((a,b)=>b.score-a.score||a.j-b.j).map(c=>c.j);
+    }
+    // 只为能独立攻击的兵牌推荐空阵位。字牌和辅助兵交给玩家布阵，避免泄露未发现的组合。
+    deployTarget(i){
+      const {slots,open,hexes}=this.s,def=soldiers[slots[i]?.k];
+      if(i<FIELD||!def||def.support||!this.active)return -1;
+      const locked=this.telegraph?.cells;
+      let best=-1,score=0;
+      for(let j=0;j<FIELD;j++){
+        if(!open[j]||slots[j]||hexes[j]||locked?.includes(j))continue;
+        const t=this.probe(i,j).after.byCell[j][0];
+        const value=t.coverage.length*t.damage/t.cd;
+        if(value>score){best=j;score=value;}
+      }
+      return best;
+    }
     mergeTargets(i){
       const s=this.s,u=s.slots[i];
-      if(!u||u.stele||u.lv>=MAX_STAR||u.k===TOOL)return [];
+      if(!this.active||!u||u.stele||u.lv>=MAX_STAR||u.k===TOOL)return [];
       const locked=this.telegraph?.cells;
       const rank=j=>j>=FIELD?(j===STASH?-2:-1):this.byCell[j].length*2+Number(!!s.slots[j].stele);
       return s.slots.flatMap((v,j)=>j!==i&&mergeable(u,v)&&!s.hexes[j]&&!locked?.includes(j)?[j]:[])

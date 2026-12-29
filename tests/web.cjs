@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
-const {chromium}=require('playwright-core');
+const {chromium,webkit}=require('playwright-core');
 const C=require('../src/rules.js'),A=require('../src/archive.js'),T=require('../src/tutorial.js');
 const url=pathToFileURL(path.resolve(__dirname,'../index.html')).href;
 const slot=i=>'[data-index="'+i+'"]';
@@ -21,6 +21,22 @@ function setup(wave=1,merit=0,seed=T.seed){
   state.time=(wave-1)*27;
   const game=new C.Game(seed,()=>{},state,profile);
   return {game,state,profile};
+}
+
+function locked(skill='blaze'){
+  const f=setup(9),s=f.state;
+  s.bossId=C.bosses.findIndex(b=>b.skill===skill);
+  s.phase='fight';s.waveTime=13.2;
+  const boss=f.game.spawn(true);
+  boss.prep=2.5;boss.cells=[44];boss.bossCd=0;
+  for(const [i,k] of [[16,'白'],[65,'骑'],[81,'刀']])s.slots[i]=C.token(k,++s.id);
+  f.game.rebuild();
+  return f;
+}
+async function press(page,sel){
+  const {x,y,width,height}=await box(page,sel);
+  await page.mouse.move(x+width/2,y+height/2);
+  await page.mouse.down();
 }
 
 async function open(browser,fixture=setup(),width=390,height=844,preferences={}){
@@ -190,8 +206,136 @@ test('首战按 3× 推进，落石就绪不逐帧写入，错过施放也能破
   assert.ok(await p.locator('#coach').isHidden());
 });
 
+test('快捷合星、存留牌和开地共用撤销与存档，详情返回保留选牌',async b=>{
+  for(const [w,h] of [[320,568],[390,844],[568,320],[844,390]]){
+    const f=setup(),p=await open(b,f,w,h);
+    const initial=await archive(p);
+    const position=()=>Promise.all(['#board','#bench','#speed','#lineup'].map(sel=>box(p,sel)));
+    const layout=await position();
+    await tap(p,slot(91));
+    assert.deepEqual(await position(),layout);
+    assert.equal(await text(p,'#quickVerb'),'合星');
+    assert.equal(await text(p,'#quickPlace'),'5行5列');
+    assert.equal(await p.locator('.suggested.mergeable').getAttribute('data-index'),'44');
+    await tap(p,'#quickInfo');
+    assert.match(await text(p,'#dlgTitle'),/弓/);
+    await tap(p,'#sheet .close');await tap(p,'#quickGo');
+    const merged=await archive(p);
+    assert.equal(merged.state.slots[44].lv,2);assert.equal(merged.state.slots[91],null);
+    assert.ok(await p.locator('#quick').isHidden());
+    await tap(p,'#undo');
+    assert.deepEqual((await archive(p)).state,initial.state);
+    await tap(p,slot(92));
+    assert.equal(await text(p,'#quickVerb'),'上阵');
+    const place=Number(await p.locator('#quickGo').getAttribute('data-to'));
+    await tap(p,'#quickGo');
+    assert.deepEqual((await archive(p)).state.slots[place],initial.state.slots[92]);
+    await tap(p,'#undo');
+    await tap(p,slot(92));await tap(p,'#quickSave');
+    await tap(p,slot(93));
+    assert.ok(await p.locator('#quickSave').isDisabled());
+    assert.deepEqual((await archive(p)).state.slots[C.STASH],f.state.slots[92]);
+    await tap(p,'#undo');await tap(p,'#undo');
+    assert.deepEqual((await archive(p)).state,initial.state);
+    await tap(p,slot(90));
+    const chest=f.state.ground.indexOf('chest');
+    assert.equal(await p.locator('#quickGo').getAttribute('data-to'),String(chest));
+    await tap(p,'#quickGo');
+    const dug=(await archive(p)).state;
+    assert.equal(dug.open[chest],true);assert.equal(dug.slots[90],null);
+    assert.equal(dug.food,f.state.food+Math.floor(f.game.cost/2));
+    await tap(p,'#undo');
+    assert.deepEqual((await archive(p)).state,initial.state);
+    assert.deepEqual(await position(),layout);
+    await p.context().close();
+  }
+});
+
+test('点红圈有空位就闪避，满格可换位、合星、撤回，红圈留在原格',async b=>{
+  for(const action of ['free','swap','merge','stash']){
+    const f=locked(),s=f.state;
+    if(action==='free')s.slots[81]=null;
+    const p=await open(b,f,action==='swap'?568:390,action==='swap'?320:844);
+    const before=await box(p,'#bench');
+    await tap(p,slot(44));
+    if(action!=='free'){
+      assert.equal(await p.locator(slot(44)+'.picked.in-danger').count(),1);
+      assert.ok(await p.locator('#march').isVisible());
+      assert.equal(await p.locator(slot(52)+'.escape').count(),1);
+      assert.equal(await p.locator(slot(91)+'.mergeable').count(),1);
+      assert.equal(await p.locator(slot(90)+'.escape').count(),0);
+      assert.deepEqual(await box(p,'#bench'),before);
+      await tap(p,{swap:slot(52),merge:'#quickGo',stash:'#quickSave'}[action]);
+    }
+    const a=(await archive(p)).state;
+    if(action==='merge')assert.equal(a.slots[91].lv,2);
+    else assert.equal(a.slots[{free:81,swap:52,stash:95}[action]].id,s.slots[44].id);
+    assert.equal(a.slots[44]?.k,action==='swap'?'枪':undefined);
+    assert.equal(await p.locator('.in-danger').count(),Number(action==='swap'));
+    assert.ok(await p.locator('#quick').isHidden());
+    assert.deepEqual(await box(p,'#bench'),before);
+    await p.context().close();
+  }
+});
+
+test('按下合星后优先目标改变，抬手不误合，重新确认才执行',async b=>{
+  const f=setup(2),s=f.state;
+  s.phase='fight';s.slots[92]=C.token('弓',++s.id);s.hexes[44]={skill:'sima',left:.4};
+  const p=await open(b,f);
+  await tap(p,slot(91));assert.equal(await text(p,'#quickPlace'),'兵营 3');
+  await press(p,'#quickGo');
+  await p.clock.runFor(600);
+  assert.equal(await text(p,'#quickPlace'),'5行5列');
+  await p.mouse.up();
+  assert.equal(await p.locator('.picked').count(),1);
+  assert.equal((await archive(p)).state.merges,0);
+  await tap(p,'#quickGo');
+  assert.equal((await archive(p)).state.slots[44].lv,2);
+});
+
+test('轻点与长按分开，拖动取消长按并缓时，旋转不会误落牌',async b=>{
+  const p=await open(b,setup());
+  await press(p,slot(91));await p.clock.runFor(480);await p.mouse.up();
+  assert.ok(await p.locator('#quick').isVisible());
+  await tap(p,'#undo');
+  await press(p,slot(92));await p.clock.runFor(570);await p.mouse.up();
+  assert.match(await text(p,'#dlgTitle'),/刀/);
+  await tap(p,'#sheet .close');await tap(p,'#primary');await tap(p,'[data-rate="3"]');
+  const original=(await archive(p)).state.slots;
+  await press(p,slot(93));
+  const target=await box(p,slot(65));
+  await p.mouse.move(target.x+target.width/2,target.y+target.height/2,{steps:3});
+  await p.clock.runFor(650);
+  assert.ok(await p.locator('#ghost').isVisible());
+  assert.equal(await text(p,'#tempo'),'0.25×');
+  assert.equal(await text(p,'#dropPlace'),'7行6列');
+  await p.setViewportSize({width:844,height:390});
+  await p.locator('#ghost').waitFor({state:'hidden'});
+  await p.mouse.up();
+  assert.deepEqual((await archive(p)).state.slots,original);
+  assert.ok(await p.locator('#quick').isHidden());
+  assert.equal(await text(p,'#tempo'),'倍速');
+  await press(p,slot(93));
+  const next=await box(p,slot(65));
+  await p.mouse.move(next.x+next.width/2,next.y+next.height/2,{steps:3});
+  await p.mouse.up();
+  assert.deepEqual((await archive(p)).state.slots[65],original[93]);
+});
+
+test('整备连战选牌暂停，取消后倒数再迎敌',async b=>{
+  const p=await open(b,setup(3));
+  await tap(p,'#auto');await p.clock.runFor(1200);await tap(p,slot(91));
+  assert.equal(await text(p,'#tempo'),'布阵中');
+  await p.clock.runFor(3200);
+  assert.equal((await archive(p)).state.phase,'prep');
+  await tap(p,'#undo');await p.clock.runFor(2400);
+  assert.equal((await archive(p)).state.phase,'prep');
+  await p.clock.runFor(250);
+  assert.equal((await archive(p)).state.phase,'fight');
+});
+
 (async()=>{
-  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome'});
+  const browser=process.env.WEBKIT?await webkit.launch():await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome'});
   try{
     for(const {name,run} of tests){
       errors.length=0;

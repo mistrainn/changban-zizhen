@@ -11,6 +11,81 @@ function atWave(n,p=C.newProfile(),seed=392508){
 }
 
 module.exports=test=>{
+  test('合星按出战、古碑、闲牌、兵营、留位排序，过滤锁格、干扰格和满星牌',()=>{
+    const g=atWave(9),s=g.s;
+    s.slots.fill(null);s.ground.fill('');
+    const stone=C.mapStats(s.path).gold.find(i=>![15,16,44].includes(i));
+    for(const i of [stone,15,44,90,91,95]){
+      s.slots[i]=C.token('李',++s.id,2);
+      if(i<C.FIELD)s.open[i]=true;
+    }
+    s.slots[stone].stele=true;
+    s.slots[16]=C.token('白',++s.id,2);
+    g.rebuild();assert.ok(C.validate(s));
+    assert.deepEqual(g.mergeTargets(90),[15,stone,44,91,95]);
+    assert.deepEqual(g.mergeTargets(stone),[]);
+    s.phase='fight';s.hexes[15]={skill:'howl',left:1};
+    const boss=g.spawn(true);
+    boss.prep=1.5;boss.cells=[stone];
+    assert.deepEqual(g.mergeTargets(90),[44,91,95]);
+    assert.equal(g.probe(90,15).type,'merge');
+    s.slots[90].lv=s.slots[91].lv=C.MAX_STAR;
+    assert.deepEqual(g.mergeTargets(90),[]);
+    assert.equal(g.probe(90,91).type,'swap');
+  });
+  test('锁格逃生不会选另一处红圈、受干扰空格、铲子或复制动作，震慑跳过一星',()=>{
+    const g=atWave(9),s=g.s;
+    s.bossId=C.bosses.findIndex(b=>b.skill==='howl');
+    s.phase='fight';const boss=g.spawn(true);
+    boss.prep=2;boss.cells=[44,16];
+    assert.equal(g.dodgeTarget(44),-1);
+    assert.deepEqual(g.escapeTargets(44),[]);
+    s.slots[44].lv=2;
+    s.hexes[65]={skill:'sima',left:1};
+    assert.equal(g.dodgeTarget(44),81);
+    s.slots[81]=C.token('刀',++s.id,2);
+    s.slots[44].k='影';g.rebuild();
+    assert.equal(g.dodgeTarget(44),-1);
+    assert.equal(g.probe(44,81).type,'copy');
+    assert.deepEqual(g.escapeTargets(44),[C.STASH]);
+    s.slots[44].k='弓';
+    const allowed=g.escapeTargets(44);
+    for(const i of [16,44,65,90])assert.ok(!allowed.includes(i));
+    for(const i of [81,52,C.STASH])assert.ok(allowed.includes(i));
+    assert.equal(g.probe(44,allowed[0]).type,'swap');
+    assert.equal(s.slots[allowed[0]].lv,1);
+    assert.equal(g.put(44,allowed[0]).type,'swap');
+    assert.equal(g.threatened(44),false);
+  });
+  test('开地推荐与落铲判定相同，藏宝优先，预览时不改存档或随机数',()=>{
+    for(let seed=1;seed<=20;seed++){
+      const g=atWave(1,C.newProfile(),seed),s=g.s;
+      s.slots[90]=C.token(C.TOOL,++s.id);
+      const before=C.clone(s),choices=g.digTargets(90);
+      assert.equal(choices.length,g.locked);
+      if(s.ground.includes('chest'))assert.equal(s.ground[choices[0]],'chest');
+      for(const i of choices)assert.equal(g.probe(90,i).type,'dig');
+      assert.deepEqual(s,before);
+      g.put(90,choices[0]);assert.deepEqual(g.digTargets(90),[]);
+      assert.ok(C.validate(s));
+    }
+  });
+  test('一键上阵只推荐可攻击道路的安全空位，不自动摆放字牌和辅助兵',()=>{
+    const g=atWave(9),s=g.s;
+    s.phase='fight';const boss=g.spawn(true);
+    boss.prep=2;boss.cells=[16];s.hexes[65]={skill:'blaze',left:1};
+    const before=C.clone(s);
+    assert.equal(g.deployTarget(91),81);
+    assert.deepEqual(s,before);
+    s.slots[81]=C.token('骑',++s.id);g.rebuild();
+    assert.equal(g.deployTarget(91),-1);
+    boss.prep=0;
+    for(const k of ['李','谋','索','影','铲']){
+      s.slots[90]=C.token(k,++s.id);
+      assert.equal(g.deployTarget(90),-1);
+    }
+    assert.equal(g.deployTarget(44),-1);
+  });
   test('军情不会重抽敌将，常规波无敌将，第三波只从首战池选将',()=>{
     for(let seed=1;seed<=20;seed++){
       const s=C.fresh(seed);

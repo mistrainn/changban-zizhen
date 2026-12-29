@@ -23,6 +23,7 @@
   box-shadow:inset 0 0 0 3px #13231dc7,inset 0 0 0 4px #c1985259,inset 0 0 2em #02181485,
     0 3px #563c20,0 5px #271e14,.55em .95em 1.6em #031b1899;
 }
+header,nav,.brand,.metrics,.cap,.actions,.supplies{display:flex;align-items:center}
 header,#report,#lineup,#barracks{grid-column:2;min-width:0;margin-inline:var(--gutter);align-self:stretch}
 header{grid-row:1;justify-content:space-between}
 .brand{gap:calc(1.7*var(--u));white-space:nowrap}
@@ -81,7 +82,7 @@ nav button svg{width:53%;height:53%}
 
 /* 中区铜印。槽内液位只改变 transform，文字始终在液位上方。 */
 #lineup{grid-row:3;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:calc(12*var(--v)) minmax(0,1fr);
-  padding:calc(1.6*var(--v)) 0 calc(4*var(--v));row-gap:calc(1.8*var(--v));border-block:1px solid #cfac6b48}
+  padding:calc(1.6*var(--v)) 0 calc(4*var(--v));gap:calc(1.8*var(--v)) .5em;border-block:1px solid #cfac6b48}
 #roster{grid-area:1/1;justify-content:flex-start;gap:.4em;color:#dedbc2;min-width:0;align-self:stretch;font-size:.96em}
 #fightLeft{grid-area:1/2;justify-self:end;color:#e9ce91;font-variant-numeric:tabular-nums;white-space:nowrap}
 #march{grid-area:2/1/3/-1;display:flex;align-items:center;gap:.65em;align-self:stretch;min-width:0;
@@ -100,10 +101,10 @@ nav button svg{width:53%;height:53%}
 #roster svg:last-child{width:.84em;opacity:.75}
 #roster.linked{color:#b9d7bf}
 #roster.awakened{color:#edcc88}
-#undo{grid-column:2;grid-row:1;border:1px solid #dbc28b61;border-radius:4px;color:#e9d4a3;gap:.28em;font-size:.93em;padding:.32em .67em}
+#undo{grid-column:2;grid-row:1;border:1px solid #dbc28b61;border-radius:4px;color:#e9d4a3;gap:.28em;font-size:.93em;font-weight:600;min-width:4.5em;padding:0 .56em}
 #undo svg{width:1.04em;height:1.04em}
 #undo:disabled{opacity:.52}
-#undo.cancel{background:#82331f;color:var(--paper)}
+#undo.cancel{background:#82331f;color:var(--paper);border-color:#d5ad68}
 #tactic{grid-column:1/-1;grid-row:2;align-self:stretch;gap:calc(3*var(--u));isolation:isolate;overflow:hidden;
   background:linear-gradient(165deg,#30524b,#122d2a);border:1px solid #be9959;box-shadow:inset 0 0 0 2px #142d25,inset 0 0 0 3px #b997566e,0 3px #543e22,0 5px 5px #071f1999;
   color:#f1ddb2;border-radius:5px;padding:0 calc(4*var(--u))}
@@ -120,19 +121,35 @@ nav button svg{width:53%;height:53%}
 #tactic.available i{display:none}
 #tactic.available .totem{background:radial-gradient(circle at 30% 20%,#9c6522,#5e3515);color:#f7e1a2;box-shadow:0 0 .4em #fbe8b9,inset 0 0 0 2px #643613}
 #tactic.available #tacticClock{border-color:#69401777}
+#tactic.available:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 40%,#fffadc91 50%,transparent 60%) 140% 0/350% 100%;animation:gold-sheen 3.2s linear infinite}
+
+/* 选牌时借用第二行。迎敌中的编队预警上移，取消键常驻右侧。 */
+#lineup.selecting #tactic,#app[data-phase=fight] .selecting :is(#roster,#fightLeft){display:none}
+#lineup.selecting #march{grid-area:1/1;padding-inline:.55em;gap:.45em;font-size:.92em}
+#quick{grid-area:2/1/3/-1;display:flex;align-self:stretch;gap:calc(1.55*var(--u));min-width:0}
+#quick button{min-width:0;flex:1;border:1px solid #b59960;border-radius:5px;color:#f6e7c8;
+  font:600 max(11px,1em)/1 var(--body);background:linear-gradient(#34584a,#19372d);
+  box-shadow:inset 0 0 0 2px #17372c,0 2px 2px #071f1980}
+#quick button:after{content:'';position:absolute;inset:-2px 0 -4px}
+#quick button:disabled,#speed #auto:disabled{opacity:.56}
+#quick #quickGo{flex:2.25;color:#432e15;background:linear-gradient(#f3dfae,#d9ab5d);
+  border-color:#f5d597;box-shadow:inset 0 0 0 2px #aa7839,0 2px #604222;gap:.41em}
+#quickVerb{font:normal 1.42em/1 var(--brush)}
+#quickGo svg{width:.74em;height:.9em}
+#quickPlace{font-size:.92em;font-variant-numeric:tabular-nums}
 
 /* 下区兵牌架。第六格独占一列，铜条在独立的空列中，不参与落点判定。 */
 #barracks{grid-row:4;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:10fr 21fr 17fr 12fr;
   padding:calc(2*var(--v)) 0 calc(4*var(--v));gap:calc(2.15*var(--v))}
 .cap{gap:.55em}
 .cap h2{font:normal 1.46em/1 var(--brush);color:var(--silk)}
-#hint{font-size:.87em;color:var(--quiet)}
+#hint{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.87em;line-height:1.25;color:var(--quiet)}
 #notice{font-size:.83em;color:#52351d;line-height:1.18;padding:.25em .45em;border-radius:3px;
   background:linear-gradient(96deg,#ebddb7,#f5e9cb 83%,#dec797);box-shadow:0 2px 3px #0d1f1e52;z-index:3}
 .supplies{margin-left:auto;gap:.26em;min-width:4.2em;justify-content:center;padding:.16em .52em .18em .36em;border-radius:5px;
   border:1px solid #b68d49;background:linear-gradient(160deg,#553b21,#322218);box-shadow:inset 0 1px 3px #1f150f91,0 1px #ead29730;color:#f2d091}
 .supplies b{font:600 1.26em/1.1 Georgia,serif;font-variant-numeric:tabular-nums}
-.supplies svg{width:1.39em;height:1.39em}
+.supplies svg{width:1.39em;height:1.39em;filter:drop-shadow(0 1px .1em #0e171a)}
 .supplies.earn b{animation:food-rise .32s ease-out}
 .supplies.earn,#recruit.funded{animation:gold-flash .46s ease-out}
 @keyframes food-rise{50%{scale:1.14;color:#fff2c8}}
@@ -197,7 +214,15 @@ nav button svg{width:53%;height:53%}
   :root{--p:min(calc((var(--h) - 13px)/9.85),calc((var(--w) - 14px)/17.24));
     --rail:clamp(calc(6*var(--p)),calc(var(--w) - 20px - 10.9*var(--p)),calc(6.9*var(--p)));
     --f:clamp(9px,calc(.259*var(--p)),20px);--depth:1220px}
-  .actions{margin:0}
+  nav{gap:calc(1.2*var(--u))}
+  nav button,#office{width:calc(11.3*var(--u));height:calc(11.3*var(--u))}
+  #office{width:calc(20*var(--u))}
+  .brand h1{font-size:calc(9.1*var(--u))}
+  .brand i,#roster svg:first-child{display:none}
+  #quick #quickGo{gap:.22em}
+  #quickVerb{font-size:1.24em}
+  #undo{min-width:4.1em}
+  #speed button{font-size:max(10px,1em)}
   #bench .slot{font-size:calc(13.35*var(--u))}
   #tactic{gap:calc(2*var(--u));padding:0 calc(2.6*var(--u))}
   #tactic b{font-size:1.53em}
@@ -213,7 +238,8 @@ nav button svg{width:53%;height:53%}
   #app:before{display:none}
   header,#report,#lineup,#barracks{width:100%;margin:0;padding-inline:calc(1.6*var(--u))}
   header{height:calc(11.7*var(--v))}
-  .brand h1{font-size:calc(7.65*var(--u))}
+  .brand h1{font-size:calc(.69*var(--p))}
+  nav{gap:calc(.17*var(--p))}
   .brand i{font-size:calc(2.94*var(--u))}
   nav button,#office{height:calc(10.2*var(--v))}
   nav button:not(#office){width:calc(10.2*var(--v))}
@@ -226,7 +252,6 @@ nav button svg{width:53%;height:53%}
   #frame{margin:calc(-.12*var(--p)) 0 calc(.37*var(--p))}
   #lineup,#barracks{padding-inline:calc(2.6*var(--u));border:1px solid #947446a1;background:var(--lacquer)}
   #lineup{grid-template-rows:calc(8.3*var(--v)) calc(11.5*var(--v));gap:var(--u);padding-block:.15em .64em;border-radius:5px 5px 0 0}
-  #undo{padding:.18em .64em}
   #roster{font-size:.94em}
   #tactic{gap:calc(3*var(--u))}
   #tactic b{font-size:1.6em}

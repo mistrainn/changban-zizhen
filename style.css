@@ -1,4 +1,4 @@
-@font-face{font-family:Zhen;src:url('assets/brush.woff2?v=1.8.1') format('woff2');font-display:swap;font-weight:100 1000}
+@font-face{font-family:Zhen;src:url('assets/brush.woff2?v=1.8.2') format('woff2');font-display:swap;font-weight:100 1000}
 :root{
   --ink:#21332c;--tide:#18564b;--rust:#a33020;--brown:#80582d;--muted:#736b59;
   --paper:#f5efdc;--stroke:#9d86585e;--gold:#c59643;
@@ -98,6 +98,12 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
   border:max(2px,.045em) dashed #087658;border-radius:.13em;box-shadow:0 0 0 1px #fff6cb,inset 0 0 0 1px #fff6cb;
   animation:merge-rim 1.35s ease-in-out infinite}
 @keyframes merge-rim{50%{box-shadow:0 0 0 1px #fff6cb,0 0 .13em .04em #1c8a65bf,inset 0 0 0 1px #fff6cb}}
+.slot.escape:not(.target):after{content:'';position:absolute;inset:.02em;pointer-events:none;z-index:4;
+  border:max(2px,.048em) solid #69e3d4;border-radius:.12em;box-shadow:inset 0 0 0 1px #18443f;
+  clip-path:polygon(0 0,33% 0,33% 17%,17% 17%,17% 33%,0 33%,0 100%,67% 100%,67% 83%,83% 83%,83% 67%,100% 67%,100% 100%,0 100%)}
+.slot.suggested:not(.target){outline:2px solid #ffda73;outline-offset:1px;border-radius:.11em;box-shadow:0 0 0 4px #724d1b}
+.slot.diggable.suggested{background:#f9dc8ec7}
+.slot.diggable.suggested .dig{width:.55em;height:.55em;opacity:1;color:#673b17}
 #bench .slot.target{outline-offset:-.016em}
 .slot.target{border-radius:.1em;background:#efbd617a}
 .slot.bounce .piece{animation:bounce .25s ease-out}
@@ -179,16 +185,9 @@ noscript{position:fixed;inset:0;display:grid;place-items:center;z-index:56;backg
 }
 body{position:relative;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;isolation:isolate;touch-action:manipulation;overflow:hidden;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  font:500 var(--f)/1.45 var(--body);color:var(--light);background:url("assets/shanhe.svg?v=1.8.1") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 25%,#23534a,#103936 61%,#082828)}
+  font:500 var(--f)/1.45 var(--body);color:var(--light);background:url("assets/shanhe.svg?v=1.8.2") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 25%,#23534a,#103936 61%,#082828)}
 .noise{opacity:.055;mix-blend-mode:screen}
 button:focus-visible{outline-color:#f6c569}
-header,nav,.brand,.metrics,.cap,.actions,.supplies,#lineup,.minor{display:flex;align-items:center}
-header{justify-content:space-between;grid-row:1;height:calc(.91*var(--p))}
-.brand{gap:.54em;white-space:nowrap}.brand h1{font-size:calc(.599*var(--p));color:#fff0ca;text-shadow:0 2px #102921}
-.brand i{box-shadow:0 0 0 1px #ffc27c,0 0 0 2px #c53c27}
-nav{gap:.5em}
-nav button{border:1px solid var(--line-color);width:2.28em;height:2.28em;border-radius:50%;background:#12332e98}
-nav button svg{width:1.23em;height:1.23em}
 #frame{border-color:#86562c;background:linear-gradient(135deg,#805225,#edc67c 8%,#bd8947 32%,#ffdc94 59%,#c29a5d 80%,#795126);
   box-shadow:inset 0 0 0 1px #fff3bc,0 calc(var(--p)*.04) #7c4920,calc(var(--p)*.08) calc(var(--p)*.46) calc(var(--p)*.52) #021415a8}
 #frame:before,#frame:after{content:"";position:absolute;pointer-events:none;inset:-1px;z-index:7;
@@ -196,26 +195,7 @@ nav button svg{width:1.23em;height:1.23em}
   background:var(--brass) left top,var(--brass) right top,var(--brass) left bottom,var(--brass) right bottom;
   background-size:calc(.28 * var(--p)) calc(.071 * var(--p));background-repeat:no-repeat;border-radius:.33em}
 #frame:after{background-size:calc(.07 * var(--p)) calc(.285 * var(--p))}
-.cap h2{font:1.68em/1.1 var(--brush);letter-spacing:.04em}
-#undo{gap:.4em;padding:.4em .69em;font-weight:590;font-size:.94em;color:#f1dfb4;border-radius:.33em;border:1px solid var(--line-color)}
-#undo svg{width:1.08em;height:1.08em}
-#alarm:not(.live) svg{color:#f8ac6b}
-#alarm #order{font-size:.92em;font-weight:620}
-#alarm #order:empty{display:none}
-#alarm.warning:not(.avoided){background:#ae3d21;box-shadow:0 0 1em #ff6b3b55;color:white}
-#alarm.warning #trait{color:white}
-#lineup{justify-content:space-between;grid-row:3;border-bottom:1px solid var(--line-color);padding-bottom:calc(.23*var(--p));margin-bottom:calc(.24*var(--p));font-size:.98em}
-#stat{font-variant-numeric:tabular-nums}
-#undo:disabled{opacity:.48}
-#hint{line-height:1.2}
-.actions{margin:.06em 0 .23em}
-.btn.gold{--fill:#e6bd72;--low:#855326;--line:#fbdf9f;--type:#462c16;flex:1.24}
-.btn.dim{filter:saturate(.45);opacity:.8}
-#recruit{overflow:hidden}
-#recruit i{position:absolute;bottom:0;left:0;width:100%;height:4px;background:#ffefa7;transform:scaleX(var(--funds));transform-origin:left;transition:transform .22s}
-#recruit:not(.dim) i{display:none}
-#recruit:not(.dim){background:linear-gradient(170deg,#f6d48e,#e4ad56)}
-#primary.red{background:linear-gradient(170deg,#c34c29,#9f301d)}
+.btn.gold{--fill:#e6bd72;--low:#855326;--line:#fbdf9f;--type:#462c16}
 .btn:not(.dim):active{filter:brightness(1.06)}
 .slot.picked .piece{box-shadow:0 0 0 .037em #fff8c4,0 0 0 .075em #ad3624,0 .09em .1em #47220e6b}
 .slot.target{outline:.061em solid #137158;outline-offset:-.055em;z-index:12}
@@ -230,21 +210,21 @@ nav button svg{width:1.23em;height:1.23em}
 .spec p{color:#594e3d}
 .spec .meter{height:.35em;margin-top:.59em;border-radius:.2em;background:#a896673b;overflow:hidden}
 .meter i{display:block;height:100%;background:#1f7862}
-#sheet b.cost-number{font-weight:700;color:#a63123}
-@media(pointer:coarse) and (min-aspect-ratio:6/5){
-  header{height:calc(.88*var(--p))}
-  #lineup{padding-bottom:.52em;margin-bottom:.64em}
-  .btn{height:calc(.86*var(--p));font-size:1.52em}
-}
-@media not all and (pointer:coarse) and (min-aspect-ratio:6/5){
-  header{position:relative;padding-inline:.4em}
-  #lineup{padding:0;border:0;margin:0}
-  #undo{padding:.38em .76em}
-  .btn{height:calc(1.38*var(--p));font-size:1.84em}
-  #sheet{padding:1.5em 1.35em}
+/* 弹窗只按可用尺寸收紧，与战场布局无关。 */
+#sheet{padding:1.5em 1.35em}
+#sheet .stats b{font-size:1.4em}
+#sheet .stats{font-size:.88em}
+.footlinks{gap:1.18em}
+.footlinks button{min-height:2.65em}
+.volume input{height:2.36em}
+@media(max-height:720px){
+  #sheet{padding:1.15em 1.12em}
+  #sheet .dialog-actions{margin-top:.86em}
+  #sheet .btn{font-size:1.28em}
+  #sheet .close{right:.25em;top:.28em}
+  .footlinks{margin-top:.7em;gap:.84em}
 }
 @media(max-width:912px), (max-height:540px){
-  #land .piece .letter{font-size:.566em;padding-bottom:.25em}
   #land .piece{border-width:1px}
 }
 @media(prefers-reduced-motion:reduce){
@@ -252,10 +232,6 @@ nav button svg{width:1.23em;height:1.23em}
 }
 
 /* 新阵势只用小印、阵线和颜色，给棋子、路径和瞄准圈留出空间。 */
-#bench .slot{font-size:calc((var(--rail) - .41*var(--p))/6)}
-#bench .slot.stash{box-shadow:inset 0 0 0 1px #ffdc80b3;background:#f6be6314}
-#bench .stash.voided:before{content:"留";border:0;transform:none;width:auto;height:auto;color:#edd39d90;font:.51em/1 var(--brush)}
-#bench .stash:not(.voided):before{content:"留";position:absolute;top:-.35em;right:0;font:.23em/1 var(--brush);z-index:3;padding:.13em .22em;background:#a1371e;color:#ffe8bc;border-radius:2px}
 .piece.shadow{--paint:#554793;--face:#d6cff1;border-color:#5b437f}
 /* 地形未开时显示舆图符号，开启后由地格底座承载。 */
 .slot[data-ground]:not([data-ground=""]) .earth{display:none}
@@ -267,8 +243,7 @@ nav button svg{width:1.23em;height:1.23em}
 .slot[data-ground=focus] .landmark{color:#20546b}
 .slot[data-ground=chest] .landmark{color:#934219}
 .slot[data-ground=chest] .landmark b{background:#ffe59d}
-.slot.diggable .landmark svg{display:none}
-.slot.diggable .landmark b{left:3%;top:4%;bottom:auto;font-size:max(.193em,8px);z-index:3}
+.slot.diggable:has(.landmark) .dig{display:none}
 .slot[data-ground=focus] .landmark b{background:#dbf5ee}
 .slot[data-ground=high] .landmark b{background:#e4f0ca}
 .slot[data-ground=rock]{background:#876e3b15}
@@ -281,113 +256,17 @@ nav button svg{width:1.23em;height:1.23em}
 .slot.divine .word.awake:where([data-lv="1"],[data-lv="2"]){background:linear-gradient(140deg,#fff1c5,#f4d2f1 55%,#d1a1df);border-color:#694283;color:#68417b}
 .slot.divine .word.awake:where([data-lv="1"],[data-lv="2"]) .letter{color:#502857}
 .slot.divine .word.awake .rank{background:#663469}
-.slot.pressing:not(.locked) .piece{animation:hold .28s .16s ease-out both}
+.slot.pressing:not(.locked) .piece{animation:hold .34s .21s ease-out both}
 @keyframes hold{from{scale:1}to{scale:.94}}
 .slot.held .piece{opacity:.39}
 .spec .bonus{font-size:.92em;font-weight:600;color:#8d4022;margin:.45em 0 0}
-#lineup{gap:.46em;justify-content:space-between}
-#roster{flex:1 1 0;color:#dfecdc;gap:.35em;min-width:0;align-self:stretch;justify-content:flex-start;font-size:.93em}
-#stat{font-size:1em;white-space:nowrap;color:inherit}
-#roster svg{width:1.27em;height:1.27em;color:#f0d18d}
-#roster svg:last-child{width:.95em;opacity:.7}
-#roster.linked{color:#aff4c7}
-#roster.awakened{color:#ffe093}
-#roster.awakened svg:first-child{color:#ebbbff}
-#undo{width:4.45em;min-width:4.45em;margin-left:0;padding:.43em .48em}
-#tactic{flex:0 0 41%;gap:.46em;line-height:1.3;padding:.53em .55em;background:#102920b5;color:#f1db9b;
-  border:1px solid #ffda864a;border-radius:.35em;overflow:hidden;font-size:.91em}
-#tactic svg{height:1.31em;width:1.31em}
-#tactic b{color:#e7edda;font-size:.98em;font-variant-numeric:tabular-nums}
-#tactic.available svg{animation:fan .46s ease-out}
-@keyframes fan{from{rotate:-34deg;scale:.6}to{rotate:0;scale:1}}
-#undo.cancel{opacity:1;border-color:#f0d198;color:#ffe3ab}
-#undo.cancel svg{width:1em}
-#undo,#tactic{min-height:2.8em}
-#roster,#undo,#tactic{touch-action:manipulation}
-#tactic i{position:absolute;bottom:0;left:0;width:100%;height:3px;background:#d7ab53;transform:scaleX(var(--charge,0));transform-origin:left}
-#tactic.available{color:#573408;background:#ffd775;box-shadow:0 0 1em #e8b23a30}
-#tactic.available b{font-weight:bold;color:#573408}
-@media not all and (pointer:coarse) and (min-aspect-ratio:6/5){
-  #tactic{font-size:1em;min-height:2.4em}
-  #undo{padding:.45em .68em}
-}
-@media(pointer:coarse) and (min-aspect-ratio:6/5) and (max-height:540px){
-  #tactic{padding:.5em .3em;font-size:.83em}
-  #stat{font-size:.83em}
-  #undo{padding:.37em}
-}
-
-
-/* 紧凑横屏和竖屏分别用剩余高度扩大手指常用的触点。 */
-@media not all and (pointer:coarse) and (min-aspect-ratio:6/5){
-  #roster svg:first-child{display:none}
-  #roster{gap:.16em}
-  #tactic{font-size:.98em;padding:.5em .65em;gap:.35em}
-  #undo,#tactic{min-height:calc(1.07*var(--p))}
-  .rank{font-size:.17em}
-  #sheet .stats b{font-size:1.4em}
-  #sheet .stats{font-size:.88em}
-  .footlinks{gap:1.18em}
-  .footlinks button{min-height:2.65em}
-  .volume input{height:2.36em}
-  @media(min-height:760px){
-    #lineup{font-size:1.04em}
-    .cap{min-height:2em}
-    #roster svg:first-child{display:block}
-  }
-  @media(max-height:720px){
-    #tactic,#undo,#alarm{min-height:calc(.98*var(--p))}
-    .btn{height:calc(1.19*var(--p));font-size:1.7em}
-    #sheet{padding:1.15em 1.12em}
-    #sheet .dialog-actions{margin-top:.86em}
-    #sheet .btn{font-size:1.28em}
-    #sheet .close{right:.25em;top:.28em}
-    .footlinks{margin-top:.7em;gap:.84em}
-  }
-}
-@media(pointer:coarse) and (min-aspect-ratio:6/5) and (max-width:1100px){
-  #roster svg:first-child,#tactic svg{display:none}
-  #roster{gap:.1em}
-  #lineup{gap:.3em}
-}
-@media(max-width:355px), (pointer:coarse) and (min-aspect-ratio:6/5) and (max-height:520px){
-  #roster svg:first-child,#tactic svg{display:none}
-  #roster{gap:.1em}
-  #alarm #order{font-size:.84em}
-  #tactic{gap:.31em;padding-inline:.25em}
-  #lineup{gap:.36em}
-  #undo{padding:.4em .5em}
-  #hint{font-size:.88em}
-  #notice{font-size:.85em;line-height:1.13;text-wrap:balance}
-}
-@media(pointer:coarse) and (min-aspect-ratio:6/5) and (max-height:520px){
-  #undo,#tactic{min-height:2.65em}
-  #roster{font-size:.96em}
-  #alarm.warning #trait{display:none}
-}
-@media(pointer:coarse) and (min-aspect-ratio:3/2) and (max-height:540px){
-  #roster{font-size:.97em}
-  #undo,#tactic{min-height:calc(.86*var(--p));padding:.36em .4em}
-  #undo{width:4em;min-width:4em}
-  #tactic{font-size:.94em}
-  .btn{height:calc(1.02*var(--p))}
-}
-@media(pointer:coarse) and (min-aspect-ratio:3/2) and (min-width:740px) and (max-height:520px){
-  #alarm.warning #trait{display:inline}
-}
-@media(pointer:coarse) and (min-aspect-ratio:6/5) and (max-width:739px){
-  .brand i,#roster svg:last-child{display:none}
-}
-@media(pointer:coarse) and (min-aspect-ratio:6/5) and (max-height:355px){
-  #roster svg:last-child{display:none}
-  #lineup{padding-bottom:.27em;margin-bottom:.34em}
-}
 body.quiet *,body.quiet *:before,body.quiet *:after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:0s!important}
 
 /* 宫门与虎符共用路线终点，血格始终朝向玩家。 */
 #capital{position:absolute;width:10%;height:calc(100% / 9);z-index:5;flex-direction:column;font-size:var(--p);touch-action:none;isolation:isolate}
 #capital>*{pointer-events:none}
 #capital .palace{position:absolute;inset:0;width:100%;height:100%;z-index:-1;filter:drop-shadow(0 .017em .012em #452e1d70)}
+#capital.long-name b{font-size:.27em;top:46%;white-space:nowrap}
 #capital b{position:absolute;top:42%;font:normal .353em/1 var(--brush);color:#fff5c4;letter-spacing:-.04em;text-shadow:0 1px #142921}
 #hearts{display:flex;position:absolute;inset:79% 7% auto;height:14%;border-radius:.03em;background:#292016;gap:.023em;padding:.018em;box-shadow:0 0 0 .011em #e6c789}
 #hearts i{flex:1;min-width:0;border-radius:.017em}
@@ -406,7 +285,6 @@ body.quiet *,body.quiet *:before,body.quiet *:after{animation-duration:.01ms!imp
 #aid svg{width:1.25em;height:1.25em}
 #aid.flying{animation:tribute 1.08s cubic-bezier(.36,.06,.36,1) both}
 @keyframes tribute{0%{opacity:0;scale:.72}14%{scale:1.14;opacity:1}40%{scale:1;transform:translateY(-12px)}88%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.62)}}
-.supplies svg{height:1.62em;width:1.62em;filter:drop-shadow(0 1px .1em #0e171a)}
 .btn small svg{width:1.38em;height:1.38em}
 .court-state,.bonuses{display:flex;align-items:center;gap:.5em;flex-wrap:wrap;margin:.65em 0}
 .court-state{justify-content:space-evenly;padding:.85em .25em;background:#e6c8864d;border-block:1px solid #b69b58a1;color:#83301c}
@@ -425,20 +303,10 @@ body.quiet *,body.quiet *:before,body.quiet *:after{animation-duration:.01ms!imp
 .slot.supported .piece:before{border-color:#664192}
 .slot.divine .word.awake:after{content:'';position:absolute;inset:0;overflow:hidden;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,transparent 40%,#fffde773 50%,transparent 60%) 140% 0/350% 100%;animation:gold-sheen 4.6s linear infinite}
 @keyframes gold-sheen{0%,60%{background-position:140% 0}98%,100%{background-position:-40% 0}}
-#hint{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#tactic.available{border-color:#ffdf86;background:linear-gradient(#ffeaa6,#eeb453);box-shadow:inset 0 0 0 1px #bd822f,0 0 .85em #f2c26430}
-#tactic.available:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 40%,#fffadc91 50%,transparent 60%) 140% 0/350% 100%;animation:gold-sheen 3.2s linear infinite}
-#tactic.urgent{background:linear-gradient(#ca4923,#952415);border-color:#ffea80;color:#fff4bc;box-shadow:0 0 0 2px #eb9033,inset 0 0 0 1px #eb7d22;animation:call 1s ease-in-out infinite}
-#tactic.urgent b{color:white}
-#tactic.urgent #fieldName{font-weight:700;color:#ffeb92}
-#tactic.urgent i{background:#ffdf64}
-#tactic.urgent svg{animation:callIcon .88s ease-in-out infinite}
-@keyframes call{50%{box-shadow:0 0 0 3px #e48a24,0 0 1.2em .19em #fb931385,inset 0 0 .48em #ffb31f}}
-@keyframes callIcon{50%{scale:1.14;rotate:-13deg}}
-@media(prefers-reduced-motion:reduce){#capital .crest,#capital.critical #hearts,#tactic.urgent,#tactic.urgent svg,#tactic.available:after,.slot.divine .word.awake:after,#threads .silk{animation:none}}
+@media(prefers-reduced-motion:reduce){#capital .crest,#capital.critical #hearts,#tactic.available:after,.slot.divine .word.awake:after,#threads .silk{animation:none}}
 body.quiet *,body.quiet *:before,body.quiet *:after{animation-iteration-count:1!important}
 
-/* 只给本次征兵实际命中的牌盖印，留牌位右上角仍留给「留」。 */
+/* 钦点印在左上，「合」在右上，「留」在牌架中央。 */
 #bench .writ-mark{position:absolute;z-index:2;top:-.27em;left:-.23em;display:grid;place-items:center;
   font:normal max(11px,.217em)/1 var(--brush);width:1.39em;height:1.39em;
   color:#fff3c2;background:#a7311d;border:1px solid #ffd989;border-radius:.22em;

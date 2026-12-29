@@ -109,7 +109,7 @@
 .terrain-base.focus:after{content:'';position:absolute;inset:2% 5% 10%;border-radius:50%;animation:mount-spin 25s linear infinite;
   background:repeating-conic-gradient(#ecf8cc 0 6deg,transparent 7deg 13deg,#f9edb476 14deg 20deg,transparent 21deg 45deg);
   mask:radial-gradient(circle,transparent 48%,black 49% 65%,transparent 66%)}
-#land .opened[data-ground=focus]:not(.frozen,.mergeable):after{content:'';position:absolute;inset:-12% 5% 22%;pointer-events:none;
+#land .opened[data-ground=focus]:not(.frozen,.mergeable,.escape):after{content:'';position:absolute;inset:-12% 5% 22%;pointer-events:none;
   background:radial-gradient(ellipse at 10% 65%,#bcffe4a1,transparent 13%),radial-gradient(ellipse at 88% 35%,#e4ffcdba,transparent 12%);animation:vapor 3.8s infinite}
 @keyframes vapor{0%,100%{opacity:0}20%,60%{opacity:.8}90%{translate:0 -.25em;opacity:0}}
 /* 连匾上只露出承托它的基座正面。 */
@@ -130,10 +130,10 @@
   translate:0 calc(var(--lift,0em) - .14em);scale:1.06;box-shadow:0 0 0 .028em #ffe69c,0 0 0 .052em #9d341e;
   filter:drop-shadow(.105em .18em .102em #28190fa3)}
 body.quiet .slot .piece{transition:none}
-body.quiet #land .slot:is(.welding,.glint) .piece,body.quiet #land .opened[data-ground=focus]:not(.frozen,.mergeable):after,body.quiet .bond.stamping:before{animation:none}
+body.quiet #land .slot:is(.welding,.glint) .piece,body.quiet #land .opened[data-ground=focus]:not(.frozen,.mergeable,.escape):after,body.quiet .bond.stamping:before{animation:none}
 @media(prefers-reduced-motion:reduce){
   .slot .piece{transition:none}
-  #land .slot:is(.welding,.glint) .piece,#land .opened[data-ground=focus]:not(.frozen,.mergeable):after,.bond.stamping:before{animation:none}
+  #land .slot:is(.welding,.glint) .piece,#land .opened[data-ground=focus]:not(.frozen,.mergeable,.escape):after,.bond.stamping:before{animation:none}
 }
 /* 金焰贴近左下边缘，给右上角的临时干扰和右下角的星签留出空间。 */
 .piece .rise{display:none;position:absolute;bottom:-3%;left:-4%;width:.27em;height:.4em;

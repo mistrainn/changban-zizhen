@@ -65,7 +65,7 @@
         badge.style.setProperty('--left',percent(h.left/seconds));
       }
     }
-    alarm(game,slots){
+    alarm(game,slots,selected){
       const {s,wave:w}=game,prep=s.phase==='prep',boss=game.telegraph||game.boss;
       const def=boss?game.bossDef(boss):w.boss,warning=boss?.prep>0;
       const aimed=warning&&boss.cells.length>0;
@@ -82,7 +82,7 @@
       alarm.classList.toggle('live',!!boss);
       alarm.classList.toggle('warning',warning);
       alarm.classList.toggle('avoided',!!aimed&&!locked.length);
-      $('troops').hidden=!prep;
+      if($('troops').hidden===prep)$('troops').hidden=!prep;
       const fraction=boss?boss.hp/boss.max:prep?1:1-game.remaining/Math.max(1,w.events.length);
       alarm.style.setProperty('--hp',percent(fraction));
       if(boss)alarm.style.setProperty('--cast',percent(1-(warning?boss.prep/def.wind:boss.bossCd/game.bossDelay(def))));
@@ -90,12 +90,13 @@
       text('trait',boss?def.tag:forecast?def.name+' · '+def.tag:'');
       text('eta',boss?warning?boss.prep.toFixed(1)+' 秒':Math.ceil(fraction*100)+'% · '+Math.ceil(boss.bossCd)+'秒':
         prep?'':forecast?'敌将将至':s.dispersedAt!==undefined?'援军溃散':'余 '+game.remaining);
-      text('order',aimed?locked.length?locked.some(i=>!s.slots[i]?.stele)?'点牌闪避':'古碑被锁':'已避开':'');
+      const order=locked.includes(selected)?'点亮格撤离':locked.some(i=>!s.slots[i]?.stele)?'点牌闪避':'古碑被锁';
+      text('order',aimed?locked.length?order:'已避开':'');
       const label=[$('leader').textContent,$('trait').textContent,prep?w.kinds.map(k=>C.foes[k].name).join('、'):'',
         $('eta').textContent,$('order').textContent].filter(Boolean).join('，');
       if(alarm.getAttribute('aria-label')!==label)alarm.setAttribute('aria-label',label);
     }
-    render(game,slots,rate,auto,chainLeft,danger,speed){
+    render(game,slots,rate,auto,chainLeft,danger,speed,selected=-1){
       const {s,wave:w}=game,prep=s.phase==='prep',fight=s.phase==='fight';
       if(this.wave!==w){
         this.wave=w;
@@ -107,10 +108,10 @@
       if($('app').dataset.phase!==s.phase){
         $('app').dataset.phase=s.phase;
         text('stateTitle',prep?'整备':fight?'迎敌':'失守');
-        $('undo').hidden=$('tactic').hidden=!prep;
+        $('tactic').hidden=!prep;
         $('fightLeft').hidden=$('march').hidden=!fight;
       }
-      this.alarm(game,slots);
+      this.alarm(game,slots,selected);
       this.countdown();
       const tactic=game.terms.tactic,ready=fight&&s.tactic<=0&&s.mobs.length>0;
       const command=$('primary');
@@ -148,10 +149,10 @@
       }
       const slow=fight&&rate<speed;
       $('speed').classList.toggle('caution',slow);
-      text('tempo',chainLeft>0?chainLeft.toFixed(1)+' 秒':slow?rate+'×':'倍速');
+      text('tempo',chainLeft>0?(selected>=0?'布阵中':chainLeft.toFixed(1)+' 秒'):slow?rate+'×':'倍速');
       const switcher=$('auto');
       if(switcher.getAttribute('aria-checked')!==String(auto))switcher.setAttribute('aria-checked',String(auto));
-      switcher.classList.toggle('counting',chainLeft>0);
+      switcher.classList.toggle('counting',chainLeft>0&&selected<0);
     }
   }
   C.WaveHUD=WaveHUD;
