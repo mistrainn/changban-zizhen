@@ -26,7 +26,7 @@
   const pref={best:Number.isFinite(options.best)?Math.max(0,options.best):0,speed:[1,2,3].includes(options.speed)?options.speed:1,
     volume:Number.isFinite(options.volume)?Math.min(1,Math.max(0,options.volume)):.68,
     quietFX:options.quietFX??matchMedia('(prefers-reduced-motion:reduce)').matches,
-    sound:options.sound!==false,numbers:options.numbers!==false,auto:options.auto===true};
+    sound:options.sound!==false,numbers:options.numbers!==false};
   if(!local)profile.records.normal=Math.floor(pref.best);
   let lastBest=0,receipt=null,replayed=false;
   let lesson=T.initial(local,!!saved||!!pref.best||!!archive.last),practice=null,coach;
@@ -64,7 +64,7 @@
   let undo=[],changed=false,lastFocus=null,pressedInDialog=false;
   const seen=new Set();
   let links=[],holdTimer,warnedCells,quickPress;
-  let urgent='',lastDanger=-Infinity,grace=0,dangerGrace=0,auto=pref.auto,chainLeft=0,waveHUD;
+  let urgent='',lastDanger=-Infinity,grace=0,dangerGrace=0,breathLeft=0,breathBusy=false,startedOnce=false,waveHUD;
   // 一波险情只减速一次。离开危险八秒后，下波敌军重新给出反应时间。
   const battleTempo=()=>game.s.phase==='fight'?C.battleRate(pref.speed,{
     dragging:aiming(),locked:game.boss?.prep>0,returning:grace>0,guard:dangerGrace>0||game.s.court.line!==null
@@ -192,9 +192,12 @@
     set('hint',u?hint:campHint());
   }
   const placeName=i=>i<FIELD?(C.row(i)+1)+'行'+(C.col(i)+1)+'列':i===STASH?'留牌位':'兵营 '+(i-FIELD+1);
-  function quickChoice(merges,escapes,digs){
+  function quickChoice(actions,escapes,digs){
     const s=game.s;
-    if(merges.length)return {to:merges[0],verb:'合星'};
+    if(actions.length){
+      const action=actions[0];
+      return {from:action.from,to:action.to,verb:'合星',source:action.from};
+    }
     if(digs.length){
       const to=digs[0],kind=s.ground[to];
       return {to,verb:({chest:'开宝箱',high:'开高台',focus:'开聚灵'})[kind]||(game.buildsLeft?'筑台':'开地')};
@@ -213,10 +216,12 @@
     const go=$('quickGo'),keep=$('quickSave');
     go.hidden=!choice;
     if(choice){
-      const {to,verb}=choice,at=placeName(to);
+      const {from,to,verb}=choice,at=verb==='合星'&&from!==selected?placeName(from):placeName(to);
       go.dataset.to=to;
+      go.dataset.from=from??selected;
       set('quickVerb',verb);set('quickPlace',at);
-      go.setAttribute('aria-label',verb+'到'+at+(s.slots[to]?'，'+s.slots[to].k+' '+s.slots[to].lv+' 星':''));
+      const detail=verb==='合星'&&from!==selected?s.slots[from]:s.slots[to];
+      go.setAttribute('aria-label',verb+(verb==='合星'&&from!==selected?'吸入':'到')+at+(detail?'，'+detail.k+' '+detail.lv+' 星':''));
     }
     keep.disabled=!!s.slots[STASH];
     set('quickSave',selected===STASH?'已留牌':keep.disabled?'留位满':'存留牌');
@@ -224,15 +229,15 @@
   function drawMarks() {
     const s=game.s,u=s.slots[selected],step=currentTask();
     warnedCells=game.telegraph?.cells;
-    const targets=game.mergeTargets(selected),escapes=game.escapeTargets(selected);
+    const actions=game.mergeActions(selected),targets=actions.map(a=>a.from===selected?a.to:a.from),escapes=game.escapeTargets(selected);
     const quick=!!u&&!step&&!drag?.moved&&game.active;
-    const choice=quick?quickChoice(targets,escapes,game.digTargets(selected)):null;
+    const choice=quick?quickChoice(actions,escapes,game.digTargets(selected)):null;
     showQuick(choice,quick);
     for(const [i,b] of slots.entries()){
       b.classList.toggle('picked',i===selected);
       b.classList.toggle('held',i===selected&&!!drag?.moved);
       const highlight=!step||step.to===i;
-      const pair=!u&&!step&&i>=FIELD&&game.mergeTargets(i).some(j=>j<FIELD);
+      const pair=selected<0&&!step&&!drag?.moved&&!!s.slots[i]&&game.mergeActions(i).length>0;
       b.classList.toggle('field-pair',pair);
       const match=highlight&&targets.includes(i),escape=highlight&&escapes.includes(i);
       b.classList.toggle('mergeable',match);
@@ -264,9 +269,9 @@
   function select(i) {
     selected=i;selectedId=game.s.slots[i]?.id;clearTarget();
     if(i>=0)$('notice').hidden=true;
-    if(i>=0&&chainLeft>0)chainLeft=2.5;
+    if(i>=0&&breathLeft>0)breathBusy=true;
     drawMarks();
-    if(chainLeft>0)updateHUD();
+    if(breathLeft>0)updateHUD();
   }
   function preview(i){
     if(i===previewIndex)return;
@@ -339,9 +344,7 @@
       urgent=danger;
       $('capital').classList.toggle('peril',danger==='敌军逼城');
     }
-    waveHUD.render(game,slots,battleTempo(),auto,chainLeft,urgent,pref.speed,selected);
-    const blockAuto=!!practice||!!currentTask();
-    if($('auto').disabled!==blockAuto)$('auto').disabled=blockAuto;
+    waveHUD.render(game,slots,battleTempo(),breathLeft,urgent,pref.speed,selected,startedOnce,breathBusy);
     const recruit=$('recruit'),poor=s.food<game.cost;
     recruit.style.setProperty('--funds',Math.min(1,s.food/game.cost));
     if(!poor&&recruit.classList.contains('dim')&&s.phase==='fight'&&!pref.quietFX)blink(recruit,'funded');
@@ -374,12 +377,13 @@
   function notify(ev,p){
     if(ev==='discovery'){updateDiscoveries();return;}
     if(ev==='start'){
-      changed=true;chainLeft=0;undo=[];select(-1);
+      changed=true;startedOnce=true;breathLeft=0;breathBusy=false;undo=[];select(-1);
       $('notice').hidden=true;updateDiscoveries();
     }
     if(ev==='waveClear'){
       if(lesson==='board')lesson='first';
-      chainLeft=auto&&!practice?2.5:0;
+      breathLeft=practice?0:(p.wave?.boss?6:4);
+      breathBusy=false;
       grace=0;
       waveHUD.banner('第 '+p.wave.n+' 波已破 · 桃子 +'+p.reward,true);
       sfx.play('waveClear',p);
@@ -524,7 +528,11 @@
   }
   function primary(){
     if(game.s.phase==='prep'){
-      if(!game.start()){notice('请先布下一名能打到道路的兵将');return;}
+      if(!startedOnce&&game.s.wave===1){
+        if(!game.start()){notice('请先布下一名能打到道路的兵将');return;}
+      }else{
+        notice(breathLeft>0?'下一波将自动来袭 · 顶部军情可速开':'下一波将自动来袭',1050);return;
+      }
     }else if(game.s.phase==='fight'){
       if(game.s.tactic<=0&&game.s.mobs.length){activate();return;}
       notice(game.s.tactic?'战法蓄力中':'战法就绪 · 等待敌军入场',900);return;
@@ -546,8 +554,14 @@
     if(!targetAllowed(i))return;
     const u=game.s.slots[i];
     if(selected===i){select(-1);return;}
-    if(selected>=0){move(selected,i);return;}
-    if(u?.stele){details(i);return;}
+    if(selected>=0){
+      const action=game.mergeActions(selected).find(a=>(a.from===selected?a.to:a.from)===i);
+      move(action?.from??selected,action?.to??i);return;
+    }
+    if(u?.stele){
+      if(game.mergeActions(i).length){sfx.play('ui');select(i);return;}
+      details(i);return;
+    }
     if(game.threatened(i)){
       const target=game.dodgeTarget(i);
       if(target>=0){move(i,target);notice('闪避到安全格',800);return;}
@@ -850,10 +864,12 @@
     if(incoming||T.hallPage(lesson)||lesson==='board')lesson='';
     if(bill&&lesson==='first')lesson=T.hallStep('book');
     cancelPointer();closeModal();receipt=null;previous='';
-    emblems.clear();lastDanger=-Infinity;grace=dangerGrace=chainLeft=0;urgent='';
+    emblems.clear();lastDanger=-Infinity;grace=dangerGrace=breathLeft=0;breathBusy=false;startedOnce=false;urgent='';
     $('capital').classList.remove('peril');
     waveHUD.clearBanner();
     game=incoming?new Game(1,notify,incoming,profile):newRun();seen.add(routeKey(game.s));
+    startedOnce=!!incoming&&(game.s.wave>1||game.s.phase==='fight');
+    breathLeft=startedOnce&&game.s.phase==='prep'?4:0;
     lastBest=best();replayed=profile.history.includes(game.s.seed);
     changed=!!incoming;undo=[];hpPrev=foodPrev=-1;
     scene.reset(game);select(-1);drawGrid();updateHUD();updateDiscoveries();save();
@@ -991,14 +1007,21 @@
     const {s,wave:w}=game,m=game.telegraph||game.boss;
     const coming=w.events.slice(game.cursor).find(e=>e.k==='将');
     const d=m?game.bossDef(m):coming?w.boss:null;
-    const left=game.remaining;
     const troops=[...new Set([...s.mobs,...w.events.slice(game.cursor)].map(e=>e.k).filter(k=>k!=='将'))];
     const hint=w.boss&&!d?s.dispersedAt!==undefined?'主将已破，后续护卫溃散。清完路上的敌军即可整备。':'主将已离场，留意剩余护卫。':w.hint;
     const note=`<p class="subtitle">第 ${w.n} 波 · ${w.name}　破波 +${w.reward} 桃</p>
       <p class="copy"><b>军情</b>${hint}</p>
-      <p class="copy"><b>${s.phase==='prep'?'来敌':'余敌'} ${left} 人</b>${troops.map(k=>C.foes[k].name).join('、')}</p>`;
+      <p class="copy"><b>兵种</b>${troops.map(k=>C.foes[k].name).join('、')||'混编'}</p>`;
     if(d){bossInfo(m,d,note);return;}
     detailModal('本波军情',note+troops.map(enemy).join(''));
+  }
+  function alarmClick(){
+    if(game.s.phase==='prep'&&startedOnce&&breathLeft>0&&!currentTask()){
+      breathLeft=0;breathBusy=false;
+      if(game.start()){lastFrame=performance.now();delta=0;save();updateHUD();return;}
+      notice('请先布下一名能打到道路的兵将',1200);return;
+    }
+    waveInfo();
   }
   function bossInfo(m,d=game.bossDef(m),note=''){
     const id=bosses.indexOf(d);
@@ -1139,7 +1162,7 @@
       <p class="copy"><b>古碑</b>有时会在贴近弯道的阵位发现「碑」字标记。碑上已有一枚固定的二星字牌。向旁边开格就能拼将，同字同星可以往碑上合。</p>
       <p class="copy"><b>战功榜</b>点「当前阵势」或查看战报，可看本局每位名将和各兵种的实际伤害、击破与会心。离阵后的战功也会保留。</p>
       <p class="copy"><b>军功</b>每破一波 +${C.waveMerit}，击退敌将 +4，最长连营从第 2 将起每将 +4，每位不同名将觉醒 +8。首次入谱的名将 +8、羁绊 +12、觉醒 +15、敌将 +6。失守自动结算，破 ${C.retireWaves} 波或坚守满 ${C.retireAt} 秒即可收兵。</p>
-      <p class="copy"><b>摆牌</b>点选一张牌再点目标，也能拖放。整备拍不限时，可布阵、换牌和撤销。选牌时连战倒计时暂停。迎敌时拖牌进入 0.25 倍缓时。异牌换位，同字同星叠到目标升星，最高 7 星。兵营的「合」表示场上有匹配牌，选中后虚线圈出可合位置。</p>
+      <p class="copy"><b>摆牌</b>点选一张牌再点目标，也能拖放。整备拍不限时，可布阵、换牌和撤销。破波后自动迎敌，呼吸期选牌或拖牌会暂停倒计时。迎敌时拖牌进入 0.25 倍缓时。异牌换位，同字同星叠到目标升星，最高 7 星。兵营的「合」表示场上有匹配牌，选中后虚线圈出可合位置。</p>
       <p class="copy"><b>快捷操作</b>选牌后，兵营上方可合星、存留牌或看详情。金框标出推荐落点，优先合到场上已成将的字或古碑。普通作战兵可一键上阵，铲子优先推荐藏宝和特殊地形。也能长按牌、敌人或地块查看详情。</p>
       <p class="copy"><b>成将</b>兵牌单独出战。将字须在战场横向从左到右或纵向从上到下紧邻成名，才能出战。同一字可以参与多个姓名。「将」字环显示技能充能。</p>
       <p class="copy"><b>整批征兵</b>每次用桃子换五张，剩下的牌会被替换。价格逐批上涨，刘恒前十批不涨价。钦点牌在对应牌池权重 ×${C.weight}，命中显示「钦」印。击破主将后未入场的护卫撤退。破波时领取整笔军粮，击破和守城仍有额外补给。铲子随机出现，只能开一格。</p>
@@ -1176,8 +1199,8 @@
     if(practice)return;
     save();
     if(archive.conflict)return;
-    practice={game,profile,lesson,undo,changed,replayed,receipt,lastBest,chainLeft,speed:pref.speed,sound:pref.sound};
-    chainLeft=0;
+    practice={game,profile,lesson,undo,changed,replayed,receipt,lastBest,breathLeft,breathBusy,startedOnce,speed:pref.speed,sound:pref.sound};
+    breathLeft=0;breathBusy=false;startedOnce=false;
     if(jumpToHall){practiceReport(true);return;}
     profile=C.newProfile();
     game=new Game(T.seed,notify,null,profile);
@@ -1193,7 +1216,7 @@
   }
   function leavePractice(){
     if(!practice)return;
-    ({game,profile,lesson,undo,changed,replayed,receipt,lastBest,chainLeft}=practice);
+    ({game,profile,lesson,undo,changed,replayed,receipt,lastBest,breathLeft,breathBusy,startedOnce}=practice);
     pref.speed=practice.speed;pref.sound=practice.sound;preferences();practice=null;
     showSession();
     if(game.s.phase==='ended')endReport();
@@ -1206,16 +1229,17 @@
     const {slots}=game.s;
     let to=-1;
     if(button.id==='quickGo'){
-      const choice=quickChoice(game.mergeTargets(selected),game.escapeTargets(selected),game.digTargets(selected));
-      if(!choice||choice.to!==Number(button.dataset.to)||choice.verb!==$('quickVerb').textContent)return null;
+      const choice=quickChoice(game.mergeActions(selected),game.escapeTargets(selected),game.digTargets(selected));
+      if(!choice||choice.to!==Number(button.dataset.to)||Number(button.dataset.from)!==(choice.from??selected)||choice.verb!==$('quickVerb').textContent)return null;
       to=choice.to;
     }else if(button.id==='quickSave'){
       if(slots[STASH])return null;
       to=STASH;
     }
-    const type=to<0?'info':game.checkMove(selected,to).type;
+    const from=button.id==='quickGo'?Number(button.dataset.from):selected;
+    const type=to<0?'info':game.checkMove(from,to).type;
     if(!type)return null;
-    return {to,key:[button.id,selected,selectedId,to,slots[to]?.id,type].join('/')};
+    return {from,to,key:[button.id,selected,selectedId,from,slots[from]?.id,to,slots[to]?.id,type].join('/')};
   }
   function bind(){
     $('quick').addEventListener('pointerdown',e=>{
@@ -1228,7 +1252,7 @@
       if(!intent)return;
       if(e.detail&&pressed?.key!==intent.key){notice('目标已变，请重新确认');return;}
       if(intent.to<0)details(selected);
-      else move(selected,intent.to);
+      else move(intent.from,intent.to);
     });
     let tacticTimer;
     $('tactic').addEventListener('pointerdown',()=>{
@@ -1236,7 +1260,7 @@
     });
     for(const e of ['pointerup','pointercancel','pointerleave'])$('tactic').addEventListener(e,()=>clearTimeout(tacticTimer));
     $('tactic').addEventListener('contextmenu',e=>e.preventDefault());
-    const buttons={office:openHall,capital:courtInfo,tactic:inspectTactic,roster:showRoster,menu,sound,recruit:drawCard,primary,undo:revert,alarm:waveInfo};
+    const buttons={office:openHall,capital:courtInfo,tactic:inspectTactic,roster:showRoster,menu,sound,recruit:drawCard,primary,undo:revert,alarm:alarmClick};
     $('coachSound').addEventListener('click',()=>{if(!overlay&&!drag)sound();});
     $('coachExit').addEventListener('click',()=>{if(!overlay&&!drag)exitLesson();});
     for(const [id,fn] of Object.entries(buttons))$(id).addEventListener('click',()=>{
@@ -1245,13 +1269,6 @@
       fn();
     });
     $('recruit').addEventListener('animationend',()=>$('recruit').classList.remove('funded'));
-    $('auto').addEventListener('click',()=>{
-      if(overlay||drag||practice||currentTask())return;
-      auto=!auto;pref.auto=auto;
-      if(auto&&game.s.phase==='prep'&&game.s.wave>1)chainLeft=2.5;
-      if(!auto)chainLeft=0;
-      store(optionsKey,pref);updateHUD();sfx.play('ui');
-    });
     $('speed').addEventListener('click',e=>{
       const b=e.target.closest('[data-rate]');
       if(!b||overlay||drag)return;
@@ -1339,13 +1356,23 @@
       scene.impact-=hold;real-=hold;
       if(!real)return;
     }
-    if(game.s.phase==='prep'&&chainLeft>0&&!drag&&selected<0){
-      chainLeft=Math.max(0,chainLeft-real);
-      if(chainLeft===0){
+    if(game.s.phase==='prep'&&breathLeft>0&&!practice&&!currentTask()){
+      const busy=selected>=0||!!drag;
+      if(busy){
+        breathBusy=true;
+      }else if(breathBusy){
+        // 操作结束后给玩家完整的 1.5 秒收尾时间，再继续自然推进。
+        breathBusy=false;
+        breathLeft=Math.min(breathLeft,1.5);
+      }else{
+        breathLeft=Math.max(0,breathLeft-real);
+      }
+      if(breathLeft<=0){
         if(game.start()){
           lastFrame=now;delta=0;save();
         }else{
-          notice('连战已停 · 先布下一名能打到道路的兵将',1400);
+          breathLeft=1.5;breathBusy=true;
+          notice('自动迎敌已等候 · 先布下一名能打到道路的兵将',1400);
         }
       }
       updateHUD();
@@ -1375,6 +1402,8 @@
     if(saved?.phase==='ended')seen.add(routeKey(saved));
     const legacySetup=restore&&!saved.run&&saved.phase==='prep';
     game=restore?new Game(1,notify,saved,profile):lesson==='welcome'?new Game(T.seed,notify,null,profile):newRun();
+    startedOnce=!!restore&&(game.s.wave>1||game.s.phase==='fight');
+    breathLeft=startedOnce&&game.s.phase==='prep'?4:0;breathBusy=false;
     lastBest=best();replayed=profile.history.includes(game.s.seed);
     seen.add(routeKey(game.s));
     changed=restore;
@@ -1387,6 +1416,8 @@
         }
       }
     }
+    startedOnce=!!restore&&(game.s.wave>1||game.s.phase==='fight');
+    if(startedOnce&&game.s.phase==='prep'&&!breathLeft)breathLeft=4;
     preferences();drawGrid();updateHUD();updateDiscoveries();
     await document.fonts.ready;
     scene=new Scene(game,pref.quietFX);coach=new C.Coach();bind();started=true;save();teach();

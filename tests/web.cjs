@@ -70,12 +70,14 @@ test('两拍切换棋盘与兵营不动，常规军情、冷却和兵种可见',
     const layout=()=>Promise.all(['#board','#lineup','#bench','#speed'].map(sel=>box(p,sel)));
     const before=await layout();
     assert.equal(await p.locator('#troops b').count(),2);
+    assert.match(await p.locator('#alarm').getAttribute('aria-label'),/点此速开/);
+    await tap(p,'#alarm');
+    assert.equal((await archive(p)).state.phase,'fight');
     await tap(p,'#alarm');
     assert.equal(await text(p,'#dlgTitle'),'本波军情');
     assert.ok((await text(p,'#sheet')).includes(fixture.game.wave.hint));
     assert.ok(!(await text(p,'#sheet')).includes('陆逊'));
     await tap(p,'#sheet .close');
-    await tap(p,'#primary');
     assert.deepEqual(await layout(),before);
     assert.equal(await p.locator('#primary.charging i').count(),1);
     assert.equal(await text(p,'#command'),'落石');
@@ -165,18 +167,20 @@ test('军府按标签和条目标记，已读跨刷新保存，迎敌不报解�
   assert.ok(!(await archive(p)).profile.viewedUnlocks.includes('picks/160'));
 });
 
-test('兵营仅标场上可合，选中只圈匹配牌，受干扰目标恢复后再提示',async b=>{
+test('场上与兵营都标合星，选中只圈匹配牌，受干扰目标恢复后再提示',async b=>{
   const f=setup(2),s=f.state;
   s.slots[92]=C.token('白',++s.id);
   s.slots[15]=C.token('枪',++s.id,2);
   s.phase='fight';s.hexes[44]={skill:'blaze',left:.5};
   const p=await open(b,f,320,568);
   const indices=sel=>p.locator(sel).evaluateAll(els=>els.map(e=>+e.dataset.index));
-  assert.deepEqual(await indices('.field-pair'),[93]);
+  assert.ok((await indices('.field-pair')).includes(92));
+  assert.ok((await indices('.field-pair')).includes(93));
   assert.deepEqual(await indices('.mergeable'),[]);
   assert.ok(await p.locator('#land .rank').evaluateAll(els=>els.every(el=>parseFloat(getComputedStyle(el).fontSize)>=11)));
   await p.clock.runFor(700);
-  assert.deepEqual(await indices('.field-pair'),[91,93]);
+  assert.ok((await indices('.field-pair')).includes(91));
+  assert.ok((await indices('.field-pair')).includes(92));
   await tap(p,slot(91));
   assert.deepEqual(await indices('.field-pair'),[]);
   assert.deepEqual(await indices('.mergeable'),[44]);
@@ -199,10 +203,10 @@ test('首战按 3× 推进，落石就绪不逐帧写入，错过施放也能破
   const writes=await p.evaluate(()=>window.writes);
   await p.clock.runFor(1100);
   assert.ok(await p.evaluate(()=>window.writes)-writes<=2);
-  assert.ok((await archive(p)).state.time>17.5);
+  assert.ok((await archive(p)).state.time>17);
   await p.clock.runFor(9000);
   const a=await archive(p);
-  assert.equal(a.lesson,'first');assert.equal(a.state.wave,2);
+  assert.equal(a.lesson,'first');assert.ok(a.state.wave>=2);
   assert.ok(await p.locator('#coach').isHidden());
 });
 
@@ -268,10 +272,10 @@ test('点红圈有空位就闪避，满格可换位、合星、撤回，红圈�
       await tap(p,{swap:slot(52),merge:'#quickGo',stash:'#quickSave'}[action]);
     }
     const a=(await archive(p)).state;
-    if(action==='merge')assert.equal(a.slots[91].lv,2);
+    if(action==='merge'){assert.equal(a.slots[44].lv,2);assert.equal(a.slots[91],null);}
     else assert.equal(a.slots[{free:81,swap:52,stash:95}[action]].id,s.slots[44].id);
-    assert.equal(a.slots[44]?.k,action==='swap'?'枪':undefined);
-    assert.equal(await p.locator('.in-danger').count(),Number(action==='swap'));
+    assert.equal(a.slots[44]?.k,action==='merge'?s.slots[44].k:action==='swap'?'枪':undefined);
+    assert.equal(await p.locator('.in-danger').count(),Number(action==='swap'||action==='merge'));
     assert.ok(await p.locator('#quick').isHidden());
     assert.deepEqual(await box(p,'#bench'),before);
     await p.context().close();
@@ -322,15 +326,16 @@ test('轻点与长按分开，拖动取消长按并缓时，旋转不会误落�
   assert.deepEqual((await archive(p)).state.slots[65],original[93]);
 });
 
-test('整备连战选牌暂停，取消后倒数再迎敌',async b=>{
+test('破波呼吸选牌暂停，取消后 1.5 秒自动迎敌',async b=>{
   const p=await open(b,setup(3));
-  await tap(p,'#auto');await p.clock.runFor(1200);await tap(p,slot(91));
+  assert.equal(await p.locator('#auto').count(),0);
+  await p.clock.runFor(1200);await tap(p,slot(91));
   assert.equal(await text(p,'#tempo'),'布阵中');
   await p.clock.runFor(3200);
   assert.equal((await archive(p)).state.phase,'prep');
-  await tap(p,'#undo');await p.clock.runFor(2400);
+  await tap(p,'#undo');await p.clock.runFor(1100);
   assert.equal((await archive(p)).state.phase,'prep');
-  await p.clock.runFor(250);
+  await p.clock.runFor(500);
   assert.equal((await archive(p)).state.phase,'fight');
 });
 

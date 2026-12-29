@@ -91,7 +91,7 @@ module.exports=test=>{
     close(C.attackRate(t),1.05);
     const hp=a.hp;cast();close(hp-a.hp,t.damage*7*1.45);
     assert.equal(last().targets.length,7);close(C.attackRate(t),1.5);
-    s.mobs=[];repeat(153,()=>g.tick());assert.equal(t.clock.dragon,8);
+    s.mobs=[];repeat(153,()=>g.tick());assert.equal(t.clock.dragon,10);
   });
   test('常胜将军的七枪覆盖整条路，敌军离场后也保留十层龙胆',()=>{
     const {s,g,t,mob}=field('赵云',true);

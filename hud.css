@@ -84,14 +84,9 @@ nav button svg{width:53%;height:53%}
 #lineup{grid-row:3;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:calc(12*var(--v)) minmax(0,1fr);
   padding:calc(1.6*var(--v)) 0 calc(4*var(--v));gap:calc(1.8*var(--v)) .5em;border-block:1px solid #cfac6b48}
 #roster{grid-area:1/1;justify-content:flex-start;gap:.4em;color:#dedbc2;min-width:0;align-self:stretch;font-size:.96em}
-#fightLeft{grid-area:1/2;justify-self:end;color:#e9ce91;font-variant-numeric:tabular-nums;white-space:nowrap}
 #march{grid-area:2/1/3/-1;display:flex;align-items:center;gap:.65em;align-self:stretch;min-width:0;
   border:1px solid #b5965866;border-radius:5px;background:#0a211ccd;padding:0 .8em;
   color:#ebd7a8;white-space:nowrap;font-size:.96em;font-variant-numeric:tabular-nums}
-#squads{display:flex;gap:max(2px,.16em);flex:1;min-width:0}
-#squads i{flex:1;height:max(4px,.39em);background:#756444;border-radius:.3em}
-#squads i.now{background:#ffd180;box-shadow:0 0 .32em #e8b54b66}
-#squads i.past{background:#6eb092}
 #squadHint{font-weight:600;color:#f4d38f}
 #march.urgent{background:#712d1b;border-color:#d99758}
 #march.urgent #squadHint{color:#fff1c3}
@@ -124,14 +119,14 @@ nav button svg{width:53%;height:53%}
 #tactic.available:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 40%,#fffadc91 50%,transparent 60%) 140% 0/350% 100%;animation:gold-sheen 3.2s linear infinite}
 
 /* 选牌时借用第二行。迎敌中的编队预警上移，取消键常驻右侧。 */
-#lineup.selecting #tactic,#app[data-phase=fight] .selecting :is(#roster,#fightLeft){display:none}
+#lineup.selecting #tactic,#app[data-phase=fight] .selecting #roster{display:none}
 #lineup.selecting #march{grid-area:1/1;padding-inline:.55em;gap:.45em;font-size:.92em}
 #quick{grid-area:2/1/3/-1;display:flex;align-self:stretch;gap:calc(1.55*var(--u));min-width:0}
 #quick button{min-width:0;flex:1;border:1px solid #b59960;border-radius:5px;color:#f6e7c8;
   font:600 max(11px,1em)/1 var(--body);background:linear-gradient(#34584a,#19372d);
   box-shadow:inset 0 0 0 2px #17372c,0 2px 2px #071f1980}
 #quick button:after{content:'';position:absolute;inset:-2px 0 -4px}
-#quick button:disabled,#speed #auto:disabled{opacity:.56}
+#quick button:disabled{opacity:.56}
 #quick #quickGo{flex:2.25;color:#432e15;background:linear-gradient(#f3dfae,#d9ab5d);
   border-color:#f5d597;box-shadow:inset 0 0 0 2px #aa7839,0 2px #604222;gap:.41em}
 #quickVerb{font:normal 1.42em/1 var(--brush)}
@@ -194,7 +189,7 @@ nav button svg{width:53%;height:53%}
   background:linear-gradient(150deg,#d74925,#982319);text-shadow:0 1px #5b190b;animation:edict .72s ease-in-out infinite}
 @keyframes edict{50%{box-shadow:inset 0 0 0 2px #ffd080,0 0 .66em #ff742d,0 3px #671509}}
 #commandHint{font:650 .55em/1.2 var(--body);font-variant-numeric:tabular-nums}
-#speed{align-self:center;display:grid;grid-template-columns:1.44fr repeat(4,1fr);align-items:center;position:relative;
+#speed{align-self:center;display:grid;grid-template-columns:1.44fr repeat(3,1fr);align-items:center;position:relative;
   color:var(--quiet);text-align:center;gap:.14em;padding-right:.17em}
 #speed:before{content:'';position:absolute;grid-column:2/-1;inset:-.12em -.14em;border:1px solid #96744282;border-radius:2em;
   background:linear-gradient(#091d17,#20372b);box-shadow:inset 0 2px 4px #03120da6,0 1px #fae6b11c}
@@ -203,8 +198,6 @@ nav button svg{width:53%;height:53%}
 #speed button.on{color:#352916;background:linear-gradient(#f7f0d6,#d6b574);box-shadow:inset 0 0 0 1px #d5b478,0 1px 3px #0e1811}
 #speed.caution span{color:#f7f0d6;background:#a63221;font-size:.79em;border-radius:3px;padding:.25em .38em;letter-spacing:0}
 #speed.caution button.on{background:none;color:#c5b798;box-shadow:none}
-#speed #auto[aria-checked=true]{background:linear-gradient(#f1dfad,#d1a461);color:#402d14;border-color:#e0b76c}
-#speed #auto.counting{box-shadow:0 0 .4em #f7d078}
 
 /* 倍速按钮向上下扩展热区，不占相邻档位。 */
 #speed button:after{content:"";position:absolute;inset:-6px 0}

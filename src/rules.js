@@ -419,6 +419,23 @@
       return s.slots.flatMap((v,j)=>j!==i&&mergeable(u,v)&&!s.hexes[j]&&!locked?.includes(j)?[j]:[])
         .sort((a,b)=>rank(b)-rank(a)||a-b);
     }
+    // 合星动作明确记录来源和落点。选中场上牌时，匹配的兵营牌必须吸入场上，
+    // 不能把正在出战的牌反向移回兵营。古碑也只接受外部同字同星牌。
+    mergeActions(i){
+      const s=this.s,u=s.slots[i];
+      if(!this.active||!u||u.lv>=MAX_STAR||u.k===TOOL)return [];
+      const locked=this.telegraph?.cells;
+      const rank=j=>j>=FIELD?(j===STASH?-2:-1):this.byCell[j].length*2+Number(!!s.slots[j].stele);
+      const targets=u.stele
+        ? s.slots.flatMap((v,j)=>j!==i&&mergeable(u,v)&&!s.hexes[j]&&!locked?.includes(j)?[j]:[])
+            .sort((a,b)=>rank(b)-rank(a)||a-b)
+        : this.mergeTargets(i);
+      return targets.map(j=>{
+        if(u.stele)return {from:j,to:i,type:'merge'};
+        if(i>=FIELD&&j<FIELD)return {from:i,to:j,type:'merge'};
+        return {from:j,to:i,type:'merge'};
+      });
+    }
     start() {
       const s=this.s;
       if(s.phase!=='prep'||!this.ready)return false;

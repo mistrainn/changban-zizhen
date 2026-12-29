@@ -11,6 +11,20 @@ function atWave(n,p=C.newProfile(),seed=392508){
 }
 
 module.exports=test=>{
+  test('合星动作显式区分来源与目标，场上主力由兵营牌吸入，古碑同样可快捷合星',()=>{
+    const g=atWave(1),s=g.s;
+    s.slots.fill(null);s.hexes.fill(null);s.open.fill(true);s.phase='prep';
+    const field=Array.from({length:C.FIELD},(_,i)=>i).find(i=>!s.path.includes(i));
+    s.slots[field]=C.token('赵',++s.id,2);
+    s.slots[90]=C.token('赵',++s.id,2);
+    g.rebuild();
+    assert.deepEqual(g.mergeActions(field),[{from:90,to:field,type:'merge'}]);
+    assert.deepEqual(g.mergeActions(90),[{from:90,to:field,type:'merge'}]);
+    s.slots[field].stele=true;g.rebuild();
+    assert.deepEqual(g.mergeActions(field),[{from:90,to:field,type:'merge'}]);
+    const r=g.put(90,field);assert.equal(r.type,'merge');
+    assert.equal(s.slots[field].lv,3);assert.equal(s.slots[90],null);
+  });
   test('合星按出战、古碑、闲牌、兵营、留位排序，过滤锁格、干扰格和满星牌',()=>{
     const g=atWave(9),s=g.s;
     s.slots.fill(null);s.ground.fill('');
