@@ -218,7 +218,7 @@ function run(seed,plan,limit=1800,snapshot,profile='base'){
     if(event==='warning'&&p.cells.length)metrics.threats++;
     if(event==='bossSkill'&&p.cells.length)metrics.breaks++;
     if(event==='waveClear')metrics.waves.push({wave:p.wave.n,name:p.wave.name,seconds:+p.duration.toFixed(2),
-      boss:p.wave.boss?.name,reward:p.reward,life:g.s.life,draws:g.s.draws,food:g.s.food});
+      ...(p.wave.boss?{boss:p.wave.boss.name}:{}),reward:p.reward,life:g.s.life,draws:g.s.draws,food:g.s.food});
     if(event==='boss')metrics.bosses.push(g.bossDef(p.mob).name);
   },null,account);
   const s=g.s,bot=player(g,plan,metrics);
