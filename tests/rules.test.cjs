@@ -356,10 +356,12 @@ test('敌军按波次增长，整备、缓时或持久战不抬高同波血量�
   assert.ok(C.levelCost(30)-C.levelCost(20)<C.levelCost(10)-C.levelCost(0));
 });
 test('中后期只提高字牌品质，保持初期单星和兵牌、铲子供给，读档复现同一批牌',()=>{
-  for(const time of [90,480]){
+  for(const wave of [3,16]){
     const {g,s}=arena('李白');
-    s.time=time;s.food=3000000;
+    for(let n=2;n<=wave;n++)C.prepareWave(s,n);
+    s.food=3000000;
     const h=new Game(1,()=>{},clone(s));
+    h.s.time=1500;
     let glyphs=0,stars=0,tools=0;
     for(let n=0;n<380;n++){
       assert.equal(g.recruit(),'');assert.equal(h.recruit(),'');
@@ -372,7 +374,7 @@ test('中后期只提高字牌品质，保持初期单星和兵牌、铲子供�
     }
     assert.ok(tools>=190&&tools<=360);
     assert.ok(glyphs>=230&&glyphs<=390);
-    if(time===90)assert.equal(stars,0);
+    if(wave===3)assert.equal(stars,0);
     else assert.ok(stars/glyphs>.19&&stars/glyphs<.36);
   }
 });
@@ -450,15 +452,15 @@ test('春雨会推进异名将领的技能，不会通过多个杜甫互相刷�
   assert.equal(poets[1].clock.skill,5);assert.equal(zhao.clock.skill,2.5);
 });
 test('伏击和易伤无法把火攻叠成秒杀，后段比例伤害递减，常规技能不受牵连',()=>{
-  for(const time of [180,1320]){
+  for(const wave of [6,43]){
     const {g,s,target}=arena();
-    s.time=time;s.slots.fill(null);g.rebuild();
+    s.wave=wave;s.slots.fill(null);g.rebuild();
     s.tactic=0;s.field='官渡';
     const m=target(),hp=m.hp;
     m.weaken=6;
     s.zones.push({x:m.x,y:m.y,r:2,style:'ambush',tick:.5,ttl:5,dps:0});
     assert.ok(g.useTactic());advance(g,4.1);
-    assert.ok(Math.abs(m.hp-hp*(time===180?.25:.625))<.01);
+    assert.ok(Math.abs(m.hp-hp*(wave===6?.25:.625))<.01);
     const before=m.hp;g.damageMob(m,100,null,true);
     assert.ok(Math.abs(before-m.hp-175)<.01);
   }
@@ -673,6 +675,7 @@ test('部署时首页、脚本、字体和样式的版本号与包和锁文件�
   }
 });
 
+require('./waves.cjs')(test);
 require('./progression.cjs')(test);
 require('./tutorial.cjs')(test);
 require('./royal.cjs')(test);

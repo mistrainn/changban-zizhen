@@ -14,10 +14,13 @@
       this.timers=[];
       this.locks=[];
     }
-    banner(message,clear=false){
+    clearBanner(){
       clearTimeout(this.timer);
+      $('waveBanner').hidden=true;
+    }
+    banner(message,clear=false){
+      this.clearBanner();
       const node=$('waveBanner');
-      node.hidden=true;
       node.textContent=message;
       node.classList.toggle('reward',clear);
       void node.offsetWidth;
@@ -30,7 +33,11 @@
       for(const [i,node] of slots.entries()){
         const h=s.hexes[i];
         if(!h){
-          if(node.dataset.hex){delete node.dataset.hex;node.querySelector('.hex')?.remove();}
+          if(node.hasAttribute('data-hex')){
+            delete node.dataset.hex;
+            node.removeAttribute('aria-description');
+            node.querySelector('.hex')?.remove();
+          }
           continue;
         }
         const u=s.slots[i],def=C.hexDefs[h.skill];
@@ -44,8 +51,9 @@
         }
         badge.firstElementChild.textContent=mark[h.skill];
         const rank=badge.querySelector('small');
-        rank.textContent=u&&h.skill==='howl'?u.lv+'→'+C.effectiveLevel(u,h):'';
-        badge.setAttribute('aria-label',def.name+'，'+def.desc);
+        rank.textContent=u&&h.skill==='howl'&&u.lv>1?u.lv+'→'+C.effectiveLevel(u,h):'';
+        badge.setAttribute('aria-hidden','true');
+        node.setAttribute('aria-description',def.name+'，'+def.desc+(rank.textContent?'，'+rank.textContent:''));
         this.timers.push({h,badge,seconds:def.seconds});
       }
       this.countdown();
@@ -68,7 +76,7 @@
         this.locks=locked;
       }
       const alarm=$('alarm');
-      const future=w.events.slice(game.cursor).some(e=>e.k==='将');
+      const future=def&&!boss&&w.events.some((e,i)=>i>=game.cursor&&e.k==='将');
       const forecast=!!def&&!boss&&(prep||future);
       alarm.classList.toggle('forecast',forecast);
       alarm.classList.toggle('live',!!boss);
@@ -78,16 +86,16 @@
       const fraction=boss?boss.hp/boss.max:prep?1:1-game.remaining/Math.max(1,w.events.length);
       alarm.style.setProperty('--hp',percent(fraction));
       if(boss)alarm.style.setProperty('--cast',percent(1-(warning?boss.prep/def.wind:boss.bossCd/game.bossDelay(def))));
-      text('leader',boss?def.name:prep?'下波 · '+w.name:def&&!forecast?'肃清护卫':w.name);
+      text('leader',boss?def.name:prep?'下波 · '+w.name:def&&!forecast?'清剿残军':w.name);
       text('trait',boss?def.tag:forecast?def.name+' · '+def.tag:'');
       text('eta',boss?warning?boss.prep.toFixed(1)+' 秒':Math.ceil(fraction*100)+'% · '+Math.ceil(boss.bossCd)+'秒':
-        prep?'':forecast?'敌将将至':'余 '+game.remaining);
-      text('order',aimed?locked.length?'点牌闪避':'已避开':'');
+        prep?'':forecast?'敌将将至':s.dispersedAt!==undefined?'援军溃散':'余 '+game.remaining);
+      text('order',aimed?locked.length?locked.some(i=>!s.slots[i]?.stele)?'点牌闪避':'古碑被锁':'已避开':'');
       const label=[$('leader').textContent,$('trait').textContent,prep?w.kinds.map(k=>C.foes[k].name).join('、'):'',
         $('eta').textContent,$('order').textContent].filter(Boolean).join('，');
       if(alarm.getAttribute('aria-label')!==label)alarm.setAttribute('aria-label',label);
     }
-    render(game,slots,rate,auto,chainLeft,danger){
+    render(game,slots,rate,auto,chainLeft,danger,speed){
       const {s,wave:w}=game,prep=s.phase==='prep',fight=s.phase==='fight';
       if(this.wave!==w){
         this.wave=w;
@@ -109,15 +117,18 @@
       const effect=ready?$('tacticIcon').getAttribute('href'):prep?'#i-play':'#i-clock';
       if($('commandIcon').getAttribute('href')!==effect)$('commandIcon').setAttribute('href',effect);
       text('command',prep?'迎敌':tactic.name);
-      text('commandHint',prep?'第 '+w.n+' 波':ready?'释放':s.tactic?Math.ceil(s.tactic)+'秒':'待敌');
+      text('commandHint',prep?'第 '+w.n+' 波':ready?danger?'急令':'释放':s.tactic?Math.ceil(s.tactic)+'秒':'待敌');
       command.classList.toggle('charging',fight&&!ready);
       command.classList.toggle('cast',ready);
-      command.classList.toggle('urgent',!!danger);
+      command.classList.toggle('urgent',ready&&!!danger);
+      const disabled=String(fight&&!ready);
+      if(command.getAttribute('aria-disabled')!==disabled)command.setAttribute('aria-disabled',disabled);
       command.style.setProperty('--charge',percent(1-s.tactic/tactic.cd));
       if(prep){
         text('fieldName',s.field);
         text('tacticState',tactic.name);
         text('tacticClock',s.tactic?Math.ceil(s.tactic)+' 秒':'就绪');
+        $('tactic').classList.toggle('available',!s.tactic);
         $('tactic').style.setProperty('--charge',percent(1-s.tactic/tactic.cd));
       }
       if(fight){
@@ -131,9 +142,11 @@
         }
         text('fightLeft','余 '+game.remaining+' 敌');
         text('squadLabel',s.carry?'旧战续接':(team+1)+' / '+w.squads.length+' 队');
-        text('squadHint',this.locks.length?'点红圈牌闪避':danger||(!next?'最后一队':'下队 '+Math.max(1,Math.ceil(next[0]-s.waveTime))+' 秒'));
+        text('squadHint',danger||(this.locks.length?$('order').textContent:
+          s.dispersedAt!==undefined?'清剿残军':!next?'最后一队':'下队 '+Math.max(1,Math.ceil(next[0]-s.waveTime))+' 秒'));
+        $('march').classList.toggle('urgent',!!danger);
       }
-      const slow=fight&&rate<1;
+      const slow=fight&&rate<speed;
       $('speed').classList.toggle('caution',slow);
       text('tempo',chainLeft>0?chainLeft.toFixed(1)+' 秒':slow?rate+'×':'倍速');
       const switcher=$('auto');

@@ -27,7 +27,10 @@
   const nextLabel=p=>p.plan.pure?'纯净无尽':C.rulers[p.plan.ruler].name+' · '+(p.plan.field||'随机战场');
   const costName=(kind,id)=>kind==='rulers'?C.rulers[id].name:kind==='fields'?id:'第二个钦点位';
   const modes=p=>`<div class="mode-switch" role="group" aria-label="无尽模式">
-    ${[false,true].map(pure=>`<button data-h="mode" data-id="${Number(pure)}" aria-pressed="${p.plan.pure===pure}">${pure?'纯净无尽':'养成无尽'}<small>最佳 ${time(p.records[pure?'pure':'normal'])}</small></button>`).join('')}
+    ${[false,true].map(pure=>{
+      const key=pure?'pure':'normal';
+      return `<button data-h="mode" data-id="${Number(pure)}" aria-pressed="${p.plan.pure===pure}">${pure?'纯净无尽':'养成无尽'}<small>最佳 ${C.bestWaves(p,key)} 波 · ${time(p.records[key])}</small></button>`;
+    }).join('')}
   </div>`;
   function home(p){
     const a=p.plan,k=a.ruler,r=C.rulers[k],q=C.mastery(p);
@@ -109,7 +112,7 @@
     const next=C.stages.map(k=>C.trials[k]).find(t=>p.earned<t.unlock);
     return gridTitle('天命试炼','累计军功 '+p.earned)+`<div class="destiny">
       <div><h3>${locked?'再获 '+(C.trialUnlock-p.earned)+' 军功开启':'军功 '+bonus(ids)}</h3>
-      <p>${locked?'消费不影响开启进度。':ids.length?'本组合最佳 '+time(p.records.marks[C.mask(ids)]||0):'勾选多个词条，奖励相加。'}</p></div>
+      <p>${locked?'消费不影响开启进度。':ids.length?'本组合最佳 '+(p.records.waves?.marks[C.mask(ids)]||0)+' 波 · '+time(p.records.marks[C.mask(ids)]||0):'勾选多个词条，奖励相加。'}</p></div>
       <strong>${locked?p.earned+' / '+C.trialUnlock:C.trialKeys.filter(k=>C.hasMark(p,k)).length+' / 4 印'}</strong>
       ${next?bar(p.earned,next.unlock):''}</div>
       <div class="vow-list">${C.stages.map(id=>{
@@ -120,12 +123,12 @@
           ${waiting?'<small class="locked-until">累计 '+t.unlock+' 军功开放 · 还差 '+(t.unlock-p.earned)+'</small>':''}</span>
           <b>${icon(waiting?'locked':'check')}</b></button>`;
       }).join('')}</div>
-      <p class="muted-row">坚持满 3 分钟，结算时获得每个所选词条的独立印记。倍率只加成战绩军功，字谱首获奖励另计。</p>`;
+      <p class="muted-row">破 ${C.markWaves} 波或坚持满 3 分钟，结算时获得所选词条的独立印记。倍率只加成战绩军功，字谱首获奖励另计。</p>`;
   }
 
   function atlas(p,section,s){
     const q=C.mastery(p),book=p.book,view=book[section];
-    const extra=(s.phase==='fight'||s.phase==='prep'&&s.wave>1)&&!p.history.includes(s.seed)?C.firstFinds(p,s.run.log):null;
+    const extra=C.inProgress(s)&&!p.history.includes(s.seed)?C.firstFinds(p,s.run.log):null;
     const open=key=>`<button data-h="section" data-id="${key}" aria-pressed="${section===key}">${C.titles[key]} <small>${count(book[key])}/${C.volumes[key].length}</small></button>`;
     const seen=C.seenGlyphs(p,s);
     const known=n=>!!book.heroes[n]||extra?.heroes.includes(n);
@@ -187,7 +190,7 @@
         <p><strong>${known.skillName}</strong>　${known.desc}</p>
         <p>每局出战得 20 熟练，每次击破再加 1 点。同名武将合并计算。</p>
         <p class="seal-guide"><b>${seal(lv)?'已佩'+seal(lv)+'印':'印绶牌面'}</b>　三阶亮淡金印，五阶换朱砂印。只改变成将后的字环和牌角。</p>`;
-      if((s.phase==='fight'||s.phase==='prep'&&s.wave>1)&&C.has(s.run.log.heroes,n))body+='<p>本局已击破 '+s.run.log.heroes[n]+' 人，尚未结算。</p>';
+      if(C.inProgress(s)&&!p.history.includes(s.seed)&&C.has(s.run.log.heroes,n))body+='<p>本局已击破 '+s.run.log.heroes[n]+' 人，尚未结算。</p>';
     }else if(k==='bonds'){
       const b=C.bonds.find(v=>v.name===n);
       body=`<div class="duo">${b.a} ${icon('knot')} ${b.b}</div><p>${b.desc}。</p>`;
@@ -211,19 +214,19 @@
 
   function ledger(p,s){
     let live='';
-    if((s.phase==='fight'||s.phase==='prep'&&s.wave>1)&&!p.history.includes(s.seed)){
+    if(C.inProgress(s)&&!p.history.includes(s.seed)){
       const bill=C.estimate(p,s);
       const wait=Math.max(0,Math.ceil(C.retireAt-s.time));
       const parts=Object.entries(bill.parts).map(([k,n])=>`<span>${C.baseLabels[k]} <b>+${n}</b></span>`).join('');
-      live=`<div class="in-flight"><strong>本局预计 +${bill.total}</strong><span>${time(s.time)} · ${C.rulers[s.court.ruler].name}</span></div>
+      live=`<div class="in-flight"><strong>本局预计 +${bill.total}</strong><span>已破 ${C.clearedWaves(s)} 波 · ${time(s.time)}</span></div>
         <div class="credits">${parts}<span>天命 <b>+${bill.bonus}</b></span><span>字谱首获 <b>+${bill.first}</b></span></div>
-        <p>${wait?'再守 '+wait+' 秒可主动收兵结算。':'现在收兵可结算军功。'}失守时自动结算。</p>`;
+        <p>${C.canRetire(s)?'现在收兵可结算军功。':'再破 '+(C.retireWaves-C.clearedWaves(s))+' 波或再守 '+wait+' 秒可收兵结算。'}失守时自动结算。</p>`;
     }
     return `<h3>军功簿</h3><div class="ledger">
       <span><strong>${p.earned}</strong>累计</span><span><strong>${p.earned-p.merit}</strong>已用</span>
       <span><strong>${p.merit}</strong>结余</span></div>${live}
       <p><strong>${nextGoal(p)}</strong></p>
-      <p>每坚守 10 秒得 1 军功，击退敌将每位 4。最长连营从第 2 将起每位 4，觉醒每位 8，同名只算一次。</p>
+      <p>每破一波得 ${C.waveMerit} 军功，击退敌将每位 4。最长连营从第 2 将起每位 4，觉醒每位 8，同名只算一次。</p>
       <p>首获名将 +8、羁绊 +12、觉醒 +15、敌将 +6。天命倍率只提高战绩奖励。</p>`;
   }
   function nextPurchase(p,kind,id){
@@ -239,7 +242,7 @@
     const verb=lv?name+' · 升至 '+(lv+1)+' 级':'解锁'+name,poor=cost>p.merit;
     return `<h3>${verb}</h3><p>${effect}</p>
       <div class="payline">${icon('medal')} ${cost} 军功　${poor?'还差 '+(cost-p.merit):'购买后剩余 '+(p.merit-cost)}</div>
-      ${poor?'<p>每坚守 10 秒获得 1 军功。击退敌将、连营、觉醒和字谱首获另有奖励。</p>':!lv&&kind!=='slots'?'<p class="will-equip">解锁后会自动选用，可在军府更换。</p>':''}`;
+      ${poor?'<p>每破一波得 '+C.waveMerit+' 军功。击退敌将、连营、觉醒和字谱首获另有奖励。</p>':!lv&&kind!=='slots'?'<p class="will-equip">解锁后会自动选用，可在军府更换。</p>':''}`;
   }
   function nextGoal(p){
     const candidates=[];

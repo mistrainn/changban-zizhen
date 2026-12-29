@@ -216,7 +216,7 @@
   function targetCells(game,skill) {
     if(!F.has(hexDefs,skill))return [];
     const s=game.s;
-    const active=game.byCell.flatMap((ts,i)=>ts.some(t=>!t.disabled)&&!s.slots[i]?.stele?[i]:[]);
+    const active=game.byCell.flatMap((ts,i)=>ts.some(t=>!t.disabled)&&(skill==='sima'||!s.slots[i]?.stele)?[i]:[]);
     const cells=shuffle(active,()=>game.traffic());
     if(skill==='blaze'){
       const rank=i=>game.byCell[i].filter(t=>t.hero&&!t.disabled).length*10+s.slots[i].lv;

@@ -39,6 +39,7 @@
     else s.bossId=pick(pool(n).filter(id=>n===3||id!==s.bossId),random);
     s.phase='prep';s.wave=n;s.theme=theme;s.waveTime=0;
     delete s.carry;
+    delete s.dispersedAt;
   }
   function validWave(s){
     const n=s.wave;
@@ -47,6 +48,11 @@
     if(s.carry!==undefined&&(s.carry!==true||s.phase==='prep'))return false;
     if(n<=9?s.theme!==n:regular(n)?!themes.includes(s.theme):s.theme!==9)return false;
     if(!regular(n)&&!s.carry&&!pool(n).includes(s.bossId))return false;
+    if(s.dispersedAt!==undefined){
+      if(s.phase==='prep'||s.carry||regular(n)||!s.defeated||s.mobs.some(m=>m?.k==='将'))return false;
+      const at=s.dispersedAt;
+      if(!Number.isFinite(at)||at+1e-8<score[s.theme].squads[1][0]||at>s.waveTime)return false;
+    }
     return regular(n)?s.lastRegular===s.theme:n<=9?s.lastRegular===n-1:themes.includes(s.lastRegular);
   }
   // 旧版无尽局只清剩余在途敌人，保留实际生命、位置和读条。没有敌军则直接整备。
@@ -78,10 +84,19 @@
         squads.push([at+(line.length-1)*gap+(boss?3.2:2.6),reinforcements[i%3],.54]);
       }
     }
+    // 击破主将只取消尚未登场的护卫。按击破时刻还原队列，半队入场后续档也不会补兵。
+    if(s.dispersedAt!==undefined){
+      for(const q of squads){
+        const count=[...q[1]].filter((_,i)=>q[0]+i*q[2]<=s.dispersedAt+1e-8).length;
+        q[1]=q[1].slice(0,count);
+      }
+      while(squads.length&&!squads.at(-1)[1])squads.pop();
+    }
     const events=squads.flatMap(([at,line,gap],team)=>[...line].map((k,i)=>({at:at+i*gap,k,team})));
     const kinds=[...new Set(s.carry?s.mobs.map(m=>m.k):events.map(e=>e.k))];
     const reward=def.reward+Math.min(18,extra*2);
-    return {n,round,name:s.carry?'旧战续接':def.name,hint:def.hint,target:def.target,boss,kinds,squads,events,reward};
+    const hint=s.carry?'清完路上的敌军后进入整备，本波不会再有援军。':def.hint;
+    return {n,round,name:s.carry?'旧战续接':def.name,hint,target:def.target,boss,kinds,squads,events,reward};
   }
   // 战力随波次阶梯增长，不因玩家放慢操作或用控制延长战斗而额外膨胀。
   function waveScale(n,boss=false){
@@ -97,7 +112,10 @@
     if(guard)return 1;
     return [1,2,3].includes(speed)?speed:1;
   }
-  const api={prepareWave,validWave,resumeWaves,wavePlan,waveScale,battleRate};
+  // 整备时预告的下一波不计入战绩。拖长同一波不会改变牌池、韧性或战法伤害。
+  const clearedWaves=s=>Math.max(0,s.wave-1);
+  const veteran=wave=>Math.min(1,Math.max(0,((wave-1)*32-720)/600));
+  const api={prepareWave,validWave,resumeWaves,wavePlan,waveScale,battleRate,clearedWaves,veteran};
   if(common)module.exports=api;
   else Object.assign(root.Changban,api);
 })(globalThis);

@@ -10,7 +10,6 @@
   // 前十批沿用原价，后续平均每批涨 1.7。五张里兵、字、工具的总体比例不随时间变。
   const levelCost=n=>20+2*n+Math.floor(n/5)-Math.floor(Math.max(0,n-10)/2);
   const ramp=(t,from,to)=>Math.max(0,Math.min(1,(t-from)/(to-from)));
-  const veteran=t=>ramp(t,720,1320);
   const power=[0,1,1.77,3.1,5.35,9.1,15.45,26];
   const token=(k,id,lv=1)=>({k,id,lv});
   const mergeable=(a,b)=>!!a&&!!b&&a.k!==TOOL&&a.k===b.k&&a.lv===b.lv&&a.lv<MAX_STAR;
@@ -220,7 +219,7 @@
       if(this.random()<C.shadowChance(picks))return SHADOW;
       if(this.random()>=.185)return C.drawSoldier(picks,()=>this.random());
       // 先抽中一张字牌才有机会偏向已出战的组合。不会补出第一个武将。
-      const phase=ramp(s.time,90,360);
+      const phase=ramp(s.wave,3,12);
       if(phase>0&&this.random()<.32*phase){
         const choices=[];
         for(const t of this.towers)if(t.hero&&!t.disabled){
@@ -241,7 +240,7 @@
       if(s.food<this.cost)return '桃子不足，击破敌军可获得补给';
       const price=this.cost;
       let tools=Number(s.slots[STASH]?.k===TOOL);
-      const cards=[],twoStar=.27*ramp(s.time,150,480);
+      const cards=[],twoStar=.27*ramp(s.wave,5,16);
       for(let i=0;i<PACK;i++) {
         const k=this.drawType(tools);
         if(k===TOOL)tools++;
@@ -381,6 +380,13 @@
         this.spawn(e.k==='将',e.k);
       }
     }
+    disperseGuards(m){
+      const {s,wave,cursor}=this;
+      if(s.carry||wave.boss!==this.bossDef(m)||cursor===wave.events.length||
+        !wave.events.slice(0,cursor).some(e=>e.k==='将'))return;
+      s.dispersedAt=s.waveTime;
+      this.wave=C.wavePlan(s);
+    }
     checkClear(){
       const {s,wave}=this;
       if(s.phase!=='fight'||!s.life||this.remaining)return;
@@ -400,7 +406,7 @@
       const pace=(s.wave-1)*32;
       const speed=def.speed*(leader?.speed??1)*(1+.36*(1-Math.exp(-pace/315)))*(s.path.length/39)**.41;
       const d=Math.max(0,Math.min(s.path.length-1.5,atDist));
-      const m={k,id:++s.nextId,boss:idx,d,hp,max:hp,speed,armor:leader?.armor??def.armor,tenacity:def.tenacity+(1-def.tenacity)*.4*veteran(pace),
+      const m={k,id:++s.nextId,boss:idx,d,hp,max:hp,speed,armor:leader?.armor??def.armor,tenacity:def.tenacity+(1-def.tenacity)*.4*C.veteran(s.wave),
         slow:0,stun:0,shield:k==='盾'?Math.round(hp*.2):0,armorBreak:0,haste:0,rage:0,aura:'',
         burn:0,burnDps:0,fireLeft:0,fireRate:0,weaken:0,mark:0,snare:0,ropeSlow:0,pulse:k==='医'?4:5,bossCd:boss?this.bossDelay(leader)*.64:0,prep:0,cells:[],...pathAt(s.path,d)};
       s.mobs.push(m);

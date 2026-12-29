@@ -56,6 +56,12 @@ nav button svg{width:53%;height:53%}
   background:linear-gradient(110deg,#52463194,#292f24d1);border:1px solid #b39252a1;border-radius:4px;box-shadow:inset 0 1px #ffe7a424,0 2px 3px #02150d55}
 #alarm svg{height:1.32em;width:1.3em;color:#d6a957}
 #leader{font-weight:600}
+#troops{display:flex;gap:.26em}
+#troops b{display:grid;place-items:center;font:600 .87em/1 var(--body);width:1.54em;height:1.48em;
+  color:#ffdf94;border-radius:.44em;border:1px solid #d4ae6d9e;background:#2b271c80}
+#alarm.forecast #troops{margin-left:auto}
+#alarm.forecast #trait{min-width:0}
+#alarm :is(#trait,#eta):empty{display:none}
 #trait{font-size:.88em;color:#dabf8c;overflow:hidden;text-overflow:ellipsis}
 #eta{margin-left:auto;font:600 .96em/1.2 var(--body);font-variant-numeric:tabular-nums}
 #order:empty{display:none}
@@ -75,9 +81,21 @@ nav button svg{width:53%;height:53%}
 .avoided #order{color:#174c40}
 
 /* 中区铜印。槽内液位只改变 transform，文字始终在液位上方。 */
-#lineup{grid-row:3;display:grid;grid-template-columns:1fr auto;grid-template-rows:calc(12*var(--v)) 1fr;
+#lineup{grid-row:3;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:calc(12*var(--v)) minmax(0,1fr);
   padding:calc(1.6*var(--v)) 0 calc(4*var(--v));row-gap:calc(1.8*var(--v));border-block:1px solid #cfac6b48}
-#roster{justify-content:flex-start;gap:.4em;color:#dedbc2;min-width:0;align-self:stretch;font-size:.96em}
+#roster{grid-area:1/1;justify-content:flex-start;gap:.4em;color:#dedbc2;min-width:0;align-self:stretch;font-size:.96em}
+#fightLeft{grid-area:1/2;justify-self:end;color:#e9ce91;font-variant-numeric:tabular-nums;white-space:nowrap}
+#march{grid-area:2/1/3/-1;display:flex;align-items:center;gap:.65em;align-self:stretch;min-width:0;
+  border:1px solid #b5965866;border-radius:5px;background:#0a211ccd;padding:0 .8em;
+  color:#ebd7a8;white-space:nowrap;font-size:.96em;font-variant-numeric:tabular-nums}
+#squads{display:flex;gap:max(2px,.16em);flex:1;min-width:0}
+#squads i{flex:1;height:max(4px,.39em);background:#756444;border-radius:.3em}
+#squads i.now{background:#ffd180;box-shadow:0 0 .32em #e8b54b66}
+#squads i.past{background:#6eb092}
+#squadHint{font-weight:600;color:#f4d38f}
+#march.urgent{background:#712d1b;border-color:#d99758}
+#march.urgent #squadHint{color:#fff1c3}
+#undo,#tactic{min-height:0}
 #stat{overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 #roster svg{color:var(--brass);width:1.3em;height:1.3em}
 #roster svg:last-child{width:.84em;opacity:.75}
@@ -103,9 +121,6 @@ nav button svg{width:53%;height:53%}
 #tactic.available i{display:none}
 #tactic.available .totem{background:radial-gradient(circle at 30% 20%,#9c6522,#5e3515);color:#f7e1a2;box-shadow:0 0 .4em #fbe8b9,inset 0 0 0 2px #643613}
 #tactic.available #tacticClock{border-color:#69401777}
-#tactic.urgent{background:linear-gradient(#bd462d,#912218);border-color:#efc885;color:var(--paper);animation:edict 1s ease-in-out infinite}
-#tactic.urgent .totem{background:#7e251a}
-@keyframes edict{50%{box-shadow:inset 0 0 0 2px #822717,0 0 .85em #c54a30,0 3px #531e17}}
 
 /* 下区兵牌架。第六格独占一列，铜条在独立的空列中，不参与落点判定。 */
 #barracks{grid-row:4;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:10fr 21fr 17fr 12fr;
@@ -150,6 +165,19 @@ nav button svg{width:53%;height:53%}
 #recruit i{transform:scaleX(var(--funds,0));transition:transform .25s;background:linear-gradient(90deg,#b5803685,#d49a387d)}
 #recruit:not(.dim) i{display:none}
 #primary.red{background:linear-gradient(165deg,#c85536,#a52d20 74%,#902517);--low:#641e14;--line:#efab6466}
+#primary{overflow:hidden}
+#primary i{display:none}
+#primary.charging{background:linear-gradient(#335451,#1a3734);color:#f1e4bf;--line:#b798627d;--low:#112621;border-color:#836643}
+#primary.charging i{display:block;pointer-events:none;position:absolute;inset:0;z-index:-1;transform-origin:left;
+  background:linear-gradient(100deg,#9b753449,#dca34257);border-right:1px solid #e8bc68;
+  box-shadow:inset 0 -4px #f2c36e;transform:scaleX(var(--charge,0))}
+#primary.cast{color:#ffe9b3;--line:#f1d597;--low:#0b382d;border-color:#d9ae5d;background:linear-gradient(158deg,#28715a,#16513f 72%);
+  text-shadow:0 1px #0a362c}
+#primary.cast svg{color:#ffe196}
+#primary.urgent{color:#fffbee;border-color:#ffda79;--line:#ffdb87;--low:#792312;
+  background:linear-gradient(150deg,#d74925,#982319);text-shadow:0 1px #5b190b;animation:edict .72s ease-in-out infinite}
+@keyframes edict{50%{box-shadow:inset 0 0 0 2px #ffd080,0 0 .66em #ff742d,0 3px #671509}}
+#commandHint{font:650 .55em/1.2 var(--body);font-variant-numeric:tabular-nums}
 #speed{align-self:center;display:grid;grid-template-columns:1.44fr repeat(4,1fr);align-items:center;position:relative;
   color:var(--quiet);text-align:center;gap:.14em;padding-right:.17em}
 #speed:before{content:'';position:absolute;grid-column:2/-1;inset:-.12em -.14em;border:1px solid #96744282;border-radius:2em;
@@ -159,7 +187,8 @@ nav button svg{width:53%;height:53%}
 #speed button.on{color:#352916;background:linear-gradient(#f7f0d6,#d6b574);box-shadow:inset 0 0 0 1px #d5b478,0 1px 3px #0e1811}
 #speed.caution span{color:#f7f0d6;background:#a63221;font-size:.79em;border-radius:3px;padding:.25em .38em;letter-spacing:0}
 #speed.caution button.on{background:none;color:#c5b798;box-shadow:none}
-#speed.caution [data-rate="1"]{background:#e8dbb8;color:#482e13}
+#speed #auto[aria-checked=true]{background:linear-gradient(#f1dfad,#d1a461);color:#402d14;border-color:#e0b76c}
+#speed #auto.counting{box-shadow:0 0 .4em #f7d078}
 
 /* 倍速按钮向上下扩展热区，不占相邻档位。 */
 #speed button:after{content:"";position:absolute;inset:-6px 0}

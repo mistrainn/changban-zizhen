@@ -47,6 +47,8 @@
     const {lesson,state,profile}=local;
     if(hallPage(lesson))return lesson;
     if(lesson==='first')return 'first';
+    if(lesson==='board'&&state.seed===seed&&!profile.history.length&&
+      (state.wave>1||state.phase==='fight'&&state.tactic>16))return 'first';
     if(!profile.history.length&&(lesson==='welcome'||lesson==='board')&&task(state))return lesson;
     return '';
   }

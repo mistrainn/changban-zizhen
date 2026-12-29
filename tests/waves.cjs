@@ -1,0 +1,132 @@
+'use strict';
+const assert=require('node:assert/strict');
+const C=require('../src/rules.js'),A=require('../src/archive.js');
+
+function atWave(n,p=C.newProfile(),seed=392508){
+  const s=C.fresh(seed,p);
+  for(let i=2;i<=n;i++)C.prepareWave(s,i);
+  s.time=(n-1)*27;
+  assert.ok(C.validate(s));
+  return new C.Game(seed,()=>{},s,p);
+}
+
+module.exports=test=>{
+  test('军情不会重抽敌将，常规波无敌将，第三波只从首战池选将',()=>{
+    for(let seed=1;seed<=20;seed++){
+      const s=C.fresh(seed);
+      for(let n=1;n<=24;n++){
+        if(n>1)C.prepareWave(s,n);
+        const rng=s.enemyRng,plan=C.wavePlan(s);
+        assert.ok(C.validWave(s));assert.ok(plan.hint);
+        assert.equal(!!plan.boss,n%3===0);
+        assert.equal(plan.events.filter(e=>e.k==='将').length,Number(!!plan.boss));
+        if(n===3)assert.ok(['吕布','董卓','曹操'].includes(plan.boss.name));
+        assert.deepEqual(C.wavePlan(C.clone(s)),plan);
+        assert.equal(s.enemyRng,rng);
+      }
+    }
+  });
+
+  test('斩将收束未登场护卫，半队入场时读档不补兵，当前护卫与击破奖励独立结算',()=>{
+    for(const n of [3,6,9,12,27]){
+      const p=C.newProfile(),g=atWave(n,p),s=g.s;
+      assert.ok(g.start());
+      const plan=g.wave;
+      s.waveTime=plan.squads[2][0]+.4;s.time+=s.waveTime;g.release();
+      const boss=g.boss,count=s.mobs.length,food=s.food;
+      assert.ok(count<plan.events.length);
+      g.damageMob(boss,0,null,true,1,true);
+      g.tick();
+      assert.equal(s.mobs.length,count-1);assert.equal(g.remaining,count-1);
+      assert.equal(s.kills,1);assert.equal(s.defeated,1);
+      assert.equal(s.food,food+C.foes.将.drop);
+      assert.equal(g.wave.squads.at(-1)[1].length,1);
+      const copy=A.unpack(JSON.parse(A.encode(p,s)));
+      const loaded=new C.Game(1,()=>{},copy.state,copy.profile);
+      for(const run of [g,loaded]){
+        const t=run.s;
+        t.time+=90;t.waveTime+=90;run.release();
+        assert.equal(t.mobs.length,count-1);
+        for(const m of t.mobs)run.damageMob(m,0,null,true,1,true);
+        const before=t.food;
+        run.tick();
+        assert.equal(t.wave,n+1);assert.equal(t.phase,'prep');
+        assert.equal(t.food,before+plan.reward);assert.equal(t.kills,count);
+        assert.equal(t.dispersedAt,undefined);assert.ok(C.validate(t));
+      }
+      assert.deepEqual(loaded.s,g.s);
+    }
+  });
+
+  test('敌将漏城或被虎贲驱退均不算击破，后续护卫照常入场',()=>{
+    for(const life of [1,5]){
+      const g=atWave(3),s=g.s;
+      g.start();s.waveTime=12;s.time+=12;g.release();s.life=life;
+      g.boss.d=s.path.length-1;g.tick();
+      assert.equal(s.defeated,0);assert.equal(s.dispersedAt,undefined);
+      assert.equal(s.court.used,life===1);
+      const count=s.nextId;
+      s.time+=3;s.waveTime+=3;g.release();
+      assert.ok(s.nextId>count);assert.ok(C.validate(s));
+    }
+  });
+
+  test('破波即时清干扰，战法清场后不多结桃，整备和续局不推进战斗',()=>{
+    const p=C.newProfile(),g=atWave(1,p),s=g.s;
+    g.start();
+    s.waveTime=s.time=g.wave.events.at(-1).at;g.release();
+    const i=s.slots.findIndex(Boolean);
+    for(const skill of Object.keys(C.hexDefs)){
+      s.hexes[i]={skill,left:.1};g.rebuild();
+      for(let n=0;n<6;n++)g.tick();
+      assert.equal(s.hexes[i],null);
+    }
+    C.disrupt(g,'blaze',[i]);s.tactic=0;
+    const food=s.food,reward=g.wave.reward,count=s.mobs.length;
+    assert.ok(g.useTactic());assert.equal(s.wave,2);
+    assert.equal(s.food,food+count*2+reward);
+    assert.ok(s.hexes.every(x=>!x));assert.equal(s.phase,'prep');
+    const before=C.clone(s);
+    g.tick();g.checkClear();assert.equal(g.useTactic(),false);assert.deepEqual(s,before);
+    assert.deepEqual(new C.Game(1,()=>{},C.clone(s),p).s,before);
+  });
+
+  test('波间收兵保留字谱与预计军功，达标取破 2 波或 60 秒，同种子不能重复领',()=>{
+    const p=C.newProfile();
+    const untouched=atWave(1,p);
+    assert.equal(C.estimate(p,untouched.s),null);assert.equal(C.settle(p,untouched.s,true),null);
+    for(const [wave,seconds] of [[2,60],[3,45],[7,165]]){
+      const g=atWave(wave,p,2700+wave),s=g.s;
+      s.time=seconds;s.run.log.heroes.赵云=0;
+      assert.ok(C.inProgress(s));assert.ok(C.canRetire(s));
+      const bill=C.estimate(p,s),balance=p.merit;
+      assert.equal(bill.parts.waves,3*(wave-1));
+      assert.equal(bill.first,wave===2?8:0);
+      const restore=A.unpack(JSON.parse(A.encode(p,s)));
+      assert.equal(C.settle(p,restore.state,true).total,bill.total);
+      assert.equal(p.merit,balance+bill.total);assert.ok(p.book.heroes.赵云);
+      assert.equal(C.settle(p,s,true),null);
+      assert.equal(C.bestWaves(p,'normal'),wave-1);assert.equal(C.bestWaves(p,'pure'),0);
+      assert.ok(C.validProfile(p));
+    }
+    const short=atWave(2,p).s;short.time=59;
+    assert.equal(C.canRetire(short),false);assert.equal(C.settle(p,short,true),null);
+  });
+
+  test('旧时长档不猜破波数，天命六波获印，纯净和养成分开记录',()=>{
+    const p=C.newProfile();delete p.records.waves;
+    p.records.normal=320;p.records.marks[1]=180;
+    p.earned=p.merit=500;
+    assert.ok(C.validProfile(p));assert.equal(C.bestWaves(p,'normal'),0);
+    assert.ok(C.hasMark(p,'haste'));assert.equal(C.equip(p,'trials','rock'),'');
+    const s=atWave(7,p).s;
+    assert.ok(s.time<C.markTime);
+    assert.deepEqual(C.settle(p,s,true).unlocked,['rock']);
+    assert.equal(C.bestWaves(p,'normal'),6);assert.equal(p.records.normal,320);
+    assert.ok(C.hasMark(p,'haste'));assert.ok(C.hasMark(p,'rock'));
+    assert.equal(C.equip(p,'pure',true),'');
+    const pure=atWave(4,p,700).s;C.recordProgress(p,pure);
+    assert.equal(p.records.waves.pure,3);assert.equal(p.records.waves.normal,6);
+    assert.ok(C.validProfile(p));p.records.waves.normal=-1;assert.ok(!C.validProfile(p));
+  });
+};

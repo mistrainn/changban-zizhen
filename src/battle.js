@@ -3,11 +3,10 @@
   'use strict';
   const common=typeof module!=='undefined'&&module.exports;
   const C=common?{...require('./field.js'),...require('./units.js'),...require('./camps.js'),
-    ...require('./progress.js'),...require('./war.js'),...require('./generals.js')}:root.Changban;
+    ...require('./progress.js'),...require('./war.js'),...require('./waves.js'),...require('./generals.js')}:root.Changban;
   const {point,dist2,pathAt,stepRandom,tally,feat,foes,bosses}=C;
   const alive=m=>m.hp>0;
   const inside=(a,b,r)=>dist2(a,b)<=r*r;
-  const veteran=time=>Math.min(1,Math.max(0,(time-720)/600));
   const falling=(c,k,dt)=>{if(c[k])c[k]=Math.max(0,c[k]-dt);};
   class Battle{
     displace(m,amount,resist=1){
@@ -114,7 +113,7 @@
     damageByLife(m,amount,owner='战法'){
       if(!alive(m))return false;
       // 战法在持久战中逐渐衰减。名将的破敌与天罚按各自固定比例扣除。
-      if(owner==='战法')amount*=(m.aura==='ward'?.7:1)*(1-.5*veteran(this.s.time));
+      if(owner==='战法')amount*=(m.aura==='ward'?.7:1)*(1-.5*C.veteran(this.s.wave));
       return this.applyDamage(m,amount,null,1,owner);
     }
     applyDamage(m,amount,t=null,bonus=1,owner='',crit=false,execute=false){
@@ -154,6 +153,7 @@
       const recover=isBoss&&s.life<this.terms.life;
       if(isBoss){
         s.defeated++;
+        this.disperseGuards(m);
         if(recover){s.life++;if(this.terms.escort)this.pendingRefresh=true;}
         if(this.terms.cut)s.tactic=Math.max(0,s.tactic-this.terms.cut);
       }
