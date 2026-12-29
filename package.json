@@ -8,6 +8,9 @@
     "test:web": "node tests/web.cjs",
     "soak": "node tests/soak.cjs",
     "balance": "node tests/balance.cjs",
+    "matrix": "node tests/matrix.cjs",
+    "growth": "node tests/growth.cjs",
+    "summary": "node tests/summary.cjs",
     "preview": "wrangler dev",
     "deploy": "wrangler deploy"
   },

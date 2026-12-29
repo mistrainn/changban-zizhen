@@ -53,10 +53,33 @@ npm run deploy
 `npm test` 运行规则、Canvas 绘制参数和演示时间线测试。另用以下命令复跑 48 个种子 × 13 种档案的连营策略，输出每局一行 JSON。结果文件放在发布目录外。
 
 ```sh
-node tests/soak.cjs 48 820 > /tmp/shanhe.jsonl
+npm run --silent soak -- 48 820 > /tmp/shanhe.jsonl
 ```
 
 参数依次为种子数、种子偏移、可选的旧版战报 JSON 数组路径。提供旧战报时逐局比对全部统计。每局按真实规则推进，整分钟检查存档并抽样绘制战斗事件，在第 2、6、10 分钟等时间点检查续档到下一次操作前的状态。Canvas 测试使用指令记录器，不衡量设备帧率。
+
+### 同种子跨战场对照
+
+按种子数、偏移、档案、打法和可选战场列表指定实验。默认运行官渡、八卦阵和虎牢关，每局输出一行 JSON。一级档仅为固定地图补齐首次购买成本，战场效果与随机一级相同。相同种子的基础路线、手牌和地形相同，保留国君赠牌、筑台和天命加山石等规则。
+
+```sh
+npm run --silent matrix -- 16 6000 fresh,mid,max,max4 camp > /tmp/maps.jsonl
+npm run --silent summary -- /tmp/maps.jsonl
+npm run --silent matrix -- 1 6059 max:shu camp 官渡,虎牢关 > /tmp/long.jsonl
+```
+
+`fresh`、`mid`、`max` 分别为新档、进阶、满养成阿斗。`max4` 是满养成开启全部天命。可用 `max:all,max4:all` 交叉测试五位国君，或用 `fresh:han:2` 到 `fresh:han:5`、`field2`、`field5`、`single`、`picks`、`book` 单独测试国君等级、战场等级、单点李、双点李白及满字谱。打法可选 `troops,normal,camp`。设置 `GAME_ROOT` 可用同一套操作运行另一份规则。
+
+### 连续养成
+
+每组从一级阿斗、指定一级战场、钦点李开始，逐局继承军功与字谱，只在下一局开始前购买。参数依次为组数、组偏移、每组局数和可选路线。每局按 `组编号 × 每组局数 + 局序号` 生成种子，对比时固定每组局数。
+
+```sh
+npm run --silent growth -- 4 8200 8 save,ruler,field,picks > /tmp/growth.jsonl
+npm run --silent summary -- /tmp/growth.jsonl
+```
+
+`save` 只积累字谱，`ruler` 先满国君，`field` 先满战场，`picks` 先开第二钦点位。各路线后续的具体购买顺序见 [growth.cjs](tests/growth.cjs)。汇总可一次读取多个不重叠的 JSONL 分片，追加 `--json` 获取秒数。遇到重复、配对缺失、空文件或达到 90 分钟模拟上限会报错。战斗时间按 60 帧每秒计算，含休整时间按每局已破的普通波加 4 秒、敌将波加 6 秒后再取中位数。均不计真人操作、暂停或倍速。
 
 ## 离线美术演示
 

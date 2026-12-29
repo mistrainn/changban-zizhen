@@ -685,6 +685,7 @@ test('部署时首页、脚本、字体和样式的版本号与包和锁文件�
 });
 
 require('./waves.cjs')(test);
+require('./simulation.cjs')(test);
 require('./progression.cjs')(test);
 require('./tutorial.cjs')(test);
 require('./royal.cjs')(test);
