@@ -21,6 +21,10 @@ const out = '/tmp/changban-cocos-game.cjs';
   for (let i = 0; i < 180; i += 1) model.update(1 / 60);
   assert.equal(model.time > 2.9, true, 'legacy fixed-step battle should advance');
   assert.equal(model.enemies.length > 0, true, 'legacy spawner should create enemies');
+  const { pathAt } = require('../src/field.js');
+  for (const { x, y, distance } of model.enemies) {
+    assert.deepEqual({ x, y }, pathAt(model.state.path, distance), 'enemy must follow the same path as the board');
+  }
 
   const source = model.cards.findIndex((card, index) => card && index >= FIELD_CELLS && card.kind !== 'tool');
   const target = model.state.open.findIndex((open, index) => open && !model.cards[index]);
@@ -47,11 +51,19 @@ const out = '/tmp/changban-cocos-game.cjs';
   assert.equal(catalog.rulers.length, 5, 'all ruler pages should be available');
   assert.equal(catalog.fields.length, 3, 'all battlefield pages should be available');
   assert.equal(catalog.trials.length, 4, 'all destiny pages should be available');
-  assert.equal(catalog.picks.length > 10, true, 'the full writ pool should be available');
+  assert.deepEqual(catalog.picks.map((pick) => pick.id), require('../src/progress.js').writs);
+  assert.equal(military.equipPick('赵'), '');
   military.game.s.phase = 'ended';
   military.game.s.time = 60;
   assert.equal(military.settle()?.total > 0, true, 'military settlement should use the full progress rules');
   assert.equal(military.profile.history.includes(11), true, 'settlement should record the seed once');
+  const next = military.nextGame();
+  assert.equal(next.phase, 'setup');
+  assert.deepEqual(next.profile, military.profile);
+  assert.deepEqual(next.state.run.picks, ['赵']);
+  assert.equal(next.state.court.ruler, 'shu');
+  assert.equal(next.state.field, '官渡');
+  assert.equal(next.tacticName, '火攻');
 
   fs.unlinkSync(out);
   console.log('通过 · Cocos 已接入完整地图、战斗、抽牌和军府进度规则');

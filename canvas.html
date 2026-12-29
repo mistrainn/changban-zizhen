@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>字镇山河 · Canvas 沙盘</title>
+<style>
+@font-face{font-family:Zhen;src:url("assets/brush.woff2") format("woff2")}
+html,body{margin:0;overflow:hidden;background:#102722}
+canvas{display:block;width:100vw;height:100vh;touch-action:none;user-select:none}
+</style>
+</head>
+<body>
+<script src="src/field.js"></script>
+<script src="src/units.js"></script>
+<script src="src/camps.js"></script>
+<script src="src/court.js"></script>
+<script src="src/war.js"></script>
+<script src="src/progress.js"></script>
+<script src="src/expedition.js"></script>
+<script src="src/generals.js"></script>
+<script src="src/battle.js"></script>
+<script src="src/rules.js"></script>
+<script src="src/archive.js"></script>
+<script src="src/tutorial.js"></script>
+<script src="src/canvas/web.js"></script>
+<script src="src/platform.js"></script>
+<script src="src/plaque.js"></script>
+<script src="src/landscape.js"></script>
+<script src="src/pieces.js"></script>
+<script src="src/ink.js"></script>
+<script src="src/render.js"></script>
+<script src="src/sound.js"></script>
+<script src="src/ads.js"></script>
+<script src="src/canvas/audio.js"></script>
+<script src="src/canvas/ui.js"></script>
+<script src="src/canvas/board.js"></script>
+<script src="src/canvas/panels.js"></script>
+<script src="src/canvas/app.js"></script>
+<script>
+document.fonts.load('24px Zhen').catch(()=>{}).then(()=>Changban.startCanvas());
+</script>
+</body>
+</html>

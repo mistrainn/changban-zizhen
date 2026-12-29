@@ -94,7 +94,7 @@
     return result;
   }
   function validConstraints(path) {
-    if(path.length<35||path.length>43||!connected(path)||!border(path[0])||!border(path.at(-1)))return false;
+    if(path.length<35||path.length>43||!connected(path)||!border(path[0])||!border(path[path.length-1]))return false;
     const stats=mapStats(path),{edge,gold,turns,b22,b23}=stats;
     return turns>=10&&edge.length>=32&&edge.length<=49&&gold.length>=12&&gold.length<=24&&
       b22>=3&&b23>=1&&openingPairs(path,stats).length>0;
@@ -112,7 +112,7 @@
       let steps=550;
       function walk(turns) {
         if(--steps<0)return false;
-        const i=path.at(-1),prev=path.at(-2);
+        const i=path[path.length-1],prev=path[path.length-2];
         if(path.length>=target&&turns>=10&&border(i)&&
           Math.abs(row(start)-row(i))+Math.abs(col(start)-col(i))>=5&&validConstraints(path))return true;
         if(path.length>=43)return false;

@@ -107,7 +107,7 @@
     for(const k of pool)total+=picks.includes(k)?weight:1;
     let roll=random()*total;
     for(const k of pool)if((roll-=picks.includes(k)?weight:1)<0)return k;
-    return pool.at(-1);
+    return pool[pool.length-1];
   }
   function drawSoldier(picks,random){
     if(!picks?.includes('谋')&&!picks?.includes('索'))return C.pick(random()<.17?['谋','索']:C.frontline,random);

@@ -9,7 +9,7 @@
   const pigment=t=>pigments[t.k]||green;
   const glyphs={白起:'杀',张飞:'吼',李白:'醉',韩信:'伏',张角:'雷'};
   const messages=new Set(['skillTag','tag','damage','money','critical']);
-  const el=id=>document.getElementById(id);
+  const el=id=>C.platform.canvas(id);
   const P=96, W=COLS*P, H=ROWS*P, tau=2*Math.PI;
   const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
   const xy=q=>({x:q.x*P,y:q.y*P});
@@ -52,7 +52,7 @@
   }
   function text(c,x,y,str,size,color,edge='',font='Zhen') {
     c.textAlign='center';c.textBaseline='middle';
-    const fam=font==='Zhen'?"Zhen, 'STKaiti', 'KaiTi', serif":font+', serif';
+    const fam=font==='Zhen'?C.platform?.font||"Zhen, 'STKaiti', 'KaiTi', serif":font+', serif';
     c.font=(font==='Zhen'?'':'bold ')+size+'px '+fam;
     if(edge){c.lineWidth=size*.135;c.strokeStyle=edge;c.strokeText(str,x,y);}
     c.fillStyle=color;c.fillText(str,x,y);
@@ -76,7 +76,7 @@
     c.lineCap='round';c.lineJoin='round';
   }
   class Scene {
-    constructor(game,reduced=matchMedia('(prefers-reduced-motion:reduce)').matches) {
+    constructor(game,reduced=C.platform.reduced?.()||false) {
       this.ground=el('residue').getContext('2d');
       this.map=el('map').getContext('2d');this.aim=el('aim').getContext('2d');this.fg=el('battle').getContext('2d');
       this._reduced=reduced;
@@ -102,9 +102,9 @@
       this.resize();
     }
     resize() {
-      const board=el('board'),box=board.getBoundingClientRect();
-      this.p=(board.offsetWidth||box.width)/COLS;
-      const scale=Math.min(2.65,this.p/P*Math.max(1.5,devicePixelRatio||1));
+      const {cell,ratio,limit}=C.platform.measure();
+      this.p=cell;
+      const scale=Math.min(limit,cell/P*Math.max(1.5,ratio));
       for(const ctx of [this.map,this.ground,this.aim,this.fg])setCanvas(ctx,scale);
       C.boardArt(this.map,this.game);this.preview(this.range);this.draw(0);
     }
@@ -245,7 +245,7 @@
       }else if(ev==='echo'){
         this.add('dashTrail',xy(p.t),.32,{pts:[xy(p.t),...p.targets.map(xy)],color:purple});
       }else if(ev==='guard'){
-        const gate=at(this.game.s.path.at(-1));
+        const gate=at(this.game.s.path[this.game.s.path.length-1]);
         if(!this.reduced)this.impact=.06;
         this.add('ring',gate,.82,{color:gold,span:148});
         this.add('skillTag',gate,1.38,{text:'虎符 · 虎贲出城',color:gold});
@@ -449,7 +449,7 @@
         if(p.formed)for (const f of p.formed) {
           this.join(f);this.bursts(this.source(f),16,gold);
         }
-      } else if(ev==='leak')this.add('tag',at(this.game.s.path.at(-1)),.92,{text:'−'+p.harm,bad:true});
+      } else if(ev==='leak')this.add('tag',at(this.game.s.path[this.game.s.path.length-1]),.92,{text:'−'+p.harm,bad:true});
     }
     drawZones(c) {
       for(const z of this.game.s.zones||[]) {
@@ -771,4 +771,4 @@
     }
   }
   Object.assign(C,{Scene});
-})(window.Changban);
+})(globalThis.Changban);

@@ -72,7 +72,7 @@
       case '岳云':case '项羽':targets=around(g,first,.91);break;
       case '韩信':case '张良':targets=list.slice(0,2);break;
       case '李牧':case '李靖':targets=line(g,first,4,2.7);pierce=true;break;
-      case '张角':case '杜牧':targets=[...bounce(g,first,3)];break;
+      case '张角':case '杜牧':targets=Array.from(bounce(g,first,3));break;
     }
     if(targets.length)g.emit('attack',{t,targets,special:factor>1.6});
     for(const m of targets){
@@ -314,7 +314,7 @@
         if(group.length>1)for(const other of group)splashed.add(other);
       }
       for(const m of splashed)hit(m,1.65);
-      feat(g.s,t,splashed.size);p.collisions=[...splashed];
+      feat(g.s,t,splashed.size);p.collisions=Array.from(splashed);
     }
   };
 

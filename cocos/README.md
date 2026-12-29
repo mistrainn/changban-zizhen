@@ -8,6 +8,8 @@
 - `sys.localStorage` 自动保存完整战局和军府档案，微信小游戏的分享和震动通过 `PlatformAdapter` 适配
 - `LegacyRules.ts` 是生成文件，浏览器规则修改后执行 `npm run sync:cocos-rules`。它是无 CommonJS 的 Cocos TypeScript 模块，不能替换成 `require/module` bundle。
 - `LegacyGameModel.ts` 是当前唯一的游戏模型入口。早期的简化模型文件已移除，避免 Creator 同时编译两套规则。
+- Cocos 模块导入使用 `./LegacyRules`，不要手动补成 `./LegacyRules.js`。Creator 3.8.8 会因此报 `ModuleNotFoundError`。
+- 用 Creator CLI 构建后，微信包会出现在 `cocos/build-cli*/wechatgame/`。3.8.8 的 CLI 可能在任务已完成后记录一次子进程 `SIGTERM`，应以日志中的 `build Task (wechatgame) Finished` 和输出目录中的 `game.js`、`assets/main/index.js` 为准。
 
 ## 打开和预览
 

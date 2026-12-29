@@ -4,16 +4,19 @@
   "private": true,
   "description": "字镇山河 · 随机无尽拼字塔防",
   "scripts": {
-    "test": "node tests/rules.test.cjs && node tests/render.cjs && node tests/demo.cjs && node tests/cocos.cjs && node tests/cocos-game.cjs && node scripts/verify-wechat-build.cjs",
+    "test": "node tests/rules.test.cjs && node tests/render.cjs && node tests/demo.cjs && node tests/cocos.cjs && node tests/cocos-game.cjs && node scripts/verify-wechat-build.cjs && node tests/mini.cjs",
     "test:cocos": "node tests/cocos.cjs && node tests/cocos-game.cjs",
-    "verify:wechat": "node scripts/verify-wechat-build.cjs",
+    "verify:wechat": "node tests/mini.cjs",
     "sync:cocos-rules": "node scripts/sync-cocos-rules.cjs",
     "soak": "node tests/soak.cjs",
     "balance": "node tests/balance.cjs",
     "preview": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "build:wechat": "node scripts/build-mini.cjs",
+    "preview:canvas": "python3 -m http.server 8080 --bind 127.0.0.1"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "wrangler": "^4.177.0"
   }
 }

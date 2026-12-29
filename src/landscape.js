@@ -5,7 +5,7 @@
   const {COLS,ROWS}=C;
   const P=96, W=COLS*P, H=ROWS*P, tau=Math.PI*2, RW=90;
   const INK='#1d2824', MOON='#f7f0d6', CINNABAR='#b43322', AZURITE='#1e5f74', GOLD='#d49a38', GREEN='#236b58', SILK='#d5c297';
-  const FONT="Zhen, 'STKaiti', 'KaiTi', serif";
+  const FONT=C.platform?.font||"Zhen, 'STKaiti', 'KaiTi', serif";
   const rgba=(rgb,a)=>'rgba('+rgb+','+a+')';
 
   /* 三种战场：纸色、山色、路色、岸线。rule/ridge 为 rgb 前缀。 */
@@ -53,8 +53,8 @@
     for(let j=Math.max(0,from);j<path.length;j++){const a=at(path[j]);j===Math.max(0,from)?x.moveTo(a.x,a.y):x.lineTo(a.x,a.y);}
   }
   function layer(c) {
-    const cv=document.createElement('canvas');cv.width=c.canvas.width;cv.height=c.canvas.height;
-    const x=cv.getContext('2d');x.setTransform(c.getTransform());x.lineCap='round';x.lineJoin='round';
+    const cv=C.platform.canvas();cv.width=c.canvas.width;cv.height=c.canvas.height;
+    const x=cv.getContext('2d');x.setTransform(cv.width/W,0,0,cv.height/H,0,0);x.lineCap='round';x.lineJoin='round';
     return {cv,x};
   }
 
@@ -414,4 +414,4 @@
     }
     c.restore();
   };
-})(window.Changban);
+})(globalThis.Changban);

@@ -120,7 +120,7 @@
         }
       }
     }
-    return [...edges.values()];
+    return Array.from(edges.values());
   }
   function evaluate(towers,byCell,slots,path,state={},terms={}) {
     const {ground=[],frozen=[],field}=state;
@@ -128,7 +128,7 @@
     for(const t of towers) {
       t.disabled=!!(frozen[t.left]||frozen[t.right]);
       t.bonds=[];t.hubs=[];t.camp=1;t.mult=1;t.vsBoss=field==='虎牢关'?1.25:1;
-      t.ground=[...new Set([ground[t.left],ground[t.right]].filter(Boolean))];
+      t.ground=Array.from(new Set([ground[t.left],ground[t.right]].filter(Boolean)));
       if(terms.join&&t.ground.some(k=>k==='high'||k==='focus')){
         t.ground=['high','focus'];t.royal='榫卯';
       }

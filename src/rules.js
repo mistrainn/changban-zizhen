@@ -136,6 +136,7 @@
       this.s=validate(state)?state:fresh(seed,profile);
       // 兼容上个版本的在途战局。只给缺少新字段的旧档补一次虎符。
       this.s.court??=C.newCourt();
+      this.s.court.revive??=false;
       if(!this.s.war){this.s.war={};if(this.s.phase==='fight')this.s.trackedFrom=this.s.time;}
       if(profile&&!this.s.run)C.embark(this.s,profile,true);
       this.terms=C.termsFor(this.s);
@@ -218,11 +219,11 @@
       const pool=this.random()<.22+.1*phase?['张','李','岳','飞','云','白','羽','信','牧']:glyphs;
       return C.pickLetter(pool,picks,()=>this.random());
     }
-    recruit() {
+    recruit(free=false) {
       const s=this.s;
       if(!this.active)return '本局已结束';
-      if(s.food<this.cost)return '桃子不足，击破敌军可获得补给';
-      const price=this.cost;
+      if(!free&&s.food<this.cost)return '桃子不足，击破敌军可获得补给';
+      const price=free?0:this.cost;
       let tools=Number(s.slots[STASH]?.k===TOOL);
       const cards=[],twoStar=.27*ramp(s.time,150,480);
       for(let i=0;i<PACK;i++) {

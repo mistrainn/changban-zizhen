@@ -43,12 +43,13 @@
   }
   const GUARD_TIME=3.6;
   function newCourt(){
-    return {ruler:'han',aid:0,used:false,line:null,routed:0};
+    return {ruler:'han',aid:0,used:false,line:null,routed:0,revive:false};
   }
   function validCourt(c,last){
     const count=n=>Number.isSafeInteger(n)&&n>=0;
     return !!c&&typeof c.ruler==='string'&&has(rulers,c.ruler)&&count(c.aid)&&count(c.routed)&&
-      typeof c.used==='boolean'&&(c.used||c.routed===0)&&
+      typeof c.used==='boolean'&&(c.revive===undefined||typeof c.revive==='boolean')&&
+      (c.used||c.routed===0||c.revive)&&
       (c.line===null||c.used&&Number.isFinite(c.line)&&c.line>0&&c.line<=last);
   }
   const reliefPerLife=(price,ruler='han',rank=1)=>Math.ceil(price/(ruler==='han'?3:4))+(rank>=4?2:0);
@@ -64,7 +65,7 @@
       if(!s.life)return false;
       const harm=Math.min(s.life,foes[m.k].harm);
       if(harm===s.life&&!c.used&&game.terms.guard){
-        c.used=true;c.line=last;
+        c.used=true;c.revive=false;c.line=last;
         routed.push(m);
         game.emit('guard',{});
         return false;

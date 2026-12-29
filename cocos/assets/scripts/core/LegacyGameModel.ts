@@ -1,7 +1,6 @@
-// Keep the extension explicit so Creator 3.8's asset bundler resolves the
-// generated ESM JavaScript file instead of searching only for a TypeScript
-// module.
-import Changban from './LegacyRules.js';
+// Cocos Creator 3.8 按资源扩展名解析模块。LegacyRules 是 TypeScript 资源，
+// 导入时保留资源名即可，手动补 .js 会触发 ModuleNotFoundError。
+import Changban from './LegacyRules';
 
 export type Phase = 'setup' | 'fight' | 'ended';
 export type CardKind = 'soldier' | 'letter' | 'tool' | 'hero';
@@ -19,7 +18,8 @@ export interface Enemy {
     type: string;
     hp: number;
     maxHp: number;
-    lane: number;
+    x: number;
+    y: number;
     distance: number;
     reward: number;
 }
@@ -40,6 +40,7 @@ export interface MilitarySummary {
     field: string;
     fieldLevel: number;
     slots: number;
+    slotPrice: number | null;
     pure: boolean;
     heroes: number;
     bonds: number;
@@ -83,12 +84,20 @@ export class GameModel {
     public readonly profile: any;
     private listeners: Array<(event: GameEvent) => void> = [];
 
-    public constructor(seed = Date.now(), save?: FullGameSave) {
+    public constructor(seed = Date.now(), save?: { profile: any; state?: any }) {
         this.seed = save?.state?.seed ?? (seed >>> 0 || 1);
         this.profile = save?.profile && Changban.validProfile(save.profile)
             ? save.profile
             : Changban.newProfile();
         this.game = new Changban.Game(this.seed, (type: string, raw: any) => this.handleEvent(type, raw), save?.state ?? null, this.profile);
+    }
+
+    public nextGame(): GameModel {
+        return new GameModel(Date.now(), { profile: this.profile });
+    }
+
+    public get tacticName(): string {
+        return this.game.terms.tactic.name;
     }
 
     public on(listener: (event: GameEvent) => void): void {
@@ -155,7 +164,8 @@ export class GameModel {
             type: mob.k,
             hp: mob.hp,
             maxHp: mob.max,
-            lane: Math.max(0, Math.min(GRID_ROWS - 1, Math.round(mob.y ?? 0))),
+            x: mob.x,
+            y: mob.y,
             distance: mob.d,
             reward: Changban.foes[mob.k]?.drop ?? 0,
         }));
@@ -199,6 +209,7 @@ export class GameModel {
             field: plan.field || '随机战场',
             fieldLevel: plan.field ? p.fields[plan.field] : 0,
             slots: p.slots,
+            slotPrice: Changban.priceFor(p, 'slots', ''),
             pure: plan.pure,
             heroes: Object.keys(p.book.heroes).length,
             bonds: Object.keys(p.book.bonds).length,
@@ -288,7 +299,8 @@ export class GameModel {
             type: mob.k,
             hp: mob.hp,
             maxHp: mob.max,
-            lane: Math.max(0, Math.min(GRID_ROWS - 1, Math.round(mob.y ?? 0))),
+            x: mob.x,
+            y: mob.y,
             distance: mob.d,
             reward: Changban.foes[mob.k]?.drop ?? 0,
         } : undefined;

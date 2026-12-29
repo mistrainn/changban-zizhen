@@ -14,3 +14,10 @@ demo.html
 demo.js
 demo.css
 demo-art.css
+dist/
+scripts/
+cocos/
+assets/mini/
+config/
+web/
+资料/

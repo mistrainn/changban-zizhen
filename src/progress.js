@@ -93,7 +93,7 @@
     for(const u of cards)if(u&&glyphs.includes(u.k)&&!seen.includes(u.k))seen.push(u.k);
   }
   function seenGlyphs(p,s){
-    const known=new Set([...(p.seen||[]),...Object.keys(p.book.heroes).join(''),...(s?.run?.seen||[])]);
+    const known=new Set([...(p.seen||[]),...Array.from(Object.keys(p.book.heroes).join('')),...(s?.run?.seen||[])]);
     for(const u of s?.slots||[])if(u&&glyphs.includes(u.k))known.add(u.k);
     return known;
   }
@@ -177,7 +177,7 @@
     const bill=estimate(p,s),start=mastery(p),up=[],unlocked=[];
     const {log,trials:ids}=s.run,seconds=Math.floor(s.time+1e-7);
     const number=p.history.push(s.seed);
-    p.seen=[...seenGlyphs(p,s)];
+    p.seen=Array.from(seenGlyphs(p,s));
     for(const [name,kills] of entries(log.heroes)){
       const hero=p.book.heroes[name]??={first:number,games:0,kills:0};
       const prev=rank(hero);

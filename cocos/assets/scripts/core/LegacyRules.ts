@@ -218,7 +218,7 @@
       '慢锤溅射。王城每缺一点体力，全部伤害 +25%。力拔山兮造成 4 倍伤害，掀飞 2.5 格，落地互撞引发二次溅射。')
   };
   const basics=Object.keys(soldiers), frontline=basics.filter(k=>!soldiers[k].support), names=Object.keys(heroes);
-  const glyphs=[...new Set(names.join(''))];
+  const glyphs=Array.from(new Set(names.join('')));
   const partners=Object.fromEntries(glyphs.map(k=>[k,names.filter(n=>n.includes(k))]));
 
   // 护甲 a 抵消 a/(100+a) 的物理伤害。韧性按比例缩短眩晕、减速与击退。
@@ -375,7 +375,7 @@
         }
       }
     }
-    return [...edges.values()];
+    return Array.from(edges.values());
   }
   function evaluate(towers,byCell,slots,path,state={},terms={}) {
     const {ground=[],frozen=[],field}=state;
@@ -383,7 +383,7 @@
     for(const t of towers) {
       t.disabled=!!(frozen[t.left]||frozen[t.right]);
       t.bonds=[];t.hubs=[];t.camp=1;t.mult=1;t.vsBoss=field==='虎牢关'?1.25:1;
-      t.ground=[...new Set([ground[t.left],ground[t.right]].filter(Boolean))];
+      t.ground=Array.from(new Set([ground[t.left],ground[t.right]].filter(Boolean)));
       if(terms.join&&t.ground.some(k=>k==='high'||k==='focus')){
         t.ground=['high','focus'];t.royal='榫卯';
       }
@@ -845,7 +845,7 @@
     for(const u of cards)if(u&&glyphs.includes(u.k)&&!seen.includes(u.k))seen.push(u.k);
   }
   function seenGlyphs(p,s){
-    const known=new Set([...(p.seen||[]),...Object.keys(p.book.heroes).join(''),...(s?.run?.seen||[])]);
+    const known=new Set([...(p.seen||[]),...Array.from(Object.keys(p.book.heroes).join('')),...(s?.run?.seen||[])]);
     for(const u of s?.slots||[])if(u&&glyphs.includes(u.k))known.add(u.k);
     return known;
   }
@@ -929,7 +929,7 @@
     const bill=estimate(p,s),start=mastery(p),up=[],unlocked=[];
     const {log,trials:ids}=s.run,seconds=Math.floor(s.time+1e-7);
     const number=p.history.push(s.seed);
-    p.seen=[...seenGlyphs(p,s)];
+    p.seen=Array.from(seenGlyphs(p,s));
     for(const [name,kills] of entries(log.heroes)){
       const hero=p.book.heroes[name]??={first:number,games:0,kills:0};
       const prev=rank(hero);
@@ -1161,7 +1161,7 @@
       case '岳云':case '项羽':targets=around(g,first,.91);break;
       case '韩信':case '张良':targets=list.slice(0,2);break;
       case '李牧':case '李靖':targets=line(g,first,4,2.7);pierce=true;break;
-      case '张角':case '杜牧':targets=[...bounce(g,first,3)];break;
+      case '张角':case '杜牧':targets=Array.from(bounce(g,first,3));break;
     }
     if(targets.length)g.emit('attack',{t,targets,special:factor>1.6});
     for(const m of targets){
@@ -1403,7 +1403,7 @@
         if(group.length>1)for(const other of group)splashed.add(other);
       }
       for(const m of splashed)hit(m,1.65);
-      feat(g.s,t,splashed.size);p.collisions=[...splashed];
+      feat(g.s,t,splashed.size);p.collisions=Array.from(splashed);
     }
   };
 

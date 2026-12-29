@@ -58,7 +58,7 @@
       '慢锤溅射。王城每缺一点体力，全部伤害 +25%。力拔山兮造成 4 倍伤害，掀飞 2.5 格，落地互撞引发二次溅射。')
   };
   const basics=Object.keys(soldiers), frontline=basics.filter(k=>!soldiers[k].support), names=Object.keys(heroes);
-  const glyphs=[...new Set(names.join(''))];
+  const glyphs=Array.from(new Set(names.join('')));
   const partners=Object.fromEntries(glyphs.map(k=>[k,names.filter(n=>n.includes(k))]));
 
   // 护甲 a 抵消 a/(100+a) 的物理伤害。韧性按比例缩短眩晕、减速与击退。

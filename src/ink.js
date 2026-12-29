@@ -211,7 +211,7 @@
     d = Math.max(0, (u - 0.4) / 0.6); // 化墨
     c.save();
     c.fillStyle = c.strokeStyle = color; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = '192px Zhen, STKaiti, KaiTi, serif';
+    c.font = '192px '+(C.platform?.font||'Zhen, STKaiti, KaiTi, serif');
     for (i = 0; i < 12; i++) { // 飞墨：尾朝圆心的小泪滴
       a = h(sd, i) * TAU; r = 96 * (0.35 + 1.15 * f) * (0.6 + 0.7 * h(sd, i + 20)); s = (2 + 6 * h(sd, i + 40)) * (1 - 0.6 * u);
       c.globalAlpha = A * 0.6 * (1 - u * u) * Math.min(1, u * 8);
@@ -230,4 +230,4 @@
   }
 
   C.ink = { brush: brush, ring: ring, particle: particle, stain: stain, glyph: glyph };
-})(window.Changban);
+})(globalThis.Changban);

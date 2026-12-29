@@ -32,9 +32,18 @@ assert.equal(settings.general.orientation.portrait, true);
 assert.equal(gameTemplate.deviceOrientation, 'portrait');
 assert.equal(projectTemplate.compileType, 'game');
 assert.equal(Object.hasOwn(projectTemplate, 'appid'), false, 'AppID must be supplied in Creator build panel');
-assert.equal(scene[2]._children.some((child) => child.__id__ === 5), true, 'scene must retain a camera');
+const resolve = (ref) => scene[ref?.__id__];
+const canvas = scene.find((item) => item.__type__ === 'cc.Canvas');
+const canvasNode = resolve(canvas?.node);
+const camera = resolve(canvas?._cameraComponent);
+assert.ok(canvas?._enabled && canvasNode?._active, 'scene must have an active Canvas');
+assert.ok(camera?.__type__ === 'cc.Camera' && camera._enabled, 'Canvas needs an enabled camera');
+assert.ok(canvasNode._children.some((ref) => resolve(ref) === resolve(camera.node) && resolve(ref)?._active),
+  'Canvas camera node must be active and attached');
+assert.ok(camera._visibility & canvasNode._layer, 'Canvas layer must be visible to the UI camera');
 const customScriptComponent = scene.find((item) => item.__type__ === '9b3f5kXT59Lh58YayCw2MIB');
-assert.ok(customScriptComponent, 'scene must reference ChangbanMain script');
+assert.ok(customScriptComponent?._enabled && resolve(customScriptComponent.node) === canvasNode &&
+  canvasNode._components.some((ref) => resolve(ref) === customScriptComponent), 'ChangbanMain must run on Canvas');
 assert.match(customScriptComponent.__type__, /^[0-9a-zA-Z+/]{22,23}$/);
 
 const generatedGame = deepMerge({ deviceOrientation: 'landscape', networkTimeout: {} }, gameTemplate);
@@ -55,6 +64,8 @@ const legacyRules = fs.readFileSync(path.join(root, 'cocos/assets/scripts/core/L
 assert.equal(legacyRules.includes('require('), false, 'Cocos rules module must not contain CommonJS require');
 assert.equal(legacyRules.includes('module.exports'), false, 'Cocos rules module must not contain CommonJS module.exports');
 assert.equal(fs.existsSync(path.join(root, 'cocos/assets/scripts/core/LegacyRules.js')), false, 'stale CommonJS rules bundle must be removed');
+const legacyModel = fs.readFileSync(path.join(root, 'cocos/assets/scripts/core/LegacyGameModel.ts'), 'utf8');
+assert.equal(legacyModel.includes("from './LegacyRules.js'"), false, 'Cocos import must not force a .js extension for a TypeScript asset');
 fs.unlinkSync(bundleOut);
 console.log('通过 · 微信模板、portrait 配置、场景相机和完整 bundle 构建前检查');
 

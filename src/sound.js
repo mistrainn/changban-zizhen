@@ -69,13 +69,13 @@
       this.tone(hz*2.41,hz*2.38,level*.27,.23);
     }
     play(action,p={}) {
-      if(!this.on||!this.volume||!this.ctx||this.ctx.state!=='running')return;
+      if(!this.on||!this.volume||!this.ctx||this.ctx.state!=='running'&&!this.ctx.startRendering)return;
       if(action==='kill'&&p.m.k==='将')action='victory';
       if(action==='skill'&&p.t.awake)action='special';
       const t=this.ctx.currentTime;
       // 按真实时间限流。五倍速下也保留预警的独立发声窗口。
       if(t<this.hushUntil&&['attack','skill','kill','special','critical'].includes(action))return;
-      if(t-(this.last[action]??-1)<(quietTime[action]??.06))return;
+      if(t-(this.last[action]??-Infinity)<(quietTime[action]??.06))return;
       this.last[action]=t;
       if(['warning','formation','boss','lost','tactic','victory','guard','urgent'].includes(action))this.hushUntil=t+.32;
       switch(action){
@@ -126,4 +126,4 @@
     }
   }
   C.Effects=Effects;
-})(window.Changban);
+})(globalThis.Changban);

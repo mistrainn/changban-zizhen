@@ -1,5 +1,47 @@
 # 字镇山河部署
 
+## 纯 Canvas 微信小游戏
+
+`feat/wechat-canvas` 分支增加了独立的 Canvas 2D 入口 [`canvas.html`](canvas.html) 和微信小游戏构建脚本。规则、战斗演出和水墨沙盘继续复用 `src/`，棋盘 HUD、军府页面、触摸输入、存档、生命周期和广告适配位于 `src/platform.js`、`src/canvas/` 与 `src/ads.js`。
+
+本地浏览器预览可以运行
+
+```sh
+npm run preview:canvas
+```
+
+微信小游戏工程生成到 `dist/wechat/`
+
+```sh
+npm run build:wechat
+```
+
+默认读取 [`config/wechat.test.json`](config/wechat.test.json)，生成测试号预览配置。测试号文件不包含广告位，正式广告配置只从未纳入版本库的 `config/wechat.release.json` 或环境变量读取。
+
+正式构建时使用独立配置文件，并启用发布校验
+
+```sh
+cp config/wechat.release.example.json config/wechat.release.json
+# 编辑 config/wechat.release.json，填写正式 AppID 和广告位
+WX_RELEASE=1 WX_CONFIG_FILE=config/wechat.release.json \
+npm run build:wechat
+```
+
+也可以不落盘，直接传入正式参数
+
+```sh
+WX_RELEASE=1 WX_APPID=wx1234567890abcdef \
+WX_REWARDED_ID=adunit-xxxxxxxxxxxxxxxx \
+WX_INTERSTITIAL_ID=adunit-yyyyyyyyyyyyyyyy \
+npm run build:wechat
+```
+
+`dist/wechat/` 可直接导入微信开发者工具的小游戏项目。正式发布前还需要在微信后台完成类目、隐私、广告和版本审核配置。没有广告位时，广告入口自动关闭，纯净无尽始终不请求广告。
+
+激励视频入口分为三组。虎符用尽失守后，每局可续命一次，恢复 2 点体力并重新获得一次虎贲。战斗中每局可分别使用一次免费换五张或空位领铲子，以及一次刷新战法冷却。军府的未解锁国君显示免费试驾入口，完整观看后以一级国君出征一局，不会改变永久解锁状态。
+
+构建会把 `assets/brush.woff2` 子集化为 `assets/mini/brush.ttf`，并使用离线导出的本地 MP3 音效。重新生成字体和音效需要运行 `scripts/mini-font.py` 与 `scripts/mini-audio.cjs`，普通构建不依赖这两个生成步骤。
+
 ## Cocos Creator 2D 重写
 
 `feat/cocos-creator-2d` 分支新增了独立的 Cocos Creator 2D 工程，目录为 [`cocos/`](cocos/)。它使用 TypeScript 规则层、动态 2D 沙盘和平台适配器，首版已包含拖放布阵、升星、自动战斗、落石、击破奖励与本地存档。使用 Cocos Creator 3.8.x 打开 `cocos/` 即可运行 `assets/main.scene`，微信小游戏构建说明见 [`cocos/README.md`](cocos/README.md)。
@@ -53,9 +95,9 @@ node tests/soak.cjs 48 820 > /tmp/shanhe.jsonl
 
 若浏览器限制 `file://` 下的本地脚本，可在仓库根目录执行 `python3 -m http.server`，再打开 `http://127.0.0.1:8000/demo.html`。演示页仍然只加载本地文件，不需要网络。
 
-## 发布与回退
+## Web 发布与回退
 
-- `v1.0.0` 标记扩展前的生产提交，`v1.1.0`、`v1.2.0` 与 `v1.3.0` 标记各自的生产合并提交。发布前同步更新 `package.json`、`package-lock.json`、首页版本和静态资源的 `?v=`，运行 `npm test` 后将 `main` 和版本标签一起推送。
-- 上线后打开生产域名，在「设置与存档」核对版本号。`v1.3.0` 改名为「字镇山河」，沿用 `v1.1.0` 和 `v1.2.0` 的本地存档及原 Cloudflare 项目名。首次从 `v1.0.0` 升级会读取旧档副本，回退至 `v1.0.0` 只能继续旧版的进度。回退前建议导出存档。
-- `v1.4.0` 首次运行会读取旧战局，军府和新战局改为同一份浏览器存档。上线时沿用原域名。跨域名或换设备前在「设置与存档」中导出全档，迁移后选择「恢复整份档案」。回退到 `v1.3.0` 只会读取保留的旧进度。
-- 需要紧急回退时，可在 Cloudflare Workers 部署记录中恢复上一版。若要从仓库撤回 `v1.3.0` 的合并，在干净且已同步的 `main` 上执行 `git revert -m 1 v1.3.0`，测试后推送 `main`。保留原有标签和提交历史。
+1. 发布前在待发布分支同步更新 `package.json`、`package-lock.json`、首页版本和静态资源的 `?v=`，运行 `npm test`。
+2. 合并到 `main` 后，给发布提交打版本标签，推送 `main` 和该标签。在 Cloudflare 核对部署提交，并在生产站「设置与存档」核对版本。
+3. 回退或迁移前先导出整份档案。旧版可能只能读取升级前的进度。跨域名或换设备时，在兼容版本中选择「恢复整份档案」。
+4. 紧急回退时，在 Cloudflare 部署记录中恢复最近验证通过的版本。再核对对应的 Git 提交，在修复分支撤销有问题的改动，测试通过后合并，避免下次部署重新引入问题。

@@ -160,7 +160,7 @@
     "_priority": 0,
     "_visibility": 41943040,
     "_clearFlags": 7,
-    "_clearColor": {
+    "_color": {
       "__type__": "cc.Color",
       "r": 11,
       "g": 38,

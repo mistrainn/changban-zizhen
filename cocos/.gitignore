@@ -2,6 +2,7 @@ temp/
 library/
 local/
 build/
+build-cli*/
 profiles/
 .creator/
 !profiles/project/

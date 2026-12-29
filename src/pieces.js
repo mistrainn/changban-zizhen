@@ -7,7 +7,7 @@
   const INK='#1d2824', XUAN='#e8dbb8', SILK='#d5c297', ZHU='#b43322', QING='#1e5f74', JIN='#d49a38',
         HUA='#236b58', JIANG='#6c3b7a', YUE='#f7f0d6',
         IRON='#2c2b2a', OCHRE='#8c3a26', JADE='#1f6f68', DRED='#5a1711', FROST='#9fd0da', BURNT='#151b19';
-  const FONT="Zhen, 'STKaiti', 'KaiTi', serif";
+  const FONT=C.platform?.font||"Zhen, 'STKaiti', 'KaiTi', serif";
   const STILL={t:0,reduced:true,damaged:null,game:null};
   const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
   const hash=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s);};
@@ -509,4 +509,4 @@
       c.restore();
     }
   };
-})(typeof window!=='undefined'?window:globalThis);
+})(globalThis);
