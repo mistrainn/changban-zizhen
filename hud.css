@@ -87,7 +87,7 @@ nav button svg{width:53%;height:53%}
 #march{grid-area:2/1/3/-1;display:flex;align-items:center;gap:.65em;align-self:stretch;min-width:0;
   border:1px solid #b5965866;border-radius:5px;background:#0a211ccd;padding:0 .8em;
   color:#ebd7a8;white-space:nowrap;font-size:.96em;font-variant-numeric:tabular-nums}
-#squadHint{font-weight:600;color:#f4d38f}
+#squadHint{font-weight:600;color:#f4d38f;overflow:hidden;text-overflow:ellipsis}
 #march.urgent{background:#712d1b;border-color:#d99758}
 #march.urgent #squadHint{color:#fff1c3}
 #undo,#tactic{min-height:0}
@@ -131,6 +131,7 @@ nav button svg{width:53%;height:53%}
   border-color:#f5d597;box-shadow:inset 0 0 0 2px #aa7839,0 2px #604222;gap:.41em}
 #quickVerb{font:normal 1.42em/1 var(--brush)}
 #quickGo svg{width:.74em;height:.9em}
+#quickGo.absorb svg{transform:rotate(180deg)}
 #quickPlace{font-size:.92em;font-variant-numeric:tabular-nums}
 
 /* 下区兵牌架。第六格独占一列，铜条在独立的空列中，不参与落点判定。 */
@@ -178,7 +179,7 @@ nav button svg{width:53%;height:53%}
 #primary.red{background:linear-gradient(165deg,#c85536,#a52d20 74%,#902517);--low:#641e14;--line:#efab6466}
 #primary{overflow:hidden}
 #primary i{display:none}
-#primary.charging{background:linear-gradient(#335451,#1a3734);color:#f1e4bf;--line:#b798627d;--low:#112621;border-color:#836643}
+#primary.waiting,#primary.charging{background:linear-gradient(#335451,#1a3734);color:#f1e4bf;--line:#b798627d;--low:#112621;border-color:#836643}
 #primary.charging i{display:block;pointer-events:none;position:absolute;inset:0;z-index:-1;transform-origin:left;
   background:linear-gradient(100deg,#9b753449,#dca34257);border-right:1px solid #e8bc68;
   box-shadow:inset 0 -4px #f2c36e;transform:scaleX(var(--charge,0))}

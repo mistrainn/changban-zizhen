@@ -91,13 +91,14 @@ module.exports=test=>{
     close(C.attackRate(t),1.05);
     const hp=a.hp;cast();close(hp-a.hp,t.damage*7*1.45);
     assert.equal(last().targets.length,7);close(C.attackRate(t),1.5);
-    s.mobs=[];repeat(153,()=>g.tick());assert.equal(t.clock.dragon,10);
+    // 隔离出兵时钟，保证 2.55 秒内没有下一队进入射程重置龙胆。
+    s.mobs=[];repeat(153,()=>g.fight(STEP));assert.equal(t.clock.dragon,8);
   });
   test('常胜将军的七枪覆盖整条路，敌军离场后也保留十层龙胆',()=>{
     const {s,g,t,mob}=field('赵云',true);
     const m=mob(24);t.clock.skill=0;g.fight(STEP);
     close(m.max-m.hp,t.damage*.96*7);
-    s.mobs=[];repeat(302,()=>g.tick());assert.equal(t.clock.dragon,10);
+    s.mobs=[];repeat(302,()=>g.fight(STEP));assert.equal(t.clock.dragon,10);
   });
   test('李广按直线距离增伤，贯日箭能命中射程以外的延长线，不能命中偏离直线的敌人',()=>{
     const {g,t,mob,strike,cast,last}=field('李广',false,null,2);

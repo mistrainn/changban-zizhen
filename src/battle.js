@@ -120,9 +120,13 @@
       if(!alive(m))return false;
       const s=this.s,isBoss=m.k==='将',before=m.hp+m.shield,hadShield=m.shield>0;
       const key=t?.k||owner||'战法',row=tally(s,key);
-      const absorbed=Math.min(m.shield,amount);
-      m.shield-=absorbed;
-      m.hp=Math.max(0,m.hp-(amount-absorbed));
+      // 先比较总耐久。带小数护盾时先加再减会让足额伤害留下极小的正生命。
+      if(amount>=before){m.hp=m.shield=0;}
+      else{
+        const absorbed=Math.min(m.shield,amount);
+        m.shield-=absorbed;
+        m.hp=Math.max(0,m.hp-(amount-absorbed));
+      }
       if(t?.k==='白起'&&t.awake&&m.hp/m.max<=(isBoss?.2:.4)){
         execute=execute||m.hp>0;
         m.hp=0;m.shield=0;
@@ -177,7 +181,9 @@
       if(!extra)c.wait=t.cd;
       c.strikes++;
       if(t.hero){C.heroStrike(this,t,list);return;}
-      const first=(d.style==='charge'&&list.find(m=>m.k==='疾'))||list[0];
+      // 同一帧里骑兵可能已将原本的先头敌军击退，弓兵始终瞄准此刻离城最近者。
+      const first=d.style==='execute'?list.reduce((a,b)=>a.d>=b.d?a:b):
+        (d.style==='charge'&&list.find(m=>m.k==='疾'))||list[0];
       const line=(n,r)=>[first,...s.mobs.filter(m=>m!==first&&alive(m)&&Math.abs(m.d-first.d)<r)].slice(0,n);
       let targets=[first],mult=1;
       if(d.style==='whirl')targets=s.mobs.filter(m=>alive(m)&&inside(first,m,c.strikes%3?1.15:1.6));

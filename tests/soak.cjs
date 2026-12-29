@@ -34,6 +34,13 @@ function trial(seed,profile){
       g.emit=(ev,p)=>{
         emit(ev,p);
         events[ev]=(events[ev]||0)+1;
+        if(ev==='tactic'&&p.field==='虎牢关'){
+          const front=p.targets.filter(m=>m.k!=='将').sort((a,b)=>b.d-a.d).slice(0,7);
+          assert.ok(front.every(m=>m.hp===0&&m.shield===0),'落石遗漏前排 '+seed+' 波 '+state.wave);
+        }
+        if(ev==='attack'&&p.t.k==='弓'){
+          assert.ok(g.targets(p.t).every(m=>m.d<=p.targets[0].d),'弓兵遗漏前锋 '+seed+' 波 '+state.wave);
+        }
         const key=ev+'/'+(p.t?.k??p.m?.k??p.boss?.boss??'')+'/'+!!p.t?.awake;
         if(seen.has(key))return;
         seen.add(key);

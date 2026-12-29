@@ -14,7 +14,7 @@
   ];
   const draw={button:'recruit',title:'补充兵营',action:'花 20 桃，点「换五张」',why:'击破敌军赚桃子。换牌越来越贵，先用好手牌。'};
   const chain={from:93,to:26,card:'起',title:'竖排连营',aim:'「白」下方的新格',why:'上姓下名也成将。两将共用一个「白」。'};
-  const march={button:'primary',title:'守住城门',action:'点「迎敌」，守住第一波',why:'整备不限时。迎敌后可调阵，破波领桃再整备。'};
+  const march={button:'primary',title:'守住城门',action:'点「开战」，守住第一波',why:'破波后自动迎敌。选牌或拖牌时，休整倒计时会等你。'};
   const wait={button:'speed',title:'战法蓄力',action:'武将自动出招，可点 3× 加速',why:'迎敌不停表。拖牌自动缓时，松手恢复倍速。'};
   const cast={button:'primary',title:'释放战法',action:'点「落石」清敌',why:'落石击溃最前的 7 名普通敌人。错过也能自动破波。'};
   const pages=['book','rulers','fields','picks','trials','home'];

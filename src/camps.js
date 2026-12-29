@@ -238,9 +238,8 @@
   }
   function useTactic(game) {
     const s=game.s,def=game.terms.tactic;
-    if(s.phase!=='fight'||s.tactic>0)return false;
+    if(!game.canCast)return false;
     const targets=s.mobs.filter(m=>m.hp>0);
-    if(!targets.length)return false;
     s.tactic=def.cd;
     if(s.field==='官渡'){
       for(const m of targets)game.burn(m,4,m.max*(m.k==='将'?.14:.75)/4,true);
@@ -252,6 +251,8 @@
       }
       game.refreshField();
     }else{
+      // 行军排序后还会有击退和聚拢，落石要看按下时的里程。
+      targets.sort((a,b)=>b.d-a.d);
       let left=7;
       for(const m of targets){
         if(m.k==='将')game.damageByLife(m,m.max*.18);

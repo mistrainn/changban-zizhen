@@ -113,9 +113,11 @@
     return [1,2,3].includes(speed)?speed:1;
   }
   // 整备时预告的下一波不计入战绩。拖长同一波不会改变牌池、韧性或战法伤害。
+  // 按刚破掉的波次取时长，续档和实时破波使用同一规则。
+  const breathSeconds=cleared=>cleared>0&&!regular(cleared)?6:4;
   const clearedWaves=s=>Math.max(0,s.wave-1);
   const veteran=wave=>Math.min(1,Math.max(0,((wave-1)*32-720)/600));
-  const api={prepareWave,validWave,resumeWaves,wavePlan,waveScale,battleRate,clearedWaves,veteran};
+  const api={prepareWave,validWave,resumeWaves,wavePlan,waveScale,battleRate,breathSeconds,clearedWaves,veteran};
   if(common)module.exports=api;
   else Object.assign(root.Changban,api);
 })(globalThis);

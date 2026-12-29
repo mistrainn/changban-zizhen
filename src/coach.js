@@ -10,7 +10,7 @@
   const entry=`<button class="learn-entry" data-do="lessons">${symbol('book')}<b>新手教程</b><span>布阵与军府</span>${symbol('next')}</button>`;
   const intro=`${rule}
     <p class="intro-goal">敌军正向阿斗进军。在弯道旁布兵，把相邻的字拼成名将，守住城门。</p>
-    <p class="small">整备不限时，点「迎敌」后连续作战。清完一波领桃，再从容布阵。</p>
+    <p class="small">首波点「开战」，之后破波领桃，自动迎敌。选牌时倒计时会等你。</p>
     <div class="dialog-actions"><button class="btn" data-do="skip-intro">跳过教程</button>
     <button class="btn green" data-focus data-do="deploy">开始布阵${symbol('next')}</button></div>
     <div class="footlinks"><button data-do="old-player">已有存档？前往导入</button></div>`;

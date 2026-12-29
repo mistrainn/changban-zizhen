@@ -147,6 +147,15 @@ test('枪兵为后续攻击破甲，骑兵拦截疾兵，弓兵收割，刀兵�
     if(key==='刀'){advance(g,1.83);assert.ok(a.burn>2&&b.burn>2);}
   }
 });
+test('同帧受击退后，弓兵跟随真实前锋，不会继续标记已落后的目标',()=>{
+  const {g,t,target}=arena('弓');
+  const old=target(),lead=target('卒',-.1);
+  g.displace(old,.24);
+  assert.ok(old.d<lead.d);
+  g.attack(t,g.targets(t));
+  assert.equal(old.hp,old.max);assert.equal(old.mark,0);
+  assert.ok(lead.hp<lead.max);assert.equal(lead.mark,2);
+});
 test('每个技能都由独立倒计时触发。检查蓄力、异能和真实伤害或增益',()=>{
   for(const name of C.names){
     const events=[];

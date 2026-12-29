@@ -185,6 +185,7 @@
       return this.s.mobs.find(m=>m.hp>0&&m.prep>0&&m.cells.length);
     }
     bossDef(m){return bosses[m.boss];}
+    get canCast(){return this.s.phase==='fight'&&!this.s.tactic&&this.s.mobs.some(alive);}
     useTactic(){
       const cast=C.useTactic(this);
       if(cast&&this.pendingRefresh){this.pendingRefresh=false;this.refreshField();}
@@ -378,7 +379,8 @@
       for(let j=0;j<SIZE;j++){
         if(locked.includes(j)||hexes[j])continue;
         const {type}=this.checkMove(i,j);
-        if(type==='move'||type==='swap')choices.push(j);
+        // 红圈牌可以明确点兵营同星牌撤离合星，但快捷条不能擅自把主力收回。
+        if(type==='move'||type==='swap'||type==='merge'&&j>=FIELD)choices.push(j);
       }
       // 优先空格，再选未成将的低星牌。已留的牌只允许手动换出。
       const score=j=>j===STASH?100:!slots[j]?0:slots[j].lv+(this.byCell[j]?.length||0)*8;
@@ -411,30 +413,36 @@
       }
       return best;
     }
-    mergeTargets(i){
+    mergeTargets(i,includeStele=false){
       const s=this.s,u=s.slots[i];
-      if(!this.active||!u||u.stele||u.lv>=MAX_STAR||u.k===TOOL)return [];
+      if(!this.active||!u||(u.stele&&!includeStele)||u.lv>=MAX_STAR||u.k===TOOL)return [];
       const locked=this.telegraph?.cells;
       const rank=j=>j>=FIELD?(j===STASH?-2:-1):this.byCell[j].length*2+Number(!!s.slots[j].stele);
       return s.slots.flatMap((v,j)=>j!==i&&mergeable(u,v)&&!s.hexes[j]&&!locked?.includes(j)?[j]:[])
         .sort((a,b)=>rank(b)-rank(a)||a-b);
     }
-    // 合星动作明确记录来源和落点。选中场上牌时，匹配的兵营牌必须吸入场上，
-    // 不能把正在出战的牌反向移回兵营。古碑也只接受外部同字同星牌。
+    // 手选与预览共用方向。普通换位、复制和开地维持原方向。只有主动点兵营撤离
+    // 红圈时才允许场上牌合回兵营。两张场上牌优先保留古碑和连着更多武将的字。
+    cardAction(i,j){
+      const {slots}=this.s;
+      if(!mergeable(slots[i],slots[j]))return {from:i,to:j};
+      const keep=slots[i].stele||!slots[j].stele&&(
+        i>=FIELD?i===STASH&&j>=FIELD:
+        !this.threatened(i)&&(j>=FIELD||this.heroCount(i)>this.heroCount(j)));
+      return {from:keep?j:i,to:keep?i:j,type:'merge'};
+    }
+    heroCount(i){return this.byCell[i]?.filter(t=>t.hero).length||0;}
     mergeActions(i){
-      const s=this.s,u=s.slots[i];
-      if(!this.active||!u||u.lv>=MAX_STAR||u.k===TOOL)return [];
-      const locked=this.telegraph?.cells;
-      const rank=j=>j>=FIELD?(j===STASH?-2:-1):this.byCell[j].length*2+Number(!!s.slots[j].stele);
-      const targets=u.stele
-        ? s.slots.flatMap((v,j)=>j!==i&&mergeable(u,v)&&!s.hexes[j]&&!locked?.includes(j)?[j]:[])
-            .sort((a,b)=>rank(b)-rank(a)||a-b)
-        : this.mergeTargets(i);
-      return targets.map(j=>{
-        if(u.stele)return {from:j,to:i,type:'merge'};
-        if(i>=FIELD&&j<FIELD)return {from:i,to:j,type:'merge'};
-        return {from:j,to:i,type:'merge'};
-      });
+      const {hexes}=this.s,locked=this.telegraph?.cells;
+      if((hexes[i]||locked?.includes(i))&&!this.threatened(i))return [];
+      const actions=this.mergeTargets(i,true).map(j=>this.cardAction(i,j)).filter(({from,to})=>
+        !(i<FIELD&&to>=FIELD)&&!locked?.includes(to)&&this.checkMove(from,to).type==='merge');
+      // 兵营起手按目标排序。场上起手先消耗普通兵营牌，再用闲牌，尽量不拆将。
+      if(i<FIELD){
+        const cost=({from})=>from===STASH?2:from>=FIELD?0:1+this.heroCount(from)*2;
+        actions.sort((a,b)=>cost(a)-cost(b));
+      }
+      return actions;
     }
     start() {
       const s=this.s;

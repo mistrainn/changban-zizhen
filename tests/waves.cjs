@@ -25,6 +25,29 @@ module.exports=test=>{
     const r=g.put(90,field);assert.equal(r.type,'merge');
     assert.equal(s.slots[field].lv,3);assert.equal(s.slots[90],null);
   });
+  test('快捷合星保留已成将的字和留位，同星闲牌与受干扰的牌不会互相误报',()=>{
+    const g=atWave(9),s=g.s;
+    s.slots.fill(null);
+    for(const [i,k] of [[15,'李'],[16,'白'],[44,'李'],[90,'李'],[95,'李']])
+      s.slots[i]=C.token(k,++s.id,2);
+    g.rebuild();
+    const check=(i,from,to)=>{
+      const action=g.mergeActions(i)[0];
+      assert.deepEqual(action,{from,to,type:'merge'});
+      const other=action.from===i?action.to:action.from;
+      assert.deepEqual(g.cardAction(i,other),action);
+      assert.deepEqual(g.probe(from,to).lost,[]);
+    };
+    check(15,90,15);check(44,90,44);check(90,90,15);
+    s.slots[90]=s.slots[95]=null;
+    check(44,44,15);check(15,44,15);
+    s.phase='fight';s.hexes[44]={skill:'blaze',left:2};
+    assert.deepEqual(g.mergeActions(44),[]);assert.deepEqual(g.mergeActions(15),[]);
+    s.slots[90]=C.token('弓',++s.id);s.slots[C.STASH]=C.token('弓',++s.id);
+    check(90,90,C.STASH);check(C.STASH,90,C.STASH);
+    assert.ok(C.validate(s));
+  });
+
   test('合星按出战、古碑、闲牌、兵营、留位排序，过滤锁格、干扰格和满星牌',()=>{
     const g=atWave(9),s=g.s;
     s.slots.fill(null);s.ground.fill('');
@@ -158,6 +181,30 @@ module.exports=test=>{
       s.time+=3;s.waveTime+=3;g.release();
       assert.ok(s.nextId>count);assert.ok(C.validate(s));
     }
+  });
+
+  test('虎牢关 3411369293 第 22 波，落石消灭带小数护盾的敌人，击破和战功只计一次',()=>{
+    const g=atWave(22,C.newProfile(),3411369293),s=g.s;
+    s.field='虎牢关';s.phase='fight';s.tactic=0;
+    const shields=[523.4639090909053,614.628227272728];
+    const victims=shields.map((shield,i)=>Object.assign(g.spawn(false,'盾',7-i),{shield}));
+    const total=victims.reduce((n,m)=>n+m.hp+m.shield,0),food=s.food;
+    assert.ok(g.canCast&&g.useTactic());
+    assert.ok(victims.every(m=>m.hp===0&&m.shield===0));
+    assert.equal(s.mobs.length,0);assert.equal(s.kills,2);assert.equal(s.war.战法.kills,2);
+    assert.equal(s.food,food+2*C.foes.盾.drop);
+    assert.ok(Math.abs(s.war.战法.damage-total)<1e-8);
+    assert.ok(!g.canCast&&!g.useTactic());assert.ok(C.validate(s));
+    assert.equal(s.kills,2);
+  });
+  test('虎牢关 3418751980 第 33 波，击退改变队列顺序后落石命中实时最靠前的七人',()=>{
+    const g=atWave(33,C.newProfile(),3418751980),s=g.s;
+    s.field='虎牢关';s.phase='fight';s.tactic=0;
+    const enemy=[29.04,27.07,16.62,16.60,16.64,16.76,16.75,16.73,16.71,15.69].map(d=>g.spawn(false,'卒',d));
+    const expected=enemy.slice().sort((a,b)=>b.d-a.d).slice(7).map(m=>m.id).sort();
+    assert.ok(g.useTactic());
+    assert.deepEqual(s.mobs.map(m=>m.id).sort(),expected);
+    assert.equal(s.kills,7);assert.ok(C.validate(s));
   });
 
   test('破波即时清干扰，战法清场后不多结桃，整备和续局不推进战斗',()=>{
