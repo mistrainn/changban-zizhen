@@ -1,5 +1,6 @@
 import { FIELD, STASH, SHADOW, TOOL, col, row } from './field.js';
 import { soldiers } from './units.js';
+import { roadTitle, terrain } from './camps.js';
 
 const $ = (id) => document.getElementById(id);
 const ART_ICONS = Object.freeze({
@@ -10,10 +11,27 @@ const ART_ICONS = Object.freeze({
   inkwell: 'assets/art/landmark-inkwell.webp',
   ruins: 'assets/art/landmark-ruins.webp',
 });
-const icon = (id, extra = '') =>
-  `<svg class="symbol${extra ? ' ' + extra : ''}"${
+const icon = (id, extra = '') => {
+  if (id === 'peach') return '<img class="symbol peach" src="assets/art/ui-peach.webp" alt="桃">';
+  return `<svg class="symbol${extra ? ' ' + extra : ''}"${
     ART_ICONS[id] ? ` data-art="${id}" style="--icon-art:url('${ART_ICONS[id]}')"` : ''
   } aria-hidden="true"><use href="#i-${id}"/></svg>`;
+};
+// 地标和路段统一用两字短名，完整说明仍由阵位详情提供。
+function landmark(kind, opened = false) {
+  const title = terrain[kind]?.title.slice(0, 2);
+  if (!title) return '';
+  const plate = `<b class="site-name" aria-hidden="true">${title}</b>`;
+  if (opened) return plate;
+  return `<span class="landmark" aria-hidden="true">${icon(kind === 'camp' ? 'ruins' : kind)}${plate}</span>`;
+}
+// 名牌、点按与详情共用同一处判定。埋在普通路格上的伏兵也能点开说明。
+export function roadLabel(game, i) {
+  const { s } = game;
+  if (s.path[game.guardStart] === i) return '缓兵';
+  if (s.landform?.[i]) return roadTitle(s, i);
+  return s.zones.some((z) => z.style === 'mine' && s.path[z.lane] === i) ? '韩信伏兵' : '';
+}
 const set = (id, text) => {
   const n = $(id);
   if (n && n.textContent !== String(text)) n.textContent = text;
@@ -65,4 +83,4 @@ function face(u, ts = []) {
   return `<span class="piece ${cls}${role ? ' hero-' + role : ''}" ${hero ? 'data-hero="' + hero.k + '" ' : ''}${tool ? '' : 'data-lv="' + u.lv + '"'} ${d ? 'style="--paint:' + d.color + '"' : ''}>${icon(art, 'watermark')}<span class="letter">${k}</span><span class="rank">${rank}</span></span>`;
 }
 
-export { $, icon, set, strTime, button, blink, placeName, face };
+export { $, icon, landmark, set, strTime, button, blink, placeName, face };

@@ -15,7 +15,7 @@ button{position:relative;display:inline-flex;align-items:center;justify-content:
 button:focus{outline:none}
 button:focus-visible{outline:2px solid #26865f;outline-offset:2px;z-index:10}
 button:not(.slot):active{transform:translateY(1px)}
-button svg,.supplies svg,#alarm svg,.symbol{width:1.4em;height:1.4em;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;flex:none}
+button svg,#alarm svg,.symbol{width:1.4em;height:1.4em;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;flex:none}
 [hidden]{display:none!important}
 h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025em;-webkit-text-stroke:.017em;rotate:-2deg;transform:skew(-5deg)}
 .brand i{writing-mode:vertical-rl;background:#ad3423;color:#fff6dc;line-height:1;font:normal calc(.223*var(--p))/1 var(--brush);border-radius:2px;padding:.08em .06em;letter-spacing:.08em;box-shadow:0 0 0 1px #faebd1,0 0 0 2px #a02c1d;rotate:5deg}
@@ -52,7 +52,6 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
 .btn.dark{--fill:#373d34;--type:#fff2d3;--low:#192d26;--line:#bfac75b8;border-color:#142c26}
 .btn svg{width:.75em;height:.75em}
 .btn small{display:flex;align-items:center;gap:.25em;font:650 .63em/1.2 Georgia;letter-spacing:0}
-.btn small svg{width:1.24em;height:1.15em}
 /* 颜色、轮廓与字形分别表示兵种、占地状态和配将关系。 */
 .slot{pointer-events:auto;position:relative;isolation:isolate;font-size:var(--p);touch-action:none;min-width:0;min-height:0}
 .slot>*{pointer-events:none}
@@ -237,24 +236,8 @@ button:focus-visible{outline-color:#f6c569}
 }
 
 /* 新阵势只用小印、阵线和颜色，给棋子、路径和瞄准圈留出空间。 */
-.piece.shadow{--paint:#554793;--face:#d6cff1;border-color:#5b437f}
 /* 地形未开时显示舆图符号，开启后由地格底座承载。 */
 .slot[data-ground]:not([data-ground=""]) .earth{display:none}
-.landmark{position:absolute;display:grid;place-items:center;width:100%;height:100%;color:#754638;pointer-events:none;mix-blend-mode:multiply;opacity:.72}
-.landmark svg{position:absolute;top:2%;width:82%;height:78%;fill:none;stroke:currentColor;stroke-width:2.5;
-  filter:grayscale(.92) sepia(.48) hue-rotate(315deg) saturate(.72) contrast(1.12) drop-shadow(0 .02em .018em #694a273a);opacity:.62}
-.landmark:has(svg[data-art]){mix-blend-mode:normal;opacity:.92}
-.landmark svg[data-art]{background:var(--icon-art) center/contain no-repeat;filter:drop-shadow(0 .025em .022em #3b2b1f44);opacity:1}
-.landmark svg[data-art] use{display:none}
-.landmark b{position:absolute;bottom:4%;min-width:1.2em;border-radius:.18em;
-  background:rgba(242,229,198,.66);box-shadow:0 0 0 1px currentColor;font:.295em/1.03 var(--brush);padding:.03em .09em}
-.slot[data-ground=high] .landmark,.slot[data-ground=focus] .landmark,
-.slot[data-ground=chest] .landmark,.slot[data-ground=camp] .landmark,
-.slot[data-ground=inkwell] .landmark{color:#754638}
-.slot[data-ground=focus] .landmark svg{filter:grayscale(.92) sepia(.38) hue-rotate(315deg) saturate(.65) contrast(1.14) drop-shadow(0 .02em .018em #694a273a)}
-/* 未开地标只保留朱墨线描，挖开后再由实体底座恢复色彩和厚度。 */
-.defs :where(#i-rock,#i-chest,#i-high,#i-focus,#i-inkwell,#i-ruins) :is(path,g,circle,rect,ellipse){
-  fill:none!important;stroke:currentColor!important;color:#754638}
 .ink-mark,.high-mark{position:absolute;top:-5%;left:-5%;z-index:2;padding:.06em .12em;
   border-radius:21%;font:normal clamp(8px,.24em,14px)/1 var(--brush)}
 .ink-mark{color:#ebf8ed;background:#20404c;box-shadow:0 0 0 1px #d6e2b8}
@@ -268,19 +251,7 @@ button:focus-visible{outline-color:#f6c569}
   background:radial-gradient(ellipse at 48% 46%,#112228 42%,#24444d 62%,#49686e 76%,#243a40 84%);
   box-shadow:inset 0 1px 0 rgba(214,234,228,.45),inset 0 0 0 .045em #21373e,inset 0 0 0 .075em #b2c9c2,0 .045em .05em #1d1b1894}
 #land .slot.opened[data-ground=inkwell]:not(.joined) .piece{inset:6% 9% 13%}
-#land .slot.opened[data-ground=inkwell] .pad:after{content:"墨";width:auto;height:auto;clip-path:none;color:#d6ece5;background:none;
-  text-shadow:0 1px 2px #0f2025;font:.42em/1 var(--brush);opacity:0}
-#land .slot.opened[data-ground=high] .pad:after{content:"高";width:auto;height:auto;clip-path:none;color:#3b4d3e;background:none;
-  text-shadow:0 1px 0 rgba(255,248,224,.7);font:.4em/1 var(--brush);opacity:0}
-#land .slot.opened[data-ground=inkwell]:not(:has(.piece)) .pad:after,
-#land .slot.opened[data-ground=high]:not(:has(.piece)) .pad:after,
-#land .slot.opened:is(.picked,.target,.pressing)[data-ground=inkwell] .pad:after,
-#land .slot.opened:is(.picked,.target,.pressing)[data-ground=high] .pad:after{opacity:.9}
 .slot.diggable:has(.landmark) .dig{display:none}
-.slot[data-ground=focus] .landmark b,.slot[data-ground=high] .landmark b{background:rgba(242,229,198,.66)}
-.slot[data-ground=rock]{background:#876e3b15}
-.slot[data-ground=focus]:not(.opened) .landmark svg{animation:lotus 3.4s ease-in-out infinite}
-@keyframes lotus{50%{translate:0 -.025em;filter:drop-shadow(0 0 .07em #73cad8) brightness(1.13)}}
 .slot.supported .piece:before{border-color:#39388d;opacity:1;border-style:dashed}
 .slot.divine .piece:where([data-lv="1"],[data-lv="2"]){box-shadow:0 0 0 .03em #e8ac2e,0 0 .2em #ffffc0,inset 0 .01em .13em #fffcc6}
 .slot.blessed .word.awake:before{border-color:#9f1d0c;opacity:.82}
@@ -297,31 +268,19 @@ button:focus-visible{outline-color:#f6c569}
 body.quiet *,body.quiet *:before,body.quiet *:after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:0s!important}
 
 /* 宫门与虎符共用路线终点，血格始终朝向玩家。 */
-#capital{position:absolute;width:10%;height:calc(100% / 9);z-index:5;flex-direction:column;font-size:var(--p);touch-action:none;isolation:isolate}
-#capital>*{pointer-events:none}
-#capital .capital-art{position:absolute;inset:-27% -35% -17%;width:170%;height:144%;z-index:-1;object-fit:contain;filter:drop-shadow(.07em .11em .044em #221b16b0)}
-#capital .palace{position:absolute;inset:0;width:100%;height:100%;z-index:-1;filter:drop-shadow(0 .017em .012em #452e1d70)}
-#capital .palace{z-index:-2;opacity:.28}
-#capital.long-name b{font-size:.27em;top:46%;white-space:nowrap}
-#capital b{position:absolute;top:42%;font:normal .353em/1 var(--brush);color:#fff5c4;letter-spacing:-.04em;text-shadow:0 1px #142921}
-#hearts{display:flex;position:absolute;inset:79% 7% auto;height:14%;border-radius:.03em;background:#292016;gap:.023em;padding:.018em;box-shadow:0 0 0 .011em #e6c789}
-#hearts i{flex:1;min-width:0;border-radius:.017em}
-#hearts i.hp{background:linear-gradient(#ffa181,#ff4d38 61%,#cd3321)}
-#hearts i.empty{background:#584636}
+#capital{font-size:var(--p);touch-action:none}
 #capital .crest{transform-origin:50% 23%;animation:tally 3.1s ease-in-out infinite}
-#capital.used .crest{filter:grayscale(1);opacity:.48;animation:none}
-#capital.peril .palace,#capital.critical .palace{filter:drop-shadow(0 0 .045em #bb230c)}
+#capital.peril .capital-art,#capital.critical .capital-art{filter:drop-shadow(0 0 .045em #bb230c)}
 #capital.critical #hearts{animation:lifeWarn 1.18s ease-in-out infinite}
 #capital.struck{animation:gateHit .46s ease-out}
-#capital.marching .palace{filter:drop-shadow(0 0 .085em #ffb606)}
 @keyframes tally{0%,68%,100%{filter:none}80%{filter:brightness(1.52) drop-shadow(0 0 2px #ffd584);transform:scale(1.12)}}
 @keyframes lifeWarn{50%{box-shadow:0 0 0 .032em #ad2e1a,0 0 .16em #ff4d28}}
 @keyframes gateHit{24%{filter:brightness(1.65);translate:-.045em .04em}48%{translate:.04em -.02em}}
 #aid{position:fixed;pointer-events:none;z-index:13;translate:-50% -50%;display:flex;align-items:center;gap:3px;color:#fff4ae;font:700 18px Georgia;background:#402a1aeb;padding:3px 7px 3px 3px;border:1px solid #ffc970;border-radius:24px}
-#aid svg{width:1.25em;height:1.25em}
+#aid .peach{width:1.25em;height:1.25em}
 #aid.flying{animation:tribute 1.08s cubic-bezier(.36,.06,.36,1) both}
 @keyframes tribute{0%{opacity:0;scale:.72}14%{scale:1.14;opacity:1}40%{scale:1;transform:translateY(-12px)}88%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.62)}}
-.btn small svg{width:1.38em;height:1.38em}
+.btn small :is(svg,.peach){width:1.38em;height:1.38em}
 .court-state,.bonuses{display:flex;align-items:center;gap:.5em;flex-wrap:wrap;margin:.65em 0}
 .court-state{justify-content:space-evenly;padding:.85em .25em;background:#e6c8864d;border-block:1px solid #b69b58a1;color:#83301c}
 .court-state b,.bonuses span,.roster .pair b{display:inline-flex;align-items:center;gap:.27em;font-weight:650}
@@ -439,6 +398,6 @@ body:not(.quiet) #bench .writ-mark{animation:stamp-in .35s ease-out both}
   padding:0 .12em .03em;border-radius:.22em;box-shadow:0 0 0 1px var(--hex-edge);color:#fff6cd;background:#49152c}
 #links .bond.disrupted{display:none}
 .hex small:empty,#land .slot:has(.hex small:not(:empty)) .rank{display:none}
-#capital.peril .palace{animation:peril .78s ease-in-out infinite}
+#capital.peril .capital-art{animation:peril .78s ease-in-out infinite}
 @keyframes peril{50%{filter:drop-shadow(0 0 .15em #ff3216) brightness(1.24)}}
 .in-danger .piece{animation:danger-pulse .56s ease-in-out infinite alternate}@keyframes danger-pulse{to{filter:brightness(1.35) drop-shadow(0 0 .22em #ff5738)}}

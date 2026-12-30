@@ -1,20 +1,17 @@
 import * as plaque from './src/plaque.js';
-import { Game, token } from './src/rules.js';
+import { Game, newProfile, token } from './src/rules.js';
+import { landmark } from './src/ui.js';
 import { Scene } from './src/render.js';
-import { bosses } from './src/units.js';
-import { col, pathAt, row, stepRandom } from './src/field.js';
-import { generate } from './src/camps.js';
+import { bossPortrait } from './src/pieces.js';
+import { renderCapital } from './src/emblems.js';
+import { bosses, heroes, soldiers } from './src/units.js';
+import { defend } from './src/court.js';
+import { col, pathAt, row, SHADOW, stepRandom } from './src/field.js';
+import { battlefields, generate } from './src/camps.js';
+import { onArtReady } from './src/art.js';
 
 const $ = (id) => document.getElementById(id);
-const palette = {
-  朱砂: '#b43322',
-  石青: '#1e5f74',
-  金: '#d49a38',
-  花青: '#236b58',
-  紫: '#6c3b7a',
-  月白: '#f7f0d6',
-  墨: '#1d2824',
-};
+const palette = { 朱砂: '#b43322', 花青: '#236b58', 月白: '#f7f0d6' };
 let scene = null,
   game = null,
   clock = 0,
@@ -23,8 +20,31 @@ let scene = null,
   last = null,
   meters = [],
   acts = [],
+  bossChoice = null,
   march = null,
   index = 0;
+
+function bossCards() {
+  const root = $('demoBosses');
+  bosses.forEach((def, id) => {
+    const button = document.createElement('button');
+    const image = document.createElement('canvas');
+    image.width = 288;
+    image.height = 240;
+    button.type = 'button';
+    button.setAttribute('aria-label', def.name + ' · ' + def.tag);
+    button.addEventListener('click', () => {
+      // 同一幕横向比较敌将。斩将之后换人则回到出场画面。
+      const target = game.s.mobs.some((m) => m.k === '将') ? index : 0;
+      bossChoice = id;
+      build($('field').value);
+      if (target) stepTo(target);
+    });
+    button.append(image);
+    root.append(button);
+    bossPortrait(image, id);
+  });
+}
 
 function cards() {
   const root = $('demoCards');
@@ -53,24 +73,29 @@ function cards() {
 function canvasEvent(name, p) {
   if (scene) scene.event(name, p, true);
 }
-function fakeTower(k, style, color, x, y) {
-  return {
-    k,
-    awake: true,
-    x,
-    y,
-    left: 0,
-    right: 1,
-    hubs: [],
-    range: 2.4,
-    def: { style, skillName: k + ' · 演示', color, support: false },
-    clock: { rapid: 0, drunk: 0 },
-  };
+function previewHero(k, x, y, awake = true) {
+  const def = heroes[k];
+  return { k, x, y, awake, def, range: def.range };
+}
+function showSkill(t, targets, extra = {}) {
+  const { skillName, skillStyle } = t.def;
+  canvasEvent('skill', { t, targets, skillName, skillStyle, ...extra });
 }
 function build(field) {
   stop();
   scene?.destroy();
-  game = new Game(572291, () => {});
+  // 用独立的三级阿斗展示缓兵路段，无需读取玩家的军府和存档。
+  const profile = newProfile();
+  profile.rulers.han = 3;
+  game = new Game(
+    572291,
+    (event, p) => {
+      if (event === 'rout' || event === 'bossSkill') canvasEvent(event, p);
+      if (event === 'guardEnd') renderCapital(game);
+    },
+    null,
+    profile
+  );
   // 演示镜头与牌位固定，不随正式局的战场选路变化。
   const path = [
     3, 13, 23, 33, 32, 42, 41, 51, 50, 60, 70, 71, 72, 82, 83, 84, 85, 86, 87, 88, 89, 79, 69, 59, 49, 48, 38,
@@ -82,35 +107,52 @@ function build(field) {
   game.road = new Set(path);
   game.s.path = path;
   game.s.open.fill(false);
-  for (const i of [a, b, 12, 17, 39, 46, 55, 56, 65, 68]) game.s.open[i] = true;
+  const squares = [a, b, 12, 14, 17, 39, 46, 55, 56, 63, 65, 68];
+  for (const i of squares) game.s.open[i] = true;
   Object.assign(
     game.s,
     generate(game.s, () => stepRandom(rng, 'v'), field)
   );
   game.s.phase = 'fight';
   game.s.mobs = [];
-  game.s.bossId = bosses.findIndex((b) => b.skill === (field === '八卦阵' ? 'sima' : 'blaze'));
+  const defaultBoss = { 官渡: '陆逊', 八卦阵: '司马懿', 虎牢关: '吕布' };
+  game.s.bossId = bossChoice ?? bosses.findIndex((b) => b.name === defaultBoss[field]);
+  const enemy = bosses[game.s.bossId];
+  $('bossSkill').textContent = enemy.name + ' · ' + enemy.tag;
+  Array.from($('demoBosses').children).forEach((button, i) => {
+    button.setAttribute('aria-pressed', String(i === game.s.bossId));
+  });
   if (field === '虎牢关' && !game.s.landform.includes('slope')) {
     game.s.landform[6] = game.s.landform[7] = 'slope';
+  }
+  // 演示的伏兵固定在左下转角，官渡火油挪到同一条路的下段。
+  if (game.s.landform[71] === 'oil') {
+    game.s.landform[71] = game.s.landform[72] = '';
+    game.s.landform[84] = game.s.landform[85] = 'oil';
   }
   game.s.slots.fill(null);
   game.s.slots[a] = token('白', ++game.s.id, 7);
   game.s.slots[b] = token('起', ++game.s.id, 7);
   // 固定地图中部留出一组混合材质的折角连营，复用正式局的阵型和绘制逻辑。
-  game.s.ground[18] = 'rock';
-  game.s.ground[64] = '';
+  const sites = { 18: 'rock', 20: 'high', 29: 'chest', 52: 'focus', 67: 'inkwell', 74: 'camp' };
+  game.s.ground.fill('');
+  Object.assign(game.s.ground, sites);
   game.s.ground[68] = 'high';
   game.s.slots[12] = { ...token('李', ++game.s.id, 2), stele: true };
   for (const [i, k, lv] of [
+    [14, '索', 2],
+    [17, '刀', 1],
     [46, '赵', 4],
     [55, '岳', 5],
     [56, '云', 2],
+    [63, SHADOW, 3],
     [65, '飞', 3],
     [68, '弓', 4],
   ]) {
     game.s.slots[i] = token(k, ++game.s.id, lv);
   }
   game.rebuild();
+  renderCapital(game);
   const t = game.towers.find((u) => u.k === '白起'),
     plan = plaque.layout(game);
   const land = $('land'),
@@ -119,24 +161,29 @@ function build(field) {
   links.replaceChildren();
   plaque.mount($('mounts'), plan);
   const pair = [];
-  for (const i of [a, b, 46, 55, 56, 65, 68, 17, 39, 12]) {
+  for (const i of [...squares, ...Object.keys(sites).map(Number)]) {
     const slot = document.createElement('span'),
       u = game.s.slots[i],
       ground = game.s.ground[i];
-    slot.className = 'slot opened' + (u?.stele ? ' stele' : '');
+    slot.className = (game.s.open[i] ? 'slot opened' : 'slot locked') + (u?.stele ? ' stele' : '');
     slot.dataset.ground = ground || '';
     slot.style.gridArea = row(i) + 1 + ' / ' + (col(i) + 1);
     plaque.decorate(slot, i, plan);
-    slot.innerHTML = ground ? '<span class="terrain-base ' + ground + '"></span>' : '';
+    if (ground)
+      slot.innerHTML = game.s.open[i]
+        ? '<span class="terrain-base ' + ground + '"></span>'
+        : landmark(ground);
     if (u) {
       const tile = document.createElement('span');
-      tile.className = 'piece ' + (u.stele ? 'word' : u.k === '弓' ? 'basic' : 'word awake');
+      const kind = u.stele ? 'word' : u.k === SHADOW ? 'shadow' : soldiers[u.k] ? 'basic' : 'word awake';
+      tile.className = 'piece ' + kind;
+      if (soldiers[u.k]) tile.style.setProperty('--paint', soldiers[u.k].color);
       tile.dataset.lv = u.lv;
       tile.innerHTML =
         '<span class="letter">' +
         u.k +
         '</span><span class="rank">' +
-        (u.stele ? '碑' : '★') +
+        (u.stele ? '碑' : u.k === SHADOW ? '' : '★') +
         u.lv +
         '</span>';
       slot.append(tile);
@@ -153,7 +200,7 @@ function build(field) {
     hammer = game.towers.find((t) => t.k === '岳云');
   const starts = [4, 7, 8.6, 10];
   const foes = ['卒', '疾', '盾', '医'].map((k, i) => game.spawn(false, k, starts[i]));
-  // 演示沿固定路线穿过左下转角，疾兵踏阵后停下，供后续招式瞄准。
+  // 疾兵踏阵后再走一格，让开地上的伏兵残印。
   const trap = { style: 'mine', lane: 11, ...pathAt(path, 11), r: 1.55 };
   game.s.zones.push(trap);
   const stops = [7.8, trap.lane, 12.8, 14.8];
@@ -161,154 +208,160 @@ function build(field) {
     const progress = Math.min(1, clock / 3);
     foes.forEach((m, i) => {
       m.d = starts[i] + (stops[i] - starts[i]) * progress;
+      if (m.k === '疾' && clock > 3) m.d += Math.min(1, (clock - 3) / 0.48);
       Object.assign(m, pathAt(path, m.d));
     });
+    if (clock >= 3.48) march = null;
   };
-  const boss = game.spawn(true);
-  boss.d = 17;
-  Object.assign(boss, pathAt(game.s.path, boss.d));
+  const boss = game.spawn(true, null, 25);
   scene = new Scene(game, low);
   clock = 0;
   index = 0;
   const [a1, a2, a3, a4] = foes;
-  const fly = fakeTower('赵云', 'dash', palette.石青, 4.5, 4.5);
-  const roar = fakeTower('张飞', 'roar', palette.朱砂, 4.5, 4.5);
-  const thunder = fakeTower('张角', 'thunder', palette.紫, 4.5, 4.5);
-  const poem = fakeTower('李白', 'poem', palette.石青, 4.5, 4.5);
+  const fly = previewHero('赵云', 4.5, 4.5);
+  const roar = previewHero('张飞', 4.5, 4.5);
+  const thunder = previewHero('张角', 4.5, 4.5);
+  const poem = previewHero('李白', 4.5, 4.5);
+  const guan = previewHero('关羽', 3.5, 6.5, false);
+  const guang = previewHero('李广', 1.5, 2.5);
+  const xiang = previewHero('项羽', 2.5, 6.5);
+  const mu = previewHero('李牧', 5.5, 5.5, false);
+  const du = previewHero('杜甫', 4.5, 2.5);
   function defeat(m, gain) {
     canvasEvent('kill', { m, gain, cut: true, source: '白起' });
     game.s.mobs = game.s.mobs.filter((v) => v !== m);
   }
+  // 触发时间、选幕名称、动作、单步时停在出招后的第几秒。
   acts = [
     [
       0,
+      '首次觉醒',
       () => {
-        canvasEvent('formation', { group: [], newBonds: [], awakened: [t] });
+        canvasEvent('formation', { group: [], newBonds: [], awakened: [t], firstAwakening: true });
         if (!low) {
           for (const n of meters) n.classList.add('stamping');
           for (const slot of pair) slot.classList.add('welding');
         }
       },
     ],
-    [0.45, () => canvasEvent('merge', { a, b, formed: [] })],
-    [0.75, () => canvasEvent('attack', { t: fly, targets: [a1, a2, a3], special: true })],
+    [
+      0.45,
+      '三将连营',
+      () => {
+        canvasEvent('merge', { a, b, formed: [] });
+        const group = game.towers.filter((u) => u.hero && u !== t);
+        canvasEvent('formation', { group, newBonds: [], awakened: [] });
+      },
+      0.16,
+    ],
+    [0.75, '枪芒', () => canvasEvent('attack', { t: fly, targets: [a1, a2, a3], special: true })],
     [
       1.05,
-      () =>
-        canvasEvent('skill', {
-          t: fly,
-          targets: [a1, a2, a3, a4],
-          skillName: '七进七出',
-          skillStyle: 'dash',
-          points: [a1, a2, a3, a4].map((m) => ({ x: m.x, y: m.y })),
-          ordered: false,
-        }),
+      fly.def.skillName,
+      () => showSkill(fly, foes, { points: foes.map(({ x, y }) => ({ x, y })) }),
+      0.15,
     ],
-    [
-      1.65,
-      () => canvasEvent('skill', { t: poem, targets: [a1, a2], skillName: '青莲剑歌', skillStyle: 'poem' }),
-    ],
-    [2.0, () => canvasEvent('swordWave', { t: poem, first: a1, targets: [a1, a2, a3, a4] })],
-    [
-      2.35,
-      () =>
-        canvasEvent('skill', {
-          t: thunder,
-          targets: [a1, a2, a3, a4, boss],
-          punished: boss,
-          skillName: '天公雷法',
-          skillStyle: 'thunder',
-        }),
-    ],
+    [1.65, '李白饮酒', () => showSkill(poem, [a1, a2])],
+    [2, poem.def.skillName, () => canvasEvent('swordWave', { t: poem, first: a1, targets: foes }), 0.2],
+    [2.35, thunder.def.skillName, () => showSkill(thunder, [...foes, boss], { punished: boss }), 0.2],
     [
       2.75,
+      '破盾',
       () => {
         a3.shield = 0;
         canvasEvent('shieldBreak', { m: a3 });
       },
     ],
     [
-      3.0,
+      3,
+      '伏兵',
       () => {
-        march = null;
         game.s.zones = [];
         canvasEvent('mine', { z: trap });
       },
     ],
-    [
-      3.3,
-      () =>
-        canvasEvent('skill', {
-          t: roar,
-          targets: [a1, a2],
-          center: { x: a2.x, y: a2.y },
-          from: [a1, a2],
-          r: 1.5,
-          skillName: '当阳断桥',
-          skillStyle: 'roar',
-        }),
-    ],
+    [3.3, roar.def.skillName, () => showSkill(roar, [a1, a2], { center: a2, from: [a1, a2], r: 1.5 })],
     [
       3.8,
+      '敌将预警',
       () => {
-        game.windUp(boss, bosses[boss.boss]);
+        // 固定镜头里的四名小兵在对侧，给一统六合留两名随行部下。
+        if (enemy.skill === 'qin') {
+          game.spawn(false, '卒', boss.d - 2.2);
+          game.spawn(false, '疾', boss.d + 1.9);
+          boss.hp = Math.round(boss.max * 0.7);
+        }
+        game.windUp(boss, enemy);
         canvasEvent('warning', { boss });
       },
     ],
     [
       4.15,
+      enemy.tag,
       () => {
-        const cells = boss.cells;
-        boss.prep = 0;
-        boss.cells = [];
-        const { skill, tag } = bosses[boss.boss];
-        canvasEvent('bossSkill', { boss, skill, name: tag, cells, hitCells: cells });
+        game.triggerBossSkill(boss, boss.prep);
+        game.s.mobs = game.s.mobs.filter((mob) => mob.hp > 0);
       },
-    ],
-    [4.55, () => canvasEvent('tactic', { targets: [a1, a2, a3, boss], field })],
-    [5.25, () => canvasEvent('attack', { t: archer, targets: [boss] })],
-    [
-      5.7,
-      () =>
-        canvasEvent('skill', {
-          t: hammer,
-          targets: [boss],
-          center: boss,
-          skillName: '金锤破阵',
-          skillStyle: 'hammer',
-        }),
+      0.17,
     ],
     [
-      6.3,
-      () =>
-        canvasEvent('skill', {
-          t: fakeTower('李广', 'arrow', palette.金, 1.5, 2.5),
-          targets: [a1],
-          target: a1,
-          skillName: '百步穿杨',
-          skillStyle: 'volley',
-        }),
+      4.55,
+      battlefields[field].name,
+      () => canvasEvent('tactic', { targets: [a1, a2, a3, boss], field }),
+      0.26,
     ],
+    [5.25, '弓兵射箭', () => canvasEvent('attack', { t: archer, targets: [boss] }), 0.17],
+    [5.7, hammer.def.skillName, () => showSkill(hammer, [boss], { center: boss }), 0.18],
+    [6.3, guang.def.skillName, () => showSkill(guang, [a1], { target: a1 }), 0.17],
     [
       6.95,
+      xiang.def.skillName,
       () => {
         const from = [{ x: a4.x, y: a4.y }];
         game.displace(a4, 2.5, 1);
-        canvasEvent('skill', {
-          t: fakeTower('项羽', 'smash', palette.朱砂, 2.5, 6.5),
-          targets: [a4],
-          from,
-          collisions: [],
-          skillName: '力拔山兮',
-          skillStyle: 'quake',
-        });
+        showSkill(xiang, [a4], { from, collisions: [] });
       },
     ],
-    [7.55, () => canvasEvent('critical', { m: a1, damage: 1888 })],
-    [8, () => defeat(a1, 2)],
-    [8.45, () => defeat(boss, 18)],
-    [8.8, () => canvasEvent('guard', {})],
+    [7.55, '会心', () => canvasEvent('critical', { m: a1, damage: 1888 })],
+    [8, '白起斩杀得桃', () => defeat(a1, 2), 0.21],
+    [8.45, '斩将', () => defeat(boss, 18), 0.16],
+    [8.72, '刀光', () => canvasEvent('attack', { t: guan, targets: [a3] })],
+    [8.93, guan.def.skillName, () => showSkill(guan, [a2, a3]), 0.22],
+    [
+      9.43,
+      mu.def.skillName,
+      () => {
+        const zone = { style: 'rain', x: a3.x, y: a3.y, r: 1.8, ttl: 4 };
+        game.s.zones.push(zone);
+        showSkill(mu, [a2, a3], { zone });
+      },
+      0.17,
+    ],
+    [
+      9.99,
+      du.def.skillName,
+      () =>
+        showSkill(
+          du,
+          game.towers.filter((u) => u.hero)
+        ),
+      0.23,
+    ],
+    [
+      10.72,
+      '虎贲出城',
+      () => {
+        game.s.court.used = true;
+        game.s.court.line = path.length - 1;
+        renderCapital(game);
+        canvasEvent('guard', {});
+      },
+      1.83,
+    ],
   ];
+  const select = $('act');
+  select.replaceChildren(new Option('战场全貌', '0'));
+  acts.forEach(([, name], i) => select.add(new Option(i + 1 + ' · ' + name, String(i + 1))));
   updateState('已载入 · ' + field + ' · 点击播放');
 }
 function updateState(text) {
@@ -317,7 +370,8 @@ function updateState(text) {
 function fire() {
   march?.();
   while (index < acts.length && acts[index][0] <= clock) {
-    acts[index++][1]();
+    acts[index++][2]();
+    $('act').value = String(index);
     meters.forEach((node, i) => node.style.setProperty('--fill', Math.min(100, (index + 2 * i) * 6) + '%'));
     updateState(index + ' / ' + acts.length + ' · ' + $('field').value);
   }
@@ -327,13 +381,27 @@ function stop() {
   raf = null;
   last = null;
 }
+function advance(dt) {
+  if (game.s.court.line !== null) defend(game, dt);
+  // 演示只推进阵法的展示时间，不结算伤害。
+  for (const z of game.s.zones) {
+    if (z.style === 'rain') {
+      z.ttl -= dt;
+      if (z.ttl <= 0) game.s.zones = game.s.zones.filter((item) => item !== z);
+    }
+  }
+  scene.draw(dt);
+}
+function complete() {
+  return index === acts.length && game.s.court.line === null && !scene.needsClear;
+}
 function render(now) {
   const dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000);
   last = now;
   clock += dt;
   fire();
-  scene.draw(dt);
-  if (index === acts.length && !scene.needsClear) {
+  advance(dt);
+  if (complete()) {
     stop();
     updateState('已完成 · ' + index + ' / ' + acts.length + ' · ' + $('field').value);
     return;
@@ -342,7 +410,7 @@ function render(now) {
 }
 function play() {
   if (raf !== null) return;
-  if (index === acts.length && !scene.needsClear) build($('field').value);
+  if (complete()) build($('field').value);
   updateState('播放中 · ' + $('field').value);
   raf = requestAnimationFrame(render);
 }
@@ -357,23 +425,35 @@ $('pause').addEventListener('click', () => {
   stop();
   updateState('已暂停 · ' + $('field').value);
 });
-$('step').addEventListener('click', () => {
+function stepTo(target) {
   stop();
-  if (index === acts.length) build($('field').value);
-  // 分段推进，避免直接跳过落石、金锤着地和留下裂纹的那一帧。
-  const next = acts[index][0];
-  for (let remaining = next - clock; remaining > 0; remaining -= 0.08) {
-    scene.draw(Math.min(0.08, remaining));
+  if (target <= index) build($('field').value);
+  if (!target) return;
+  while (index < target) {
+    const next = acts[index][0];
+    // 跳转时仍按时间顺序触发行军、击破等事件，保持后续播放连贯。
+    for (let remaining = next - clock; remaining > 0; remaining -= 0.08) {
+      advance(Math.min(0.08, remaining));
+    }
+    clock = next;
+    fire();
   }
-  clock = next;
-  fire();
-  scene.draw(0.08);
-  clock += 0.08;
+  const hold = acts[index - 1][3] ?? 0.08;
+  advance(hold);
+  clock += hold;
   march?.();
   scene.draw(0);
-  updateState('单步 · ' + index + ' / ' + acts.length);
+  updateState('单步 · ' + index + ' / ' + acts.length + ' · ' + acts[index - 1][1]);
+}
+$('step').addEventListener('click', () => stepTo((index % acts.length) + 1));
+$('act').addEventListener('change', (e) => stepTo(Number(e.target.value)));
+$('field').addEventListener('change', (e) => {
+  bossChoice = null;
+  build(e.target.value);
 });
-$('field').addEventListener('change', (e) => build(e.target.value));
+$('bossSkill').addEventListener('click', () =>
+  stepTo(acts.findIndex(([, name]) => name === bosses[game.s.bossId].tag) + 1)
+);
 $('motion').addEventListener('click', () => {
   low = !low;
   motion();
@@ -390,10 +470,16 @@ if (tilt) {
   setTilt(Number(tilt.value) || 14);
 }
 window.addEventListener('resize', () => scene.resize());
-// 演示在第一幕静止等候，图片加载完成后补画一次兵身和伏兵。
+// 切换到八卦阵后若立刻选中定军，迟到的贴图也能替换暂停帧中的手绘阵纹。
+onArtReady((name) => {
+  if (name === 'formation' && scene && raf === null && scene.fx.some((f) => f.type === 'sigil'))
+    scene.draw(0);
+});
+// 首屏载入期间也可选幕。图片和字体就绪后补画当前暂停帧。
 window.addEventListener('load', () => {
-  if (raf === null && index === 0) scene.draw(0);
+  if (raf === null) scene.draw(0);
 });
 cards();
+bossCards();
 motion();
 build($('field').value);

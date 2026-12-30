@@ -102,8 +102,8 @@ body.demo {
 
 /* 控制栏：古籍木牌；按钮选中态为朱砂印 */
 .demo-controls {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0,1fr));
   align-items: center;
   gap: 0.5rem;
   padding: 0.625rem;
@@ -115,11 +115,20 @@ body.demo {
     #1d2824;
   box-shadow: inset 0 0 0 3px rgba(29, 40, 36, 0.6), 0 0.5rem 1.25rem rgba(0, 0, 0, 0.4);
 }
+.demo-controls button { grid-column: span 2; }
+.demo-controls label { display:flex; align-items:center; gap:.5rem; grid-column:span 3; font-size:.875rem }
+.demo-controls label.demo-tilt { grid-column:span 4; justify-content:center }
+.demo-controls select { min-width:0; flex:auto }
+.demo-controls #play { background-color:#236b58; border-color:#c5b078 }
+@media (max-width:31rem) {
+  .demo-controls label { grid-column:span 6 }
+  .demo-controls button { padding-inline:.2rem }
+}
 .demo-controls button,
 .demo-controls select {
   box-sizing: border-box;
   min-height: 2.75rem;
-  padding: 0.5rem 0.875rem;
+  padding: 0.5rem 0.35rem;
   font: inherit;
   font-size: 0.875rem;
   letter-spacing: 0.1em;

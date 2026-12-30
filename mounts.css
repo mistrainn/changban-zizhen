@@ -102,7 +102,6 @@
 #land .slot.opened[data-ground=high]:not(.joined) .piece,
 #land .slot.opened[data-ground=focus]:not(.joined) .piece{inset:6% 9% 13%}
 #land .slot.top-row.stele:not(.joined) .piece{top:0}
-#land .slot.top-row[data-ground=rock] .landmark svg{top:-8%;height:110%}
 .terrain-base.focus{inset:0 1% 1%;clip-path:polygon(24% 0,76% 0,100% 22%,100% 78%,76% 100%,24% 100%,0 78%,0 22%);
   background:linear-gradient(90deg,#93aa9d,#496963 24% 76%,#334b4d)}
 .terrain-base.focus:before{content:'';position:absolute;inset:0 0 8%;clip-path:inherit;
@@ -118,13 +117,75 @@
 #land .joined .terrain-base{clip-path:inset(92% 2% -4% 2%)}
 #land .joined .terrain-base.focus{clip-path:polygon(8% 90%,92% 90%,76% 100%,24% 100%)}
 #land .joined.join-b .terrain-base{display:none}
-#land .slot[data-ground=rock]{background:none}
-#land .slot[data-ground=rock] .landmark svg{top:-26%;width:112%;height:130%;transform-origin:center 86%;transform:perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.45));filter:grayscale(.9) sepia(.42) hue-rotate(315deg) saturate(.68) contrast(1.12) drop-shadow(.095em .145em .042em #2e281f8c)}
 #land .slot.stele:not(.joined) .piece{inset:-14% 13% 14% 9%;transform-origin:center 90%;transform:perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.38));filter:drop-shadow(.048em .02em #354e4d) drop-shadow(.09em .14em .055em #261d1678)}
 #land .stele:not(.joined):before{content:'';position:absolute;inset:78% 4% 9%;border-radius:10%;
   background:linear-gradient(#b0baa5,#7a8d83 46%,#485550 47%);box-shadow:0 .048em #233635,.055em .087em .035em #241b1475}
-#capital .palace{inset:-17% 0 auto;height:117%;transform-origin:center 90%;transform:perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.42));filter:drop-shadow(.07em .11em .044em #221b16b0)}
-#capital.top-row .palace{inset:-4% 0 auto;height:104%}
+/* 城楼沿棋盘边缘向内收，城门正下方保留国君与体力。 */
+#capital {
+  --axis: 50%;
+  position: absolute;
+  isolation: isolate;
+  z-index: 5;
+  width: 10%;
+  height: calc(100% / 9);
+}
+#capital.west { --axis: 62%; }
+#capital.east { --axis: 38%; }
+#capital > * { position: absolute; pointer-events: none; box-sizing: border-box; }
+#capital .capital-art {
+  left: var(--axis);
+  top: -49%;
+  translate: -50% 0;
+  width: 144%;
+  height: 144%;
+  object-fit: contain;
+  transform-origin: center 78%;
+  transform: perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.42));
+  filter: contrast(1.12) saturate(1.12) drop-shadow(.035em .05em .026em #221b167a);
+}
+#capital.top-row .capital-art { top: -26%; height: 128%; }
+#capital .crest {
+  top: -10%;
+  left: calc(var(--axis) + 22%);
+  width: 34%;
+  height: 34%;
+  stroke: none;
+  fill: none;
+}
+#capital.top-row .crest { top: 1%; }
+#capital.west .crest { left: 3%; }
+#capital.used .crest { filter: grayscale(1); opacity: .48; animation: none; }
+#capital.marching .capital-art { filter: drop-shadow(0 0 .085em #ffb606); }
+#capital #sovereign {
+  top: 60%;
+  left: var(--axis);
+  translate: -50% 0;
+  padding: .06em .27em .08em;
+  color: #fff1bf;
+  background: linear-gradient(#254a40, #172e29);
+  box-shadow: 0 0 0 1px #c39854, 0 .1em .14em #261a13a1;
+  border-radius: .13em;
+  font: normal .29em/1 var(--brush, Zhen, serif);
+  white-space: nowrap;
+}
+#capital.long-name #sovereign { font-size: .275em; padding-inline: .19em; }
+#hearts {
+  display: flex;
+  top: 94%;
+  left: var(--axis);
+  width: 84%;
+  translate: -50% 0;
+  height: 10%;
+  border-radius: .03em;
+  background: #292016;
+  gap: .023em;
+  padding: .018em;
+  box-shadow: 0 0 0 .011em #e6c789;
+}
+#hearts i { flex: 1; min-width: 0; border-radius: .017em; }
+#hearts i.hp { background: linear-gradient(#ffa181,#ff4d38 61%,#cd3321); }
+#hearts i.empty { background: #584636; }
+
 #land .slot.opened:is(.picked,.pressing):not(.held,.locked) .piece,#bench .slot:is(.picked,.pressing):not(.held) .piece,#ghost .piece{
   translate:0 calc(var(--lift,0em) - .14em);scale:1.06;box-shadow:0 0 0 .028em #ffe69c,0 0 0 .052em #9d341e;
   filter:drop-shadow(.105em .18em .102em #28190fa3)}
@@ -167,3 +228,55 @@ body.quiet .terrain-base.focus::before,body.quiet .terrain-base.focus::after,bod
   .hex small{bottom:-.16em}
   .slot.rushing .rise{width:.23em;height:.29em}
 }
+
+/* 地标占上方约七成，金边墨牌始终在本格内，露出下排的落子位置。 */
+#land .landmark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+#land .landmark svg[data-art] {
+  position: absolute;
+  top: -9%;
+  width: 94%;
+  height: 90%;
+  background: var(--icon-art) center / contain no-repeat;
+  transform-origin: center 86%;
+  transform: perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.42));
+  filter: drop-shadow(.028em .04em .022em #3824176b);
+}
+#land .landmark use { display: none; }
+#land [data-ground=rock] .landmark svg { top: -19%; width: 106%; height: 103%; }
+#land [data-ground=focus] .landmark svg {
+  top: -23%;
+  width: 114%;
+  height: 114%;
+  animation: lotus 3.4s ease-in-out infinite;
+}
+@keyframes lotus {
+  50% { translate: 0 -.023em; filter: drop-shadow(0 0 .06em #35736399) brightness(1.1); }
+}
+#land .site-name {
+  position: absolute;
+  z-index: 2;
+  bottom: 2%;
+  left: 50%;
+  translate: -50% 0;
+  padding: .04em .25em .08em;
+  border-radius: .18em;
+  box-shadow: 0 0 0 1px #c59b59, 0 .11em .15em #40281755;
+  color: #fff2cd;
+  background: #47372b;
+  font: normal clamp(9px,.266em,16px)/1 var(--brush, Zhen, serif);
+  white-space: nowrap;
+  pointer-events: none;
+}
+#land [data-ground=focus] .site-name, #land [data-ground=inkwell] .site-name { background: #1e504b; }
+#land [data-ground=chest] .site-name, #land [data-ground=camp] .site-name { background: #793b25; }
+#land .slot:has(> .site-name) .pad:after { content: none; }
+@media (prefers-reduced-motion: reduce) {
+  #land [data-ground=focus] .landmark svg { animation: none; }
+}
+body.quiet #land [data-ground=focus] .landmark svg { animation: none; }

@@ -25,9 +25,27 @@ const BOSS_ART = Object.freeze({
   plaque: 'assets/art/boss-plaque.webp',
   flag: 'assets/art/boss-flag.webp',
 });
+// 战局只预取当前波的敌将。用姓名做键，避免调整出场顺序后图文错配。
+const EMBLEM_ART = Object.freeze({
+  陆逊: 'assets/art/boss-luxun.webp',
+  吕布: 'assets/art/boss-lubu.webp',
+  董卓: 'assets/art/boss-dongzhuo.webp',
+  曹操: 'assets/art/boss-caocao.webp',
+  司马懿: 'assets/art/boss-sima.webp',
+  黄巢: 'assets/art/boss-huangchao.webp',
+  蚩尤: 'assets/art/boss-chiyou.webp',
+  嬴政: 'assets/art/boss-qin.webp',
+});
 const VFX_ART = Object.freeze({
   ring: 'assets/art/vfx-ring.webp',
   slash: 'assets/art/vfx-slash.webp',
+  crescent: 'assets/art/vfx-crescent.webp',
+  arrow: 'assets/art/vfx-arrow.webp',
+  beam: 'assets/art/vfx-beam.webp',
+  formation: 'assets/art/vfx-bagua.webp',
+  guard: 'assets/art/vfx-guard.webp',
+  rope: 'assets/art/vfx-rope.webp',
+  particle: 'assets/art/vfx-particle.webp',
   splash: 'assets/art/vfx-splash.webp',
   pierce: 'assets/art/vfx-pierce.webp',
   lightning: 'assets/art/vfx-lightning.webp',
@@ -41,8 +59,19 @@ const VFX_ART = Object.freeze({
   pillar: 'assets/art/vfx-pillar.webp',
   cloud: 'assets/art/vfx-cloud.webp',
 });
-const STATIC_ART = Object.freeze(['paper', 'road', ...Object.keys(LANDMARK_ART)]);
-const sources = { ...FIELD_ART, ...TEXTURE_ART, ...LANDMARK_ART, ...ENEMY_ART, ...BOSS_ART, ...VFX_ART };
+const STATIC_ART = Object.freeze(['paper', 'road', 'seal', ...Object.keys(LANDMARK_ART)]);
+const sources = {
+  ...FIELD_ART,
+  ...TEXTURE_ART,
+  ...LANDMARK_ART,
+  ...ENEMY_ART,
+  ...BOSS_ART,
+  ...EMBLEM_ART,
+  ...VFX_ART,
+  peach: 'assets/art/ui-peach.webp',
+  seal: 'assets/art/ui-seal.webp',
+  banner: 'assets/art/ui-banner.webp',
+};
 
 const cache = new Map();
 const readyListeners = new Set();
@@ -59,13 +88,14 @@ function getArt(name) {
     const image = new Image();
     entry = { image, ready: false };
     image.decoding = 'async';
-    image.onload = () => {
-      entry.ready = true;
-      notifyReady(name);
-    };
-    image.onerror = () => {
-      entry.ready = false;
-    };
+    entry.loaded = new Promise((resolve) => {
+      image.onload = () => {
+        entry.ready = true;
+        resolve();
+        notifyReady(name);
+      };
+      image.onerror = () => resolve();
+    });
     image.src = src;
     cache.set(src, entry);
   }
@@ -79,9 +109,22 @@ function onArtReady(listener) {
 }
 
 function preloadArt(
-  names = [...Object.keys(VFX_ART), ...STATIC_ART, ...Object.keys(ENEMY_ART), ...Object.keys(BOSS_ART)]
+  names = [
+    ...STATIC_ART,
+    'peach',
+    'banner',
+    ...Object.keys(ENEMY_ART),
+    ...Object.keys(BOSS_ART),
+    // 全屏定军阵仅随八卦阵底图预载。
+    ...Object.keys(VFX_ART).filter((name) => name !== 'formation'),
+  ]
 ) {
-  for (const name of names) getArt(name);
+  return Promise.all(
+    names.map((name) => {
+      getArt(name);
+      return cache.get(sources[name])?.loaded;
+    })
+  );
 }
 
 preloadArt();

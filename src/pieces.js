@@ -1,8 +1,9 @@
 /* 敌军兵棋、敌将木匾、敌将预警与劈裂残骸。静态贴图优先，程序化 Canvas 2D 负责动态状态和回退。 */
 import { atRisk } from './camps.js';
 import * as ink from './ink.js';
+import { preloadArt } from './art.js';
 import { bosses, foes } from './units.js';
-import { col, pathAt, point } from './field.js';
+import { col, pathAt, point, COLS, ROWS } from './field.js';
 
 const P = 96,
   tau = Math.PI * 2;
@@ -106,19 +107,6 @@ function plaqueShape(c, w, h) {
   c.quadraticCurveTo(-w + 9, -h * 0.4, -w - 3, -h - 5);
   c.quadraticCurveTo(-w + 5, -h + 5, -w + 15, -h + 5);
   c.closePath();
-}
-// 卷云角：向内收的小螺旋。
-function scroll(c, x, y, sx, sy) {
-  c.beginPath();
-  for (let i = 0; i <= 14; i++) {
-    const a = (i / 14) * Math.PI * 2.5,
-      d = 4.8 * (1 - i / 16);
-    const px = x + sx * Math.cos(a) * d,
-      py = y + sy * Math.sin(a) * d;
-    if (i) c.lineTo(px, py);
-    else c.moveTo(px, py);
-  }
-  c.stroke();
 }
 // 木兵棋：下层墨色侧壁表现厚度，上层为棋面与厚边。
 function token(c, shape, face, edge, ew, thick, rot) {
@@ -328,24 +316,34 @@ function inkMedic(c, r, face) {
   c.fill();
   c.restore();
 }
-function battleFlag(c, q, w, h) {
+// 徽图随兵身转向。字牌最后叠在徽图下沿，保持正读，受击和霜封都不遮名字。
+function bossEmblem(c, q) {
   c.save();
-  c.rotate(-0.08);
-  c.strokeStyle = INK;
-  c.lineWidth = 2.4;
-  c.beginPath();
-  c.moveTo(w * 0.66, h * 1.05);
-  c.lineTo(w * 0.66, -h * 1.64);
-  c.stroke();
-  c.fillStyle = q.flash > 0 ? mix(ZHU, YUE, q.flash * 0.5) : ZHU;
-  c.beginPath();
-  c.moveTo(w * 0.66, -h * 1.58);
-  c.quadraticCurveTo(w * 1.08, -h * 1.45, w * 0.9, -h * 0.98);
-  c.lineTo(w * 0.65, -h * 0.84);
-  c.closePath();
-  c.fill();
-  txt(c, q.k[0], w * 0.79, -h * 1.2, Math.max(13, h * 0.46), YUE, INK, 2.2);
+  if (q.left) c.scale(-1, 1);
+  c.globalAlpha *= 1 - q.flash * 0.32;
+  const wolf = q.info.skill === 'sima';
+  const size = q.info.skill === 'qin' || q.info.skill === 'howl' ? 86 : 78;
+  const drawn = wolf ? ink.stamp(c, q.k, 0, -10, 104, null, 1, 0, 47) : ink.drawArt(c, q.k, 0, -11, size);
+  if (!drawn) ink.drawArt(c, 'flag', 0, -8, 106, 1, -0.08);
   c.restore();
+}
+
+function bossName(c, q) {
+  const long = q.k.length === 3;
+  const width = long ? 117 : 104;
+  const y = 26;
+  if (!ink.stamp(c, 'plaque', 0, y, width, null, 1, 0, 112)) {
+    c.save();
+    c.translate(0, y);
+    plaqueShape(c, width * 0.43, 22);
+    c.fillStyle = DRED;
+    c.fill();
+    c.strokeStyle = JIN;
+    c.lineWidth = 2;
+    c.stroke();
+    c.restore();
+  }
+  txt(c, q.k, 0, y, long ? 24 : 28, YUE, INK, 3);
 }
 
 /* ---------- 单枚兵棋 ---------- */
@@ -356,67 +354,15 @@ const troops = {
   医: { art: 'medic', scale: 2.6, draw: inkMedic },
 };
 
-function piece(c, q) {
-  const { r, wide, k, kind, still } = q;
-  const face = q.flash > 0 ? mix(q.face, YUE, 0.55 * q.flash) : q.face;
-  if (kind === '将') {
-    const w = wide / 2,
-      h = r;
-    const flagArt = ink.drawArt(
-      c,
-      'flag',
-      w * 0.78,
-      -h * 0.58,
-      Math.max(78, h * 2.6),
-      q.flash > 0 ? 1 - q.flash * 0.25 : 1,
-      -0.08
-    );
-    if (!flagArt) battleFlag(c, q, w, h);
-    const plaqueArt = ink.drawArt(
-      c,
-      'plaque',
-      0,
-      3,
-      Math.max(98, w * 2.45),
-      q.flash > 0 ? 1 - q.flash * 0.25 : 1
-    );
-    if (!plaqueArt) {
-      c.save();
-      c.shadowColor = 'rgba(29,40,36,.5)';
-      c.shadowBlur = still ? 0 : 12;
-      c.shadowOffsetX = 4;
-      c.shadowOffsetY = 8;
-      c.translate(0, 6);
-      plaqueShape(c, w, h);
-      c.fillStyle = INK;
-      c.fill();
-      c.restore();
-      plaqueShape(c, w, h);
-      c.fillStyle = face;
-      c.fill();
-      c.lineJoin = 'round';
-      c.lineWidth = 2.6;
-      c.strokeStyle = q.flash > 0 ? mix(JIN, YUE, q.flash) : JIN;
-      c.stroke();
-      // 双金线刻边
-      c.save();
-      c.scale((w - 7) / w, (h - 9) / h);
-      plaqueShape(c, w, h);
-      c.lineWidth = 1.2;
-      c.strokeStyle = rgba(JIN, 0.78);
-      c.stroke();
-      c.restore();
-    }
-    // 卷云角
-    if (!plaqueArt) {
-      c.lineWidth = 1.25;
-      c.strokeStyle = JIN;
-      c.lineCap = 'round';
-      for (const a of [-1, 1]) for (const b of [-1, 1]) scroll(c, a * (w - 21), b * (h - 14), -a, -b);
-    }
-    txt(c, k, 0, 1, k.length === 3 ? 24 : 31, YUE, INK, 3.4);
+function piece(c, q, mob) {
+  const { r, k, kind } = q;
+  if (q.boss) {
+    bossEmblem(c, q);
+    if (mob) dress(c, mob, q);
+    bossName(c, q);
     return;
   }
+  const face = q.flash > 0 ? mix(q.face, YUE, 0.55 * q.flash) : q.face;
   const troop = troops[kind];
   c.save();
   if (q.left) c.scale(-1, 1);
@@ -427,6 +373,7 @@ function piece(c, q) {
   if (kind === '盾') txt(c, k, 0, r * 0.24, 20, SILK, INK, 2.4);
   if (kind === '医') txt(c, k, 0, r * 0.42, 20, YUE, INK, 2.4);
   if (kind === '卒') txt(c, k, 0, r * 0.52, 18, YUE, INK, 2.2);
+  if (mob) dress(c, mob, q);
 }
 
 /* ---------- 状态：霜纱、火星、裂痕、索、印 ---------- */
@@ -588,17 +535,10 @@ function dress(c, m, q) {
     }
 }
 function seal(c, ch, x, y, size, rot) {
-  const h = size / 2;
   c.save();
   c.translate(x, y);
   c.rotate(rot);
-  rr(c, -h, -h, size, size, 3);
-  c.fillStyle = ZHU;
-  c.fill();
-  rr(c, -h + 2, -h + 2, size - 4, size - 4, 1.5);
-  c.strokeStyle = rgba(YUE, 0.85);
-  c.lineWidth = 1;
-  c.stroke();
+  ink.sealBase(c, 0, 0, size);
   txt(c, ch, 0, 0.5, size * 0.68, YUE);
   c.restore();
 }
@@ -640,7 +580,7 @@ function plate(c, m, q, top) {
               : m.armorBreak > 0
                 ? '破'
                 : '';
-  if (ch) seal(c, ch, 0, top - 13, 20, (hash(id) - 0.5) * 0.3);
+  if (ch) seal(c, ch, boss ? -wide / 2 : 0, top + (boss ? 19 : -13), 20, (hash(id) - 0.5) * 0.3);
 }
 
 /* ---------- 墨气 ---------- */
@@ -703,17 +643,19 @@ function heading(scene, m) {
 }
 // 竖路保持上一次横向朝向。入口就是竖路时，面向第一个弯道的出口。
 // 只依赖路径和行程，读档、击退及残影无需额外记录朝向。
-function facesLeft(path, distance) {
-  if (!path) return false;
-  const end = Math.min(Math.floor(distance) + 1, path.length - 1);
+function facesLeft(path, distance, step = 1) {
+  if (!path?.length || !Number.isFinite(distance)) return false;
+  // 虎贲卫从王城逆行，竖路应沿用它自己刚经过的弯道。
+  const start = step > 0 ? Math.floor(distance) : Math.ceil(distance);
+  const end = clamp(start + step, 0, path.length - 1);
   const x = col(path[end]);
-  for (let i = end - 1; i >= 0; i--) {
+  for (let i = end - step; i >= 0 && i < path.length; i -= step) {
     if (col(path[i]) !== x) return col(path[i]) > x;
   }
-  for (let i = end + 1; i < path.length; i++) {
+  for (let i = end + step; i >= 0 && i < path.length; i += step) {
     if (col(path[i]) !== x) return col(path[i]) < x;
   }
-  return false;
+  return step < 0;
 }
 const FACE = {};
 function faceOf(k) {
@@ -751,21 +693,30 @@ function setup(m, scene) {
     still: !!scene.reduced,
     face: faceOf(kind),
     hd: heading(scene, m),
-    left: !boss && facesLeft(scene.game?.s.path, m.d),
+    left: facesLeft(scene.game?.s.path, m.d),
     flash: 0,
     shield: m.shield > 0 ? clamp(m.shield / m.max, 0, 1) : 0,
   };
 }
 
-// 详情图鉴复用战场木匾，省去血条、抖动和临时状态。
+// 图鉴不走战斗循环。等本将的徽图和字牌就绪，补绘一次即可。
 function bossPortrait(canvas, boss) {
-  const c = canvas.getContext('2d');
-  c.save();
-  c.clearRect(0, 0, canvas.width, canvas.height);
-  c.translate(canvas.width / 2, canvas.height / 2 - 5);
-  c.scale(canvas.width / 112, canvas.width / 112);
-  piece(c, setup({ k: '将', boss }, STILL));
-  c.restore();
+  const q = setup({ k: '将', boss }, STILL);
+  if (!q) return;
+  const paint = () => {
+    const c = canvas.getContext('2d');
+    const scale = Math.min(canvas.width / 122, canvas.height / 104);
+    c.save();
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    c.translate(canvas.width / 2, canvas.height / 2 + scale * 2);
+    c.scale(scale, scale);
+    piece(c, q);
+    c.restore();
+  };
+  paint();
+  Promise.all([preloadArt([q.k, 'plaque', 'flag']), canvas.ownerDocument?.fonts?.ready]).then(() => {
+    if (canvas.isConnected) paint();
+  });
 }
 
 /* ---------- 敌军 ---------- */
@@ -800,6 +751,11 @@ function drawEnemy(c, m, scene, air) {
     ? Math.sin(m.d * Math.PI * 2) * (kind === '疾' ? 0.1 : kind === '盾' ? 0.025 : boss ? 0.03 : 0.055)
     : 0;
   const amp = prep > 0 && !still ? 1.5 * (0.35 + prep) : 0;
+  // 边路给血条和燕尾匾留边。只移动绘制原点，不动寻敌和碰撞坐标。
+  if (boss) {
+    x = clamp(x, 54, COLS * P - 54);
+    y = clamp(y, 64, ROWS * P - 52);
+  }
 
   c.save();
   c.translate(x + (amp ? Math.sin(t * 93 + id) * amp : 0), y + (amp ? Math.cos(t * 81 + id * 1.7) * amp : 0));
@@ -824,10 +780,9 @@ function drawEnemy(c, m, scene, air) {
   c.fill();
   if (prep > 0) inkAura(c, q, prep);
   if (rage) rageWisps(c, q);
-  piece(c, q);
-  dress(c, m, q);
+  piece(c, q, m);
   c.restore();
-  plate(c, m, q, boss ? -r - 19 : -r - 11);
+  plate(c, m, q, boss ? -61 : -r - 11);
   c.restore();
 }
 
@@ -861,23 +816,16 @@ function drawRemains(c, f, r) {
     c.restore();
   }
   if (f.cut) {
-    const L = (q.wide * 0.5 + q.r) * 1.15 + 10,
-      w = (1 - r) * 6 + 0.8;
+    const L = (q.wide * 0.5 + q.r) * 1.15 + 10;
     c.save();
     c.rotate(th);
-    c.beginPath();
-    c.moveTo(-L, 0);
-    c.quadraticCurveTo(0, -w * 1.6, L, 0);
-    c.quadraticCurveTo(0, w * 1.6, -L, 0);
-    c.closePath();
-    c.fillStyle = rgba(ZHU, 1 - r);
-    c.fill();
-    if (r < 0.5) {
+    const drawn = ink.stamp(c, 'slash', 0, -L * 0.12, L * 2.3, ZHU, 1 - r, 0.1, L * 0.86);
+    if (!drawn || r < 0.5) {
       c.beginPath();
       c.moveTo(-L * 0.8, 0);
       c.lineTo(L * 0.8, 0);
-      c.strokeStyle = rgba(YUE, 1 - r * 2);
-      c.lineWidth = 1.6;
+      c.strokeStyle = drawn ? rgba(YUE, 1 - r * 2) : rgba(ZHU, 1 - r);
+      c.lineWidth = drawn ? 1.6 : 5;
       c.stroke();
     }
     c.restore();
@@ -1081,4 +1029,4 @@ function drawWarnings(c, scene) {
   }
 }
 
-export { bossPortrait, drawEnemy, drawRemains, drawWarnings };
+export { facesLeft, bossPortrait, drawEnemy, drawRemains, drawWarnings };

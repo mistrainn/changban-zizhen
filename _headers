@@ -10,3 +10,6 @@
 
 /assets/art/*.webp
   Cache-Control: public, max-age=0, must-revalidate
+
+/assets/audio/*.mp3
+  Cache-Control: public, max-age=0, must-revalidate

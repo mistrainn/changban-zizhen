@@ -16,7 +16,7 @@ npm run preview
 
 浏览器按来源隔离存档。迁移前如果一直双击 HTML 游玩，请用原版本打开原网址，在「设置与存档」导出全档，再到新地址导入。线上同域存档沿用原协议。
 
-美术演示使用固定种子，支持切换战场、调整倾角和低动效、单步查看动画。演示页不读写正式存档，也不随游戏发布。
+美术演示使用固定路线和三级阿斗。绿色「守」印标出缓兵路段的起点，城楼上的金盾表示虎符。在「敌将点兵」中点选名牌切换敌将，点击右侧的招式名查看出招。用「选幕」查看伏兵、箭阵或虎贲出城等画面，按「播放」从当前画面继续。可以切换战场、单步、调整倾角或开启低动效。演示页不读写正式存档，也不随游戏发布。
 
 ## 移动端玩法
 
@@ -49,6 +49,7 @@ npm run preview
 | [src/input.js](src/input.js) · [src/board.js](src/board.js) | 选牌、拖拽、棋盘和阵形提示 |
 | [src/render.js](src/render.js) · [src/landscape.js](src/landscape.js) | 战斗绘制、地形与特效 |
 | [src/art.js](src/art.js) · [assets/art/](assets/art/) | 可选静态贴图与程序化绘制回退，底图、地标和水墨特效均可独立替换 |
+| [src/sound.js](src/sound.js) · [assets/audio/](assets/audio/) | 短音效采样与整备、迎敌 BGM。资源不可用时回退到 Web Audio 合成 |
 | [src/hud.js](src/hud.js) · [src/wave-hud.js](src/wave-hud.js) | 状态栏、敌情与波间倒计时 |
 | [src/dialogs.js](src/dialogs.js) · [src/reports.js](src/reports.js) | 详情、兵书与战报 |
 | [tests/](tests/) · [tests/web/](tests/web/) | 规则、存档、离线绘图及浏览器交互回归 |
