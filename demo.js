@@ -23,6 +23,7 @@ let scene = null,
   last = null,
   meters = [],
   acts = [],
+  march = null,
   index = 0;
 
 function cards() {
@@ -88,7 +89,10 @@ function build(field) {
   );
   game.s.phase = 'fight';
   game.s.mobs = [];
-  game.s.bossId = 0;
+  game.s.bossId = bosses.findIndex((b) => b.skill === (field === '八卦阵' ? 'sima' : 'blaze'));
+  if (field === '虎牢关' && !game.s.landform.includes('slope')) {
+    game.s.landform[6] = game.s.landform[7] = 'slope';
+  }
   game.s.slots.fill(null);
   game.s.slots[a] = token('白', ++game.s.id, 7);
   game.s.slots[b] = token('起', ++game.s.id, 7);
@@ -147,7 +151,19 @@ function build(field) {
   meters = game.towers.filter((t) => t.hero).map((t) => plaque.seal(links, t, plan));
   const archer = game.towers.find((t) => t.k === '弓'),
     hammer = game.towers.find((t) => t.k === '岳云');
-  const foes = ['卒', '疾', '盾', '医'].map((k, i) => game.spawn(false, k, 4 + i * 2.1));
+  const starts = [4, 7, 8.6, 10];
+  const foes = ['卒', '疾', '盾', '医'].map((k, i) => game.spawn(false, k, starts[i]));
+  // 演示沿固定路线穿过左下转角，疾兵踏阵后停下，供后续招式瞄准。
+  const trap = { style: 'mine', lane: 11, ...pathAt(path, 11), r: 1.55 };
+  game.s.zones.push(trap);
+  const stops = [7.8, trap.lane, 12.8, 14.8];
+  march = () => {
+    const progress = Math.min(1, clock / 3);
+    foes.forEach((m, i) => {
+      m.d = starts[i] + (stops[i] - starts[i]) * progress;
+      Object.assign(m, pathAt(path, m.d));
+    });
+  };
   const boss = game.spawn(true);
   boss.d = 17;
   Object.assign(boss, pathAt(game.s.path, boss.d));
@@ -198,7 +214,8 @@ function build(field) {
       () =>
         canvasEvent('skill', {
           t: thunder,
-          targets: [a1, a2, a3, a4],
+          targets: [a1, a2, a3, a4, boss],
+          punished: boss,
           skillName: '天公雷法',
           skillStyle: 'thunder',
         }),
@@ -210,7 +227,14 @@ function build(field) {
         canvasEvent('shieldBreak', { m: a3 });
       },
     ],
-    [3.0, () => canvasEvent('mine', { z: { x: a2.x, y: a2.y, r: 1.45 } })],
+    [
+      3.0,
+      () => {
+        march = null;
+        game.s.zones = [];
+        canvasEvent('mine', { z: trap });
+      },
+    ],
     [
       3.3,
       () =>
@@ -237,7 +261,8 @@ function build(field) {
         const cells = boss.cells;
         boss.prep = 0;
         boss.cells = [];
-        canvasEvent('bossSkill', { boss, skill: 'blaze', name: '火烧连营', cells, hitCells: cells });
+        const { skill, tag } = bosses[boss.boss];
+        canvasEvent('bossSkill', { boss, skill, name: tag, cells, hitCells: cells });
       },
     ],
     [4.55, () => canvasEvent('tactic', { targets: [a1, a2, a3, boss], field })],
@@ -290,6 +315,7 @@ function updateState(text) {
   $('demoState').textContent = text;
 }
 function fire() {
+  march?.();
   while (index < acts.length && acts[index][0] <= clock) {
     acts[index++][1]();
     meters.forEach((node, i) => node.style.setProperty('--fill', Math.min(100, (index + 2 * i) * 6) + '%'));
@@ -334,14 +360,17 @@ $('pause').addEventListener('click', () => {
 $('step').addEventListener('click', () => {
   stop();
   if (index === acts.length) build($('field').value);
-  // 将上一幕推进到下一事件时刻，再停在新特效已显现的一帧。
+  // 分段推进，避免直接跳过落石、金锤着地和留下裂纹的那一帧。
   const next = acts[index][0];
-  scene.draw(Math.max(0, next - clock));
+  for (let remaining = next - clock; remaining > 0; remaining -= 0.08) {
+    scene.draw(Math.min(0.08, remaining));
+  }
   clock = next;
   fire();
   scene.draw(0.08);
-  scene.draw(0);
   clock += 0.08;
+  march?.();
+  scene.draw(0);
   updateState('单步 · ' + index + ' / ' + acts.length);
 });
 $('field').addEventListener('change', (e) => build(e.target.value));
@@ -361,6 +390,10 @@ if (tilt) {
   setTilt(Number(tilt.value) || 14);
 }
 window.addEventListener('resize', () => scene.resize());
+// 演示在第一幕静止等候，图片加载完成后补画一次兵身和伏兵。
+window.addEventListener('load', () => {
+  if (raf === null && index === 0) scene.draw(0);
+});
 cards();
 motion();
 build($('field').value);

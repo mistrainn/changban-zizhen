@@ -2,7 +2,7 @@
 import { atRisk } from './camps.js';
 import * as ink from './ink.js';
 import { bosses, foes } from './units.js';
-import { pathAt, point } from './field.js';
+import { col, pathAt, point } from './field.js';
 
 const P = 96,
   tau = Math.PI * 2;
@@ -195,24 +195,13 @@ function inkFootman(c, x, y, s, face, spear) {
   }
   c.restore();
 }
-function inkFootmen(c, r, face, k) {
-  c.save();
-  c.fillStyle = rgba(INK, 0.22);
-  c.beginPath();
-  c.ellipse(0, 16, r * 0.74, r * 0.22, 0, 0, tau);
-  c.fill();
+function inkFootmen(c, r, face) {
   inkFootman(c, -r * 0.47, 2, 0.68, face, false);
   inkFootman(c, r * 0.08, -3, 0.84, face, true);
   inkFootman(c, r * 0.48, 4, 0.62, face, false);
-  if (k && k !== '卒') txt(c, k, 0, r * 0.58, 15, YUE, INK, 2.2);
-  c.restore();
 }
 function inkRider(c, r, face) {
   c.save();
-  c.fillStyle = rgba(INK, 0.22);
-  c.beginPath();
-  c.ellipse(0, r * 0.55, r * 1.04, r * 0.22, 0, 0, tau);
-  c.fill();
   c.fillStyle = INK;
   c.beginPath();
   c.moveTo(-r * 0.88, 5);
@@ -249,12 +238,9 @@ function inkRider(c, r, face) {
   }
   c.restore();
 }
-function inkShieldman(c, r, face, k, armor) {
+function inkShieldman(c, r, face, armor) {
   c.save();
-  c.fillStyle = rgba(INK, 0.22);
-  c.beginPath();
-  c.ellipse(0, 16, r * 0.8, r * 0.22, 0, 0, tau);
-  c.fill();
+  c.scale(-1, 1);
   // 身后只留两条腿和头盔，前景由盾面承担识别，不再是一个六角圆片。
   c.fillStyle = INK;
   c.beginPath();
@@ -305,16 +291,11 @@ function inkShieldman(c, r, face, k, armor) {
   c.beginPath();
   c.arc(0, -r * 0.08, 2.2, 0, tau);
   c.fill();
-  if (k) txt(c, k, 0, r * 0.24, 13, YUE, INK, 1.8);
   c.restore();
   c.restore();
 }
-function inkMedic(c, r, face, k) {
+function inkMedic(c, r, face) {
   c.save();
-  c.fillStyle = rgba(INK, 0.22);
-  c.beginPath();
-  c.ellipse(0, 16, r * 0.58, r * 0.2, 0, 0, tau);
-  c.fill();
   c.fillStyle = INK;
   c.beginPath();
   c.arc(0, -10, 4.5, 0, tau);
@@ -345,7 +326,6 @@ function inkMedic(c, r, face, k) {
   c.beginPath();
   c.arc(11, -4, 4, 0, tau);
   c.fill();
-  if (k) txt(c, k, 0, 13, 14, YUE, INK, 2);
   c.restore();
 }
 function battleFlag(c, q, w, h) {
@@ -369,8 +349,15 @@ function battleFlag(c, q, w, h) {
 }
 
 /* ---------- 单枚兵棋 ---------- */
+const troops = {
+  卒: { art: 'foot', scale: 2.65, draw: inkFootmen },
+  疾: { art: 'rider', scale: 2.9, draw: inkRider },
+  盾: { art: 'shield', scale: 2.65, draw: inkShieldman },
+  医: { art: 'medic', scale: 2.6, draw: inkMedic },
+};
+
 function piece(c, q) {
-  const { r, wide, k, kind, hd, still } = q;
+  const { r, wide, k, kind, still } = q;
   const face = q.flash > 0 ? mix(q.face, YUE, 0.55 * q.flash) : q.face;
   if (kind === '将') {
     const w = wide / 2,
@@ -430,33 +417,25 @@ function piece(c, q) {
     txt(c, k, 0, 1, k.length === 3 ? 24 : 31, YUE, INK, 3.4);
     return;
   }
-  if (kind === '疾') {
-    inkRider(c, r, face);
-    return;
-  }
-  if (kind === '盾') {
-    if (!ink.drawArt(c, 'shield', 0, 0, r * 2.65, q.flash > 0 ? 1 - q.flash * 0.25 : 1))
-      inkShieldman(c, r, face, k, q.shield > 0.5);
-    else txt(c, k, 0, r * 0.24, 20, SILK, INK, 2.4);
-    return;
-  }
-  if (kind === '医') {
-    if (!ink.drawArt(c, 'medic', 0, 0, r * 2.6, q.flash > 0 ? 1 - q.flash * 0.25 : 1))
-      inkMedic(c, r, face, k);
-    else txt(c, k, 0, r * 0.42, 20, YUE, INK, 2.4);
-    return;
-  }
-  // 步卒：三名错落的浓墨小卒，保留一星朱砂盔缨的亮点。
-  if (kind === '卒' && ink.drawArt(c, 'foot', 0, 0, r * 2.65, q.flash > 0 ? 1 - q.flash * 0.25 : 1))
-    txt(c, k, 0, r * 0.52, 18, YUE, INK, 2.2);
-  else inkFootmen(c, r, face, k);
+  const troop = troops[kind];
+  c.save();
+  if (q.left) c.scale(-1, 1);
+  const drawn = ink.drawArt(c, troop.art, 0, 0, r * troop.scale, 1 - q.flash * 0.25);
+  if (!drawn) troop.draw(c, r, face, q.shield > 0.5);
+  c.restore();
+  // 仅翻转兵身，兵种字和头顶状态始终正读。
+  if (kind === '盾') txt(c, k, 0, r * 0.24, 20, SILK, INK, 2.4);
+  if (kind === '医') txt(c, k, 0, r * 0.42, 20, YUE, INK, 2.4);
+  if (kind === '卒') txt(c, k, 0, r * 0.52, 18, YUE, INK, 2.2);
 }
 
 /* ---------- 状态：霜纱、火星、裂痕、索、印 ---------- */
 function veil(c, r, id, strong, rx) {
   rx = rx || r;
   c.save();
-  if (ink.drawArt(c, 'frost', 0, -2, Math.max(rx, r) * 2.7, strong ? 0.78 : 0.62, (hash(id) - 0.5) * 0.18)) {
+  if (
+    ink.stamp(c, 'frost', 0, -2, Math.max(rx, r) * 2.7, QING, strong ? 0.78 : 0.62, (hash(id) - 0.5) * 0.18)
+  ) {
     c.restore();
     return;
   }
@@ -722,6 +701,20 @@ function heading(scene, m) {
     b = pathAt(p, m.d + 0.04);
   return Math.atan2(b.y - a.y, b.x - a.x);
 }
+// 竖路保持上一次横向朝向。入口就是竖路时，面向第一个弯道的出口。
+// 只依赖路径和行程，读档、击退及残影无需额外记录朝向。
+function facesLeft(path, distance) {
+  if (!path) return false;
+  const end = Math.min(Math.floor(distance) + 1, path.length - 1);
+  const x = col(path[end]);
+  for (let i = end - 1; i >= 0; i--) {
+    if (col(path[i]) !== x) return col(path[i]) > x;
+  }
+  for (let i = end + 1; i < path.length; i++) {
+    if (col(path[i]) !== x) return col(path[i]) < x;
+  }
+  return false;
+}
 const FACE = {};
 function faceOf(k) {
   if (FACE[k]) return FACE[k];
@@ -758,6 +751,7 @@ function setup(m, scene) {
     still: !!scene.reduced,
     face: faceOf(kind),
     hd: heading(scene, m),
+    left: !boss && facesLeft(scene.game?.s.path, m.d),
     flash: 0,
     shield: m.shield > 0 ? clamp(m.shield / m.max, 0, 1) : 0,
   };

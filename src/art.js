@@ -13,9 +13,11 @@ const LANDMARK_ART = Object.freeze({
   'road-gate': 'assets/art/road-gate.webp',
   'road-oil': 'assets/art/road-oil.webp',
   'road-shoal': 'assets/art/road-shoal.webp',
+  'road-slope': 'assets/art/road-slope.webp',
 });
 const ENEMY_ART = Object.freeze({
   foot: 'assets/art/enemy-foot.webp',
+  rider: 'assets/art/enemy-rider.webp',
   shield: 'assets/art/enemy-shield.webp',
   medic: 'assets/art/enemy-medic.webp',
 });
@@ -35,9 +37,12 @@ const VFX_ART = Object.freeze({
   hammer: 'assets/art/vfx-hammer.webp',
   mine: 'assets/art/vfx-mine.webp',
   frost: 'assets/art/vfx-frost.webp',
+  crack: 'assets/art/vfx-crack.webp',
+  pillar: 'assets/art/vfx-pillar.webp',
   cloud: 'assets/art/vfx-cloud.webp',
 });
-const STATIC_ART = Object.freeze(['paper', 'road', 'road-gate', 'road-oil', 'road-shoal']);
+const STATIC_ART = Object.freeze(['paper', 'road', ...Object.keys(LANDMARK_ART)]);
+const sources = { ...FIELD_ART, ...TEXTURE_ART, ...LANDMARK_ART, ...ENEMY_ART, ...BOSS_ART, ...VFX_ART };
 
 const cache = new Map();
 const readyListeners = new Set();
@@ -47,13 +52,7 @@ function notifyReady(name) {
 }
 
 function getArt(name) {
-  const src =
-    FIELD_ART[name] ||
-    TEXTURE_ART[name] ||
-    LANDMARK_ART[name] ||
-    ENEMY_ART[name] ||
-    BOSS_ART[name] ||
-    VFX_ART[name];
+  const src = sources[name];
   if (typeof Image === 'undefined' || !src) return null;
   let entry = cache.get(src);
   if (!entry) {

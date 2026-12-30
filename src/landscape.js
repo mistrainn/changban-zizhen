@@ -1,7 +1,7 @@
 /* 案头宣纸沙盘 · 金石笔墨。棋盘底图只在开局与缩放时画一次，战时天气每帧极轻。
    纯 Canvas 2D 动态绘制，静态底图可选；只用自带的定值随机序列，不触碰游戏随机数。 */
 import { COLS, ROWS, point } from './field.js';
-import { getArt } from './art.js';
+import { getArt, STATIC_ART } from './art.js';
 
 const P = 96,
   W = COLS * P,
@@ -64,6 +64,10 @@ const THEMES = [
 function themeOf(g) {
   const f = (g && g.s && g.s.field) || '';
   return f.indexOf('八卦') >= 0 ? THEMES[1] : f.indexOf('虎牢') >= 0 ? THEMES[2] : THEMES[0];
+}
+function usesMapArt(game, name) {
+  if (name.startsWith('road-')) return game.s.landform?.includes(name.slice(5));
+  return name === themeOf(game).key || STATIC_ART.includes(name);
 }
 /* 定值随机：同一种子重绘结果一致，缩放不闪。 */
 function rng(seed) {
@@ -792,7 +796,7 @@ const wash = {
   oil: ['rgba(51,42,34,.52)', 'rgba(91,67,47,.40)', 'rgba(151,117,70,.22)'],
   slope: ['rgba(83,73,58,.44)', 'rgba(125,108,78,.38)', 'rgba(185,159,111,.24)'],
 };
-function segmentWash(c, path, at, first, end, kind) {
+function segmentWash(c, path, at, first, end, kind, water) {
   const a = at(path[first - 1]),
     b = at(path[first]),
     d = at(path[end - 1]),
@@ -810,24 +814,27 @@ function segmentWash(c, path, at, first, end, kind) {
     c.strokeStyle = ink;
     c.stroke();
   });
+  // 溪石纹沿整段铺开，弯道处和直道共用同一套纹理坐标。
+  if (kind === 'shoal' && water) {
+    c.globalAlpha = 0.82;
+    c.strokeStyle = water;
+    c.lineWidth = RW;
+    c.stroke();
+  }
   c.restore();
 }
-function landformRipples(c, fog) {
+function landformRipples(c, fog, water) {
   c.save();
-  if (artStamp(c, 'road-shoal', 112)) {
-    if (fog) {
-      c.fillStyle = 'rgba(236,248,240,.16)';
-      c.fillRect(-48, -48, 96, 96);
-    }
-    c.restore();
-    return;
-  }
   if (fog) {
     const mist = c.createRadialGradient(0, 0, 6, 0, 0, 46);
     mist.addColorStop(0, 'rgba(236,248,240,.42)');
     mist.addColorStop(1, 'rgba(236,248,240,0)');
     c.fillStyle = mist;
     c.fillRect(-48, -48, 96, 96);
+  }
+  if (water) {
+    c.restore();
+    return;
   }
   // 水底鹅卵石
   for (const [x, y, r] of [
@@ -921,10 +928,46 @@ function gateway(c, fort) {
   c.fillText(fort ? '雄关' : '隘口', 0, 17.5);
   c.restore();
 }
-// 急坡栈道：高对比浅原木横板 + 顺行淡金双箭，一眼辨识提速段。
-function trestle(c, angle) {
+function slopeArrow(c, x) {
+  c.beginPath();
+  c.moveTo(x - 5, -13);
+  c.lineTo(x + 5, 0);
+  c.lineTo(x - 5, 13);
+  c.strokeStyle = '#52311e';
+  c.lineWidth = 7;
+  c.stroke();
+  c.strokeStyle = '#f3cf81';
+  c.lineWidth = 3.5;
+  c.stroke();
+}
+// 栈板铺满一格，转弯时两截沿对角线拼接，箭纹始终指向行军方向。
+function trestle(c, entry, exit) {
+  const planks = getArt('road-slope');
+  const half = P / 2;
+  if (planks) {
+    const turn = Math.sign(Math.sin(exit - entry));
+    for (const angle of entry === exit ? [entry] : [entry, exit]) {
+      c.save();
+      c.rotate(angle);
+      if (turn) {
+        const edge = angle === entry ? -half : half;
+        c.beginPath();
+        c.moveTo(edge, -half);
+        c.lineTo(edge, half);
+        c.lineTo(-edge, -turn * half);
+        c.closePath();
+        c.clip();
+      }
+      c.drawImage(planks, -half, -68, P, 136);
+      if (angle === entry) slopeArrow(c, -19);
+      if (angle === exit) slopeArrow(c, 19);
+      c.restore();
+    }
+    return;
+  }
   c.save();
-  c.rotate(angle);
+  c.rotate(exit);
+  c.scale(0.82, 0.82);
   c.lineCap = 'round';
   // 两侧纵梁
   for (const y of [-28, 28]) {
@@ -944,19 +987,8 @@ function trestle(c, angle) {
     c.fillStyle = 'rgba(255,247,224,.32)';
     c.fillRect(x - 3.5, -27, 2.2, 54);
   }
-  // 顺行加速双箭纹
-  for (const ox of [-10, 12]) {
-    c.beginPath();
-    c.moveTo(ox - 9, -14);
-    c.lineTo(ox + 7, 0);
-    c.lineTo(ox - 9, 14);
-    c.strokeStyle = '#684231';
-    c.lineWidth = 6;
-    c.stroke();
-    c.strokeStyle = '#e2d0a0';
-    c.lineWidth = 2.8;
-    c.stroke();
-  }
+  slopeArrow(c, -12);
+  slopeArrow(c, 12);
   c.restore();
 }
 // 火油粮草：黑亮油渍 + 金黄草捆（朱绳）+ 醒目火舌，在官渡土路上清晰跳出。
@@ -1152,23 +1184,27 @@ function roadShoulders(c, g, path, at, T, rnd) {
 function landforms(c, g, path, at, T) {
   const forms = g.s.landform;
   if (!forms) return;
+  const shoal = forms.includes('shoal') && getArt('road-shoal');
+  const water = shoal && c.createPattern(shoal, 'repeat');
   for (let j = 1; j < path.length - 1; j++) {
     const kind = forms[path[j]];
     if (!kind) continue;
     if (wash[kind] && forms[path[j - 1]] !== kind) {
       let end = j + 1;
       while (forms[path[end]] === kind) end++;
-      segmentWash(c, path, at, j, end, kind);
+      segmentWash(c, path, at, j, end, kind, water);
     }
     const p = at(path[j]),
       next = at(path[j + 1]);
     c.save();
     c.translate(p.x, p.y);
     if (kind === 'oil' || kind === 'shoal') c.scale(0.74, 0.74);
-    else if (kind === 'slope') c.scale(0.82, 0.82);
-    if (kind === 'shoal') landformRipples(c, T.key === 'bagua');
+    if (kind === 'shoal') landformRipples(c, T.key === 'bagua', water);
     if (kind === 'gate') gateway(c, T.key === 'hulao');
-    if (kind === 'slope') trestle(c, Math.atan2(next.y - p.y, next.x - p.x));
+    if (kind === 'slope') {
+      const prev = at(path[j - 1]);
+      trestle(c, Math.atan2(p.y - prev.y, p.x - prev.x), Math.atan2(next.y - p.y, next.x - p.x));
+    }
     if (kind === 'oil') hay(c);
     c.restore();
   }
@@ -1316,4 +1352,4 @@ function drawWeather(c, g, t, reduced) {
   c.restore();
 }
 
-export { boardArt, drawWeather };
+export { boardArt, drawWeather, usesMapArt };

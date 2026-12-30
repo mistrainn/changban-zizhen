@@ -423,6 +423,8 @@ body:not(.quiet) #bench .writ-mark{animation:stamp-in .35s ease-out both}
 .slot[data-hex=howl]{--hex-bg:#682042;--hex-edge:#ffb3be;--hex-wash:#a3275540}
 .slot[data-hex=riot]{--hex-bg:#503776;--hex-edge:#d1b0ff;--hex-wash:#66409152}
 .slot[data-hex=sima]{--hex-bg:#164f79;--hex-edge:#96dcff;--hex-wash:#328ac65c}
+.slot[data-hex=sima] .hex:before{content:'';position:absolute;inset:.55em -5% -5%;pointer-events:none;z-index:-1;
+  background:var(--hex-edge);mask:url("assets/art/vfx-frost.webp") center/contain no-repeat;opacity:.78}
 #land .slot[data-hex] :is(.piece,.pad){outline:1.5px solid var(--hex-bg);outline-offset:-1px;
   box-shadow:0 0 0 1px var(--hex-edge),inset 0 0 .21em var(--hex-wash)}
 .hex{display:flex;align-items:flex-start;justify-content:flex-end;position:absolute;z-index:10;inset:-.64em 0 0;

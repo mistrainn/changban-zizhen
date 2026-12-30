@@ -228,7 +228,8 @@ function ring(c, x, y, r, width, color) {
     P,
     E,
     w = Math.max(1, width);
-  if (r >= 18 && stamp(c, 'ring', x, y, r * 2.15, color, Math.min(1, A * 1.15))) return;
+  // 放大贴图也会放宽墨带。按笔宽与半径的比例淡出，给圈内的兵棋留出对比度。
+  if (r >= 18 && stamp(c, 'ring', x, y, r * 2.15, color, Math.min(0.88, 0.42 + (5 * w) / r))) return;
   c.save();
   c.lineCap = 'round';
   c.fillStyle = color;
@@ -359,6 +360,10 @@ function stain(c, kind, seed, u) {
     return;
   }
   if (kind === 'crack') {
+    if (stamp(c, 'crack', 0, 0, S * 1.15, INK, 0.46 * (1 - u * u), seed * TAU)) {
+      c.restore();
+      return;
+    }
     // 龟裂：放射主裂 + 横向裂纹
     c.strokeStyle = INK;
     for (i = 0; i < 7; i++) {
