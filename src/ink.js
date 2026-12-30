@@ -9,7 +9,6 @@ var INK = '#1d2824',
   CINNABAR = '#b43322',
   MOON = '#f7f0d6',
   BROWN = '#4a2b23',
-  SMOKE = '#392f42',
   TAU = Math.PI * 2,
   cache = {};
 
@@ -329,28 +328,48 @@ function particle(c, p, u) {
 
 // 4 渍痕：已平移到位，multiply，约 1~1.6 格，随 u 渗透淡出
 function stain(c, kind, seed, u) {
-  var A = c.globalAlpha,
-    S = 96 * (1 + 0.6 * h(seed, 1)) * (0.86 + 0.2 * u),
-    af = A * (1 - u * u),
-    i,
-    j,
-    k,
-    a,
-    r,
-    x,
-    y,
-    P,
-    g;
   u = clamp(u);
+  const A = c.globalAlpha;
+  const S = 96 * (1 + 0.6 * h(seed, 1)) * (0.86 + 0.2 * u);
+  const fade = 1 - u * u;
+  const af = A * fade;
+  let i, k, a, r, g;
   c.save();
   c.globalCompositeOperation = 'multiply';
   c.lineCap = c.lineJoin = 'round';
-  if (kind === 'scorch' && stamp(c, 'splash', 0, 0, S * 1.55, BROWN, 0.48 * (1 - u * u))) {
+  if (kind === 'blood') {
+    // 斩击留下的朱砂刀痕随纸面慢慢洇淡。
+    const tilt = (h(seed, 2) - 0.5) * 1.25 - 0.28;
+    if (!stamp(c, 'slash', 0, 0, S * 1.28, CINNABAR, 0.82 * fade, tilt)) {
+      c.rotate(tilt);
+      c.globalAlpha = af * 0.7;
+      c.fillStyle = CINNABAR;
+      c.beginPath();
+      c.ellipse(0, 0, S * 0.41, S * 0.045, 0, 0, TAU);
+      c.fill();
+    }
+    c.restore();
+    return;
+  }
+  if (kind === 'sigil') {
+    // 同一阵盘被踩破后只留淡印，和仍能触发的伏兵区分。
+    if (!drawArt(c, 'mine', 0, 0, 96 * (1 + u * 0.17), 0.32 * fade)) {
+      c.strokeStyle = INK;
+      c.lineWidth = 3;
+      c.globalAlpha = af * 0.23;
+      c.beginPath();
+      c.arc(0, 0, 36, 0, TAU);
+      c.stroke();
+    }
+    c.restore();
+    return;
+  }
+  if (kind === 'scorch' && stamp(c, 'splash', 0, 0, S * 1.55, BROWN, 0.48 * fade)) {
     c.restore();
     return;
   }
   if (kind === 'crack') {
-    if (stamp(c, 'crack', 0, 0, S * 1.15, INK, 0.46 * (1 - u * u), seed * TAU)) {
+    if (stamp(c, 'crack', 0, 0, S * 1.15, INK, 0.46 * fade, seed * TAU)) {
       c.restore();
       return;
     }
@@ -405,124 +424,44 @@ function stain(c, kind, seed, u) {
       c.arc(Math.cos(a) * r, Math.sin(a) * r, S * 0.05 * (0.5 + h(seed, 70 + i)), 0, TAU);
       c.fill();
     }
-  } else if (kind === 'blood') {
-    // 一撇朱砂：重头尖尾 + 溅点
-    a = -0.6 + (h(seed, 2) - 0.5) * 1.4;
-    P = [];
-    for (j = 0; j <= 14; j++) {
-      k = j / 14;
-      r = S * (k - 0.5) * 0.92;
-      x = a + Math.sin(k * 2.2) * 0.3;
-      P.push([Math.cos(x) * r, Math.sin(x) * r, k]);
-    }
-    c.fillStyle = CINNABAR;
-    c.globalAlpha = af * 0.82;
-    trace(
-      c,
-      edges(P, function (t) {
-        return S * 0.085 * Math.pow(1 - t, 0.8) * Math.min(1, 0.3 + t * 7) + 0.4;
-      })
-    );
-    c.fill();
-    for (j = 0; j < 4; j++) {
-      x = a + (h(seed, 90 + j) - 0.5) * 0.9;
-      y = S * 0.52 * (0.5 + 0.5 * h(seed, 80 + j));
-      c.beginPath();
-      c.arc(Math.cos(x) * y, Math.sin(x) * y, S * 0.012 * (1 + 2 * h(seed, 100 + j)), 0, TAU);
-      c.fill();
-    }
-  } else {
-    // sigil：残破烟熏八卦
-    g = c.createRadialGradient(0, 0, 0, 0, 0, S * 0.55);
-    g.addColorStop(0, rgba(SMOKE, 0.45));
-    g.addColorStop(1, rgba(SMOKE, 0));
-    c.fillStyle = g;
-    c.globalAlpha = af;
-    c.beginPath();
-    c.arc(0, 0, S * 0.55, 0, TAU);
-    c.fill();
-    c.strokeStyle = INK;
-    for (i = 0; i < 8; i++) {
-      // 缺卦、断爻
-      if (h(seed, 110 + i) < 0.22) continue;
-      c.save();
-      c.rotate((i / 8) * TAU + seed * 0.5);
-      c.globalAlpha = af * (0.35 + 0.35 * h(seed, 120 + i));
-      c.lineWidth = Math.max(1.5, S * 0.026);
-      for (j = 0; j < 3; j++) {
-        y = -S * (0.2 + j * 0.075);
-        x = S * (0.1 - j * 0.012);
-        c.beginPath();
-        if (h(seed, 130 + i * 3 + j) < 0.45) {
-          c.moveTo(-x, y);
-          c.lineTo(-x * 0.25, y);
-          c.moveTo(x * 0.25, y);
-          c.lineTo(x, y);
-        } else {
-          c.moveTo(-x, y);
-          c.lineTo(x, y);
-        }
-        c.stroke();
-      }
-      c.restore();
-    }
-    c.lineCap = 'butt';
-    c.lineWidth = Math.max(1.5, S * 0.022);
-    c.globalAlpha = af * 0.4; // 断续外环
-    for (i = 0; i < 4; i++) {
-      a = i * 1.7 + h(seed, 150 + i);
-      c.beginPath();
-      c.arc(0, 0, S * 0.44, a, a + 0.8 + h(seed, 160 + i));
-      c.stroke();
-    }
   }
   c.restore();
 }
 
 // 5 巨字：已平移到位，2 格半透明狂草砸下，再化墨散开
 function glyph(c, ch, color, u) {
-  var A = c.globalAlpha,
-    sd = (ch.charCodeAt(0) % 97) / 97,
-    i,
-    a,
-    r,
-    s,
-    e,
-    f,
-    d;
   u = clamp(u);
-  e = 1 - Math.pow(1 - Math.min(1, u / 0.2), 3); // 砸下
-  f = 1 - Math.pow(1 - Math.min(1, u / 0.6), 2); // 飞墨
-  d = Math.max(0, (u - 0.4) / 0.6); // 化墨
+  const A = c.globalAlpha;
+  const seed = (ch.charCodeAt(0) % 97) / 97;
+  const press = Math.max(0, 1 - u / 0.2) ** 3;
+  const spread = 1 - Math.max(0, 1 - u / 0.6) ** 2;
+  const fade = Math.max(0, (u - 0.4) / 0.6);
+  const opacity = Math.min(1, u * 10) * (1 - fade * fade);
   c.save();
+  stamp(c, 'splash', 0, 0, 194 + 116 * spread, color, 0.18 * opacity, seed * TAU);
+  const spot = tintedArt(c, 'particle', color);
+  c.globalAlpha = A * 0.76 * opacity;
+  for (let i = 0; spot && i < 10; i++) {
+    const angle = h(seed, i) * TAU;
+    const distance = (44 + 95 * spread) * (0.68 + 0.55 * h(seed, i + 20));
+    const size = (7 + 16 * h(seed, i + 40)) * (1 - u * 0.56);
+    c.save();
+    c.rotate(angle);
+    c.drawImage(spot, distance - size, -size / 2, size * 1.65, size);
+    c.restore();
+  }
+  const scale = (1 + 1.4 * press) * (1 + 0.12 * fade);
+  c.scale(scale, scale);
   c.fillStyle = c.strokeStyle = color;
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.font = '192px Zhen, STKaiti, KaiTi, serif';
-  for (i = 0; i < 12; i++) {
-    // 飞墨：尾朝圆心的小泪滴
-    a = h(sd, i) * TAU;
-    r = 96 * (0.35 + 1.15 * f) * (0.6 + 0.7 * h(sd, i + 20));
-    s = (2 + 6 * h(sd, i + 40)) * (1 - 0.6 * u);
-    c.globalAlpha = A * 0.6 * (1 - u * u) * Math.min(1, u * 8);
-    c.save();
-    c.translate(Math.cos(a) * r, Math.sin(a) * r);
-    c.rotate(a);
-    c.beginPath();
-    c.moveTo(-s * 2.4, 0);
-    c.quadraticCurveTo(0, -s, s, 0);
-    c.quadraticCurveTo(0, s, -s * 2.4, 0);
-    c.fill();
-    c.restore();
-  }
-  c.scale((2.4 - 1.4 * e) * (1 + 0.12 * d), (2.4 - 1.4 * e) * (1 + 0.12 * d));
-  c.globalAlpha = A * 0.5 * Math.min(1, u * 10) * (1 - d * d);
+  c.globalAlpha = A * 0.58 * opacity;
   c.fillText(ch, 0, 0);
-  if (d > 0) {
-    // 描边晕开
+  if (fade > 0) {
     c.lineJoin = 'round';
-    c.lineWidth = 3 + 30 * d;
-    c.globalAlpha = A * 0.14 * (1 - d);
+    c.lineWidth = 3 + 30 * fade;
+    c.globalAlpha = A * 0.14 * (1 - fade);
     c.strokeText(ch, 0, 0);
   }
   c.restore();
@@ -538,55 +477,12 @@ function inscription(c, text, seal, color, u, quiet) {
   c.rotate(quiet ? 0 : -0.065);
   c.scale(1 + press * 0.18, 1 + press * 0.32);
   c.globalAlpha *= quiet ? 0.9 : 1 - press * 0.55;
-  if (quiet) {
+  // 横向伸展笔带，固定字高和朱印比例。两端的枯笔留在文字之外。
+  if (!stamp(c, 'banner', 0, -2, width + 144, color, 1, 0, 114)) {
     c.fillStyle = color;
     c.beginPath();
     c.roundRect(left - 8, -34, width + 52, 68, 8);
     c.fill();
-  } else {
-    // 锋头与收笔处留出飞白，笔迹固定，逐帧只改变落印尺度。
-    c.fillStyle = color;
-    c.beginPath();
-    c.moveTo(left - 24, -28);
-    c.lineTo(left - 5, -38);
-    c.quadraticCurveTo(0, -48, right + 30, -32);
-    c.lineTo(right + 6, -18);
-    c.lineTo(right + 32, -12);
-    c.lineTo(right + 12, 26);
-    c.quadraticCurveTo(3, 43, left - 20, 30);
-    c.lineTo(left - 6, 21);
-    c.lineTo(left - 38, 17);
-    c.lineTo(left - 15, 1);
-    c.closePath();
-    c.fill();
-    brush(
-      c,
-      [
-        { x: left - 43, y: 24 },
-        { x: left - 4, y: 34 },
-        { x: right + 40, y: 29 },
-      ],
-      7,
-      color,
-      false
-    );
-    brush(
-      c,
-      [
-        { x: left - 20, y: -34 },
-        { x: -10, y: -45 },
-        { x: right + 20, y: -34 },
-      ],
-      5,
-      color,
-      false
-    );
-    for (let i = 0; i < 7; i++) {
-      const sign = i % 2 ? -1 : 1;
-      c.beginPath();
-      c.arc(sign * (right + 19 + 26 * h(0.71, i)), -31 + 63 * h(0.43, i), 2 + 4 * h(0.14, i), 0, TAU);
-      c.fill();
-    }
   }
   c.textAlign = 'center';
   c.textBaseline = 'middle';

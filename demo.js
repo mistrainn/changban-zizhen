@@ -1,9 +1,10 @@
 import * as plaque from './src/plaque.js';
 import { Game, token } from './src/rules.js';
 import { Scene } from './src/render.js';
+import { bossPortrait } from './src/pieces.js';
 import { bosses, heroes, soldiers } from './src/units.js';
 import { defend } from './src/court.js';
-import { col, pathAt, row, stepRandom } from './src/field.js';
+import { col, pathAt, row, SHADOW, stepRandom } from './src/field.js';
 import { battlefields, generate } from './src/camps.js';
 import { onArtReady } from './src/art.js';
 
@@ -17,8 +18,31 @@ let scene = null,
   last = null,
   meters = [],
   acts = [],
+  bossChoice = null,
   march = null,
   index = 0;
+
+function bossCards() {
+  const root = $('demoBosses');
+  bosses.forEach((def, id) => {
+    const button = document.createElement('button');
+    const image = document.createElement('canvas');
+    image.width = 288;
+    image.height = 240;
+    button.type = 'button';
+    button.setAttribute('aria-label', def.name + ' · ' + def.tag);
+    button.addEventListener('click', () => {
+      // 同一幕横向比较敌将。斩将之后换人则回到出场画面。
+      const target = game.s.mobs.some((m) => m.k === '将') ? index : 0;
+      bossChoice = id;
+      build($('field').value);
+      if (target) stepTo(target);
+    });
+    button.append(image);
+    root.append(button);
+    bossPortrait(image, id);
+  });
+}
 
 function cards() {
   const root = $('demoCards');
@@ -59,7 +83,7 @@ function build(field) {
   stop();
   scene?.destroy();
   game = new Game(572291, (event, p) => {
-    if (event === 'rout') canvasEvent(event, p);
+    if (event === 'rout' || event === 'bossSkill') canvasEvent(event, p);
   });
   // 演示镜头与牌位固定，不随正式局的战场选路变化。
   const path = [
@@ -72,7 +96,7 @@ function build(field) {
   game.road = new Set(path);
   game.s.path = path;
   game.s.open.fill(false);
-  const squares = [a, b, 12, 14, 17, 39, 46, 55, 56, 65, 68];
+  const squares = [a, b, 12, 14, 17, 39, 46, 55, 56, 63, 65, 68];
   for (const i of squares) game.s.open[i] = true;
   Object.assign(
     game.s,
@@ -80,9 +104,20 @@ function build(field) {
   );
   game.s.phase = 'fight';
   game.s.mobs = [];
-  game.s.bossId = bosses.findIndex((b) => b.skill === (field === '八卦阵' ? 'sima' : 'blaze'));
+  const defaultBoss = { 官渡: '曹操', 八卦阵: '司马懿', 虎牢关: '吕布' };
+  game.s.bossId = bossChoice ?? bosses.findIndex((b) => b.name === defaultBoss[field]);
+  const enemy = bosses[game.s.bossId];
+  $('bossSkill').textContent = enemy.name + ' · ' + enemy.tag;
+  Array.from($('demoBosses').children).forEach((button, i) => {
+    button.setAttribute('aria-pressed', String(i === game.s.bossId));
+  });
   if (field === '虎牢关' && !game.s.landform.includes('slope')) {
     game.s.landform[6] = game.s.landform[7] = 'slope';
+  }
+  // 演示的伏兵固定在左下转角，官渡粮草挪到同一条路的下段。
+  if (game.s.landform[71] === 'oil') {
+    game.s.landform[71] = game.s.landform[72] = '';
+    game.s.landform[85] = game.s.landform[86] = 'oil';
   }
   game.s.slots.fill(null);
   game.s.slots[a] = token('白', ++game.s.id, 7);
@@ -91,7 +126,7 @@ function build(field) {
   game.s.ground[18] = 'rock';
   game.s.ground[64] = '';
   game.s.ground[68] = 'high';
-  for (const i of [14, 16, 17]) game.s.ground[i] = '';
+  for (const i of [14, 16, 17, 63]) game.s.ground[i] = '';
   game.s.slots[12] = { ...token('李', ++game.s.id, 2), stele: true };
   for (const [i, k, lv] of [
     [14, '索', 2],
@@ -99,6 +134,7 @@ function build(field) {
     [46, '赵', 4],
     [55, '岳', 5],
     [56, '云', 2],
+    [63, SHADOW, 3],
     [65, '飞', 3],
     [68, '弓', 4],
   ]) {
@@ -124,14 +160,15 @@ function build(field) {
     slot.innerHTML = ground ? '<span class="terrain-base ' + ground + '"></span>' : '';
     if (u) {
       const tile = document.createElement('span');
-      tile.className = 'piece ' + (u.stele ? 'word' : soldiers[u.k] ? 'basic' : 'word awake');
+      const kind = u.stele ? 'word' : u.k === SHADOW ? 'shadow' : soldiers[u.k] ? 'basic' : 'word awake';
+      tile.className = 'piece ' + kind;
       if (soldiers[u.k]) tile.style.setProperty('--paint', soldiers[u.k].color);
       tile.dataset.lv = u.lv;
       tile.innerHTML =
         '<span class="letter">' +
         u.k +
         '</span><span class="rank">' +
-        (u.stele ? '碑' : '★') +
+        (u.stele ? '碑' : u.k === SHADOW ? '' : '★') +
         u.lv +
         '</span>';
       slot.append(tile);
@@ -148,7 +185,7 @@ function build(field) {
     hammer = game.towers.find((t) => t.k === '岳云');
   const starts = [4, 7, 8.6, 10];
   const foes = ['卒', '疾', '盾', '医'].map((k, i) => game.spawn(false, k, starts[i]));
-  // 演示沿固定路线穿过左下转角，疾兵踏阵后停下，供后续招式瞄准。
+  // 疾兵踏阵后再走一格，让开地上的伏兵残印。
   const trap = { style: 'mine', lane: 11, ...pathAt(path, 11), r: 1.55 };
   game.s.zones.push(trap);
   const stops = [7.8, trap.lane, 12.8, 14.8];
@@ -156,12 +193,12 @@ function build(field) {
     const progress = Math.min(1, clock / 3);
     foes.forEach((m, i) => {
       m.d = starts[i] + (stops[i] - starts[i]) * progress;
+      if (m.k === '疾' && clock > 3) m.d += Math.min(1, (clock - 3) / 0.48);
       Object.assign(m, pathAt(path, m.d));
     });
+    if (clock >= 3.48) march = null;
   };
-  const boss = game.spawn(true);
-  boss.d = 17;
-  Object.assign(boss, pathAt(game.s.path, boss.d));
+  const boss = game.spawn(true, null, 25);
   scene = new Scene(game, low);
   clock = 0;
   index = 0;
@@ -183,16 +220,25 @@ function build(field) {
   acts = [
     [
       0,
-      '连营觉醒',
+      '首次觉醒',
       () => {
-        canvasEvent('formation', { group: [], newBonds: [], awakened: [t] });
+        canvasEvent('formation', { group: [], newBonds: [], awakened: [t], firstAwakening: true });
         if (!low) {
           for (const n of meters) n.classList.add('stamping');
           for (const slot of pair) slot.classList.add('welding');
         }
       },
     ],
-    [0.45, '合星', () => canvasEvent('merge', { a, b, formed: [] })],
+    [
+      0.45,
+      '三将连营',
+      () => {
+        canvasEvent('merge', { a, b, formed: [] });
+        const group = game.towers.filter((u) => u.hero && u !== t);
+        canvasEvent('formation', { group, newBonds: [], awakened: [] });
+      },
+      0.16,
+    ],
     [0.75, '枪芒', () => canvasEvent('attack', { t: fly, targets: [a1, a2, a3], special: true })],
     [
       1.05,
@@ -215,7 +261,6 @@ function build(field) {
       3,
       '伏兵',
       () => {
-        march = null;
         game.s.zones = [];
         canvasEvent('mine', { z: trap });
       },
@@ -225,19 +270,22 @@ function build(field) {
       3.8,
       '敌将预警',
       () => {
-        game.windUp(boss, bosses[boss.boss]);
+        // 固定镜头里的四名小兵在对侧，给一统六合留两名随行部下。
+        if (enemy.skill === 'qin') {
+          game.spawn(false, '卒', boss.d - 2.2);
+          game.spawn(false, '疾', boss.d + 1.9);
+          boss.hp = Math.round(boss.max * 0.7);
+        }
+        game.windUp(boss, enemy);
         canvasEvent('warning', { boss });
       },
     ],
     [
       4.15,
-      bosses[boss.boss].tag,
+      enemy.tag,
       () => {
-        const cells = boss.cells;
-        boss.prep = 0;
-        boss.cells = [];
-        const { skill, tag } = bosses[boss.boss];
-        canvasEvent('bossSkill', { boss, skill, name: tag, cells, hitCells: cells });
+        game.triggerBossSkill(boss, boss.prep);
+        game.s.mobs = game.s.mobs.filter((mob) => mob.hp > 0);
       },
       0.17,
     ],
@@ -260,7 +308,7 @@ function build(field) {
       },
     ],
     [7.55, '会心', () => canvasEvent('critical', { m: a1, damage: 1888 })],
-    [8, '击破得桃', () => defeat(a1, 2)],
+    [8, '白起斩杀得桃', () => defeat(a1, 2), 0.21],
     [8.45, '斩将', () => defeat(boss, 18), 0.16],
     [8.72, '刀光', () => canvasEvent('attack', { t: guan, targets: [a3] })],
     [8.93, guan.def.skillName, () => showSkill(guan, [a2, a3]), 0.22],
@@ -367,7 +415,13 @@ function stepTo(target) {
 }
 $('step').addEventListener('click', () => stepTo((index % acts.length) + 1));
 $('act').addEventListener('change', (e) => stepTo(Number(e.target.value)));
-$('field').addEventListener('change', (e) => build(e.target.value));
+$('field').addEventListener('change', (e) => {
+  bossChoice = null;
+  build(e.target.value);
+});
+$('bossSkill').addEventListener('click', () =>
+  stepTo(acts.findIndex(([, name]) => name === bosses[game.s.bossId].tag) + 1)
+);
 $('motion').addEventListener('click', () => {
   low = !low;
   motion();
@@ -389,10 +443,11 @@ onArtReady((name) => {
   if (name === 'formation' && scene && raf === null && scene.fx.some((f) => f.type === 'sigil'))
     scene.draw(0);
 });
-// 演示在第一幕静止等候，图片加载完成后补画一次兵身和伏兵。
+// 首屏载入期间也可选幕。图片和字体就绪后补画当前暂停帧。
 window.addEventListener('load', () => {
-  if (raf === null && index === 0) scene.draw(0);
+  if (raf === null) scene.draw(0);
 });
 cards();
+bossCards();
 motion();
 build($('field').value);

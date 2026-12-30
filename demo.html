@@ -62,8 +62,9 @@
     <div class="tray-lip" aria-hidden="true"></div>
     </div>
 
-    <section class="demo-cardcase" aria-label="字牌材质阶梯">
-      <div class="demo-cardline" id="demoCards"></div>
+    <section class="demo-cardcase" aria-label="敌将图鉴">
+      <div class="boss-heading"><h2>敌将点兵</h2><button id="bossSkill" type="button"></button></div>
+      <div id="demoBosses" role="group" aria-label="点选敌将切换战场上的徽图与姓名牌"></div>
       <span class="demo-pill" id="demoState">待命 · 点击播放完整演示</span>
     </section>
 
@@ -87,11 +88,14 @@
         <output id="tiltVal">14°</output>
       </label>
     </div>
+    <section class="demo-cardcase" aria-label="字牌材质阶梯">
+      <div class="demo-cardline" id="demoCards"></div>
+    </section>
     <ul class="demo-palette" aria-label="传统矿物色板">
       <li title="朱砂"></li><li title="石青"></li><li title="藤黄泥金"></li>
       <li title="花青"></li><li title="绛紫"></li><li title="月白"></li>
     </ul>
-    <p class="demo-caption">八卦阵可看霜封与定军，虎牢关可看落石。最后几幕依次展示关羽旋斩、雁门箭阵、春夜喜雨和虎贲出城。</p>
+    <p class="demo-caption">点选敌将换人，点击招式名查看出招。第 1、2、20 幕可看觉醒、连营与斩将题字。</p>
   </main>
 
   <script type="module" src="demo.js"></script>

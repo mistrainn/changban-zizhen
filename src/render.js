@@ -241,6 +241,7 @@ class Scene {
     this.impact = 0;
     this.plaques = plaque.layout(game);
     this.game = game;
+    if (game.wave?.boss) getArt(game.wave.boss.name);
     this.tempo = 1;
     this.needsClear = false;
     this.fx = [];
@@ -379,9 +380,19 @@ class Scene {
     this.add('glyph', p, 0.72, { text: char, color });
   }
   inscription(p, text, seal, color, below = p.y < P * 1.9) {
-    const pad = text.length * 28 + 68;
-    const x = clamp(p.x, pad, W - pad),
-      y = clamp(p.y + (below ? 1.2 : -1.2) * P, 0.73 * P, H - 0.73 * P);
+    const pad = text.length * 28 + 80;
+    const x = clamp(p.x, pad, W - pad);
+    const step = below ? P : -P;
+    let y = clamp(p.y + 1.2 * step, 0.73 * P, H - 0.73 * P);
+    // 落笔时若正好盖住邻牌，优先用外侧的空行。只选一次位置，播放时不漂移。
+    const coversTile = (cy) =>
+      this.game.s.slots.some((tile, i) => {
+        if (!tile || i >= FIELD) return false;
+        const pos = at(i);
+        return Math.abs(pos.x - x) < pad + P * 0.25 && Math.abs(pos.y - cy) < P * 0.9;
+      });
+    const next = p.y + 2 * step;
+    if (next > 0.73 * P && next < H - 0.73 * P && coversTile(y) && !coversTile(next)) y = next;
     this.add('inscription', { x, y }, 0.5, { text, seal, color });
   }
   lift(t) {
@@ -438,6 +449,7 @@ class Scene {
     this.fx.push({ type, ...p, d: duration, t: -(props.lag || 0), ...props });
   }
   event(ev, p, numbers) {
+    if (ev === 'start' && p.wave?.boss) getArt(p.wave.boss.name);
     this.plaques = plaque.layout(this.game);
     if (ev === 'formation') {
       const { group = [], newBonds, awakened } = p;
@@ -665,7 +677,9 @@ class Scene {
       const b = p.boss,
         pt = xy(b);
       const missed = p.cells.length && !p.hitCells.length;
-      this.add('skillTag', pt, 1.1, { text: missed ? '避开' : p.name, bad: !missed, color: green });
+      // 徽图上方留出血条。贴着顶边出招时，招式名改落在燕尾匾下方。
+      const label = { x: pt.x, y: pt.y < P * 1.25 ? pt.y + 151 : pt.y - 36 };
+      this.add('skillTag', label, 1.1, { text: missed ? '避开' : p.name, bad: !missed, color: green });
       if (['blaze', 'riot', 'howl'].includes(p.skill)) {
         for (const i of p.hitCells) {
           const target = at(i);
@@ -1058,12 +1072,11 @@ class Scene {
       c.translate(clamp(x, 113, W - 113), clamp(y - 40 - 61 * r, 36, H - 34));
       c.scale(scale, scale);
       c.rotate(-0.085);
-      if (f.amount) {
-        const hw = Math.min(66, str.length * 11);
-        ink.sealBase(c, -hw - 18, 0, 43);
-        text(c, -hw - 18, 2, '会', 32, moon);
-        text(c, 21, 3, str, 43, vermilion, moon, 'Georgia');
-      } else text(c, 0, 2, '会心', 39, vermilion, moon);
+      const sealX = f.amount ? -Math.min(66, str.length * 11) - 18 : -22;
+      ink.sealBase(c, sealX, 0, 43);
+      text(c, sealX, 2, '会', 32, moon);
+      if (f.amount) text(c, 21, 3, str, 43, vermilion, moon, 'Georgia');
+      else text(c, 21, 2, '心', 39, vermilion, moon);
     } else if (f.type === 'money') {
       const str = '+' + f.amount;
       const half = 7 * str.length;

@@ -25,6 +25,16 @@ const BOSS_ART = Object.freeze({
   plaque: 'assets/art/boss-plaque.webp',
   flag: 'assets/art/boss-flag.webp',
 });
+// 战局只预取当前波的敌将。用姓名做键，避免调整出场顺序后图文错配。
+const EMBLEM_ART = Object.freeze({
+  吕布: 'assets/art/boss-lubu.webp',
+  董卓: 'assets/art/boss-dongzhuo.webp',
+  曹操: 'assets/art/boss-caocao.webp',
+  司马懿: 'assets/art/boss-sima.webp',
+  黄巢: 'assets/art/boss-huangchao.webp',
+  蚩尤: 'assets/art/boss-chiyou.webp',
+  嬴政: 'assets/art/boss-qin.webp',
+});
 const VFX_ART = Object.freeze({
   ring: 'assets/art/vfx-ring.webp',
   slash: 'assets/art/vfx-slash.webp',
@@ -55,9 +65,11 @@ const sources = {
   ...LANDMARK_ART,
   ...ENEMY_ART,
   ...BOSS_ART,
+  ...EMBLEM_ART,
   ...VFX_ART,
   peach: 'assets/art/ui-peach.webp',
   seal: 'assets/art/ui-seal.webp',
+  banner: 'assets/art/ui-banner.webp',
 };
 
 const cache = new Map();
@@ -75,13 +87,14 @@ function getArt(name) {
     const image = new Image();
     entry = { image, ready: false };
     image.decoding = 'async';
-    image.onload = () => {
-      entry.ready = true;
-      notifyReady(name);
-    };
-    image.onerror = () => {
-      entry.ready = false;
-    };
+    entry.loaded = new Promise((resolve) => {
+      image.onload = () => {
+        entry.ready = true;
+        resolve();
+        notifyReady(name);
+      };
+      image.onerror = () => resolve();
+    });
     image.src = src;
     cache.set(src, entry);
   }
@@ -98,13 +111,19 @@ function preloadArt(
   names = [
     ...STATIC_ART,
     'peach',
+    'banner',
     ...Object.keys(ENEMY_ART),
     ...Object.keys(BOSS_ART),
     // 全屏定军阵仅随八卦阵底图预载。
     ...Object.keys(VFX_ART).filter((name) => name !== 'formation'),
   ]
 ) {
-  for (const name of names) getArt(name);
+  return Promise.all(
+    names.map((name) => {
+      getArt(name);
+      return cache.get(sources[name])?.loaded;
+    })
+  );
 }
 
 preloadArt();
