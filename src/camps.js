@@ -1,212 +1,329 @@
 /* 只依赖当前阵位，不把临时加成累乘进存档。改变任一字、破阵与恢复都重新计算。 */
-(function(root) {
+(function (root) {
   'use strict';
-  const common=typeof module!=='undefined'&&module.exports;
-  const F=common?require('./field.js'):root.Changban;
-  const {FIELD,COLS,MAX_STAR,point,near,row,pick,shuffle,mapStats,dist2}=F;
-  const HUB_STAR=3;
-  const terrain={
-    high:{mark:'高',title:'高台',desc:'在这里的兵将射程增加 0.65 格。武将有一字落在这里即可。'},
-    focus:{mark:'灵',title:'聚灵',desc:'攻击速度提高 35%，技能充能速度提高 20%。八卦阵中攻击速度改为翻倍。'},
-    rock:{mark:'山',title:'山石',desc:'无法开挖或布阵，也会挡住绊马索。'},
-    chest:{mark:'宝',title:'藏宝格',desc:'开挖后获得当前换牌价格一半的桃子，并减少 8 秒战法冷却。此后可正常布阵。'},
-    inkwell:{mark:'墨',title:'墨池',desc:'两名不同武将共用此字时，觉醒少需 1 星。达标后整支连营的攻击再提高 8%。'},
-    camp:{mark:'营',title:'残营',desc:'一铲开营，再免费打开至多两个相邻阵位。避开山石、藏宝和道路。'}
+  const common = typeof module !== 'undefined' && module.exports;
+  const F = common ? require('./field.js') : root.Changban;
+  const { FIELD, COLS, MAX_STAR, point, near, row, pick, shuffle, mapStats, dist2 } = F;
+  const HUB_STAR = 3;
+  const terrain = {
+    high: { mark: '高', title: '高台', desc: '在这里的兵将射程增加 0.65 格。武将有一字落在这里即可。' },
+    focus: {
+      mark: '灵',
+      title: '聚灵',
+      desc: '攻击速度提高 35%，技能充能速度提高 20%。八卦阵中攻击速度改为翻倍。',
+    },
+    rock: { mark: '山', title: '山石', desc: '无法开挖或布阵，也会挡住绊马索。' },
+    chest: {
+      mark: '宝',
+      title: '藏宝格',
+      desc: '开挖后获得当前换牌价格一半的桃子，并减少 8 秒战法冷却。此后可正常布阵。',
+    },
+    inkwell: {
+      mark: '墨',
+      title: '墨池',
+      desc: '两名不同武将共用此字时，觉醒少需 1 星。达标后整支连营的攻击再提高 8%。',
+    },
+    camp: { mark: '营', title: '残营', desc: '一铲开营，再免费打开至多两个相邻阵位。避开山石、藏宝和道路。' },
   };
-  const landforms={
-    shoal:{title:'浅滩',speed:.7,desc:'连续水纹路段，敌军涉水减速 30%。范围伤害更容易覆盖这里。'},
-    gate:{title:'关津',damage:1.25,desc:'石阶隘口，经过此格的敌军受到 25% 额外伤害。'},
-    slope:{title:'急坡',speed:1.25,desc:'斜石栈道，敌军顺坡加速 25%，适合用骑兵、绊马索或伏兵截停。'},
-    oil:{title:'火油段',fire:1.2,desc:'粮道草料遇火即燃。此处的灼烧、流血与火攻伤害提高 20%。'}
+  const landforms = {
+    shoal: { title: '浅滩', speed: 0.7, desc: '连续水纹路段，敌军涉水减速 30%。范围伤害更容易覆盖这里。' },
+    gate: { title: '关津', damage: 1.25, desc: '石阶隘口，经过此格的敌军受到 25% 额外伤害。' },
+    slope: { title: '急坡', speed: 1.25, desc: '斜石栈道，敌军顺坡加速 25%，适合用骑兵、绊马索或伏兵截停。' },
+    oil: { title: '火油段', fire: 1.2, desc: '粮道草料遇火即燃。此处的灼烧、流血与火攻伤害提高 20%。' },
   };
-  const battlefields={
-    官渡:{name:'火攻',hint:'双段火油，宜借火攻',terrain:'长粮道有两段火油，双藏宝和残营助你早成阵。',cd:42,passive:'每击破 10 名敌军，再得 2 个桃子。',effect:'点燃整条路线，在 4 秒内烧掉普通敌人最大生命的 75%，敌将为 14%。'},
-    八卦阵:{name:'定军',hint:'墨池易觉醒，宜连营',terrain:'腹地留有整块阵地，双聚灵、墨池与迷雾浅滩利于连营。',cd:39,passive:'聚灵格上的兵将攻速翻倍。',effect:'解除封冻、打断所有敌将读条，并使全体敌人停步 3 秒。'},
-    虎牢关:{name:'落石',hint:'雄关易伤，宜高台集火',terrain:'山石夹道，借关前高台集火，在虎牢雄关斩将。',cd:45,passive:'兵将对敌将造成的伤害提高 25%。',effect:'击溃最靠前的 7 名普通敌人，另对场上每位敌将造成 18% 最大生命的伤害。'}
+  const battlefields = {
+    官渡: {
+      name: '火攻',
+      hint: '双段火油，宜借火攻',
+      terrain: '长粮道有两段火油，双藏宝和残营助你早成阵。',
+      cd: 42,
+      passive: '每击破 10 名敌军，再得 2 个桃子。',
+      effect: '点燃整条路线，在 4 秒内烧掉普通敌人最大生命的 75%，敌将为 14%。',
+    },
+    八卦阵: {
+      name: '定军',
+      hint: '墨池易觉醒，宜连营',
+      terrain: '腹地留有整块阵地，双聚灵、墨池与迷雾浅滩利于连营。',
+      cd: 39,
+      passive: '聚灵格上的兵将攻速翻倍。',
+      effect: '解除封冻、打断所有敌将读条，并使全体敌人停步 3 秒。',
+    },
+    虎牢关: {
+      name: '落石',
+      hint: '雄关易伤，宜高台集火',
+      terrain: '山石夹道，借关前高台集火，在虎牢雄关斩将。',
+      cd: 45,
+      passive: '兵将对敌将造成的伤害提高 25%。',
+      effect: '击溃最靠前的 7 名普通敌人，另对场上每位敌将造成 18% 最大生命的伤害。',
+    },
   };
-  const bonds=[
-    ['蜀汉双雄','赵云','张飞','两人攻速提高 25%',t=>t.cd/=1.25],
-    ['岳家父子','岳飞','岳云','两人对敌将增伤 50%',t=>t.vsBoss*=1.5],
-    ['诗剑双绝','李白','白起','两人攻击无视护甲',t=>t.piercing=true],
-    ['诗酒知交','李白','杜甫','两人技能冷却缩短 28%',t=>t.skillCd*=.72],
-    ['桃园结义','关羽','张飞','两人对受控敌人增伤 55%',t=>t.hunter=true],
-    ['汉初谋断','韩信','张良','两人射程增加 0.55 格',t=>t.range+=.55],
-    ['楚汉争雄','项羽','韩信','两人攻击提高 32%',t=>t.damage*=1.32],
-    ['边关飞将','李牧','李广','两人普攻射程增加 0.6 格',t=>t.range+=.6],
-    ['行军破袭','李信','李靖','两人技能冷却缩短 25%',t=>t.skillCd*=.75],
-    ['风雷并起','杜牧','张角','两人攻击提高 30%',t=>t.damage*=1.3],
-    ['威震华夏','关羽','张辽','两人攻击速度提高 22%',t=>t.cd/=1.22]
-  ].map(([name,a,b,desc,apply])=>({name,a,b,desc,apply}));
-  const awakenings={
-    赵云:['常胜将军','沿全路往返贯穿七枪。龙胆保留至本将离阵。','path'],
-    岳云:['双锤镇岳','同时破甲 5 秒，震碎的护甲值也计入震爆伤害。','shatter'],
-    岳飞:['武穆','跨全图追击敌将。直捣黄龙引爆破敌，每层另扣 1.2% 最大生命。','falcon'],
-    张飞:['万人敌','断桥聚拢半径扩大 50%，定身结束后 3 秒内敌人无法加速或疾驰。','bridge'],
-    张辽:['古之召虎','突袭增至 6 人。技能后 3 秒保持满层攻速。','vanguard'],
-    张良:['留侯','号令覆盖全场。所有能攻击且有目标的受令兵将立即齐射一次，不消耗普攻进度。','guide'],
-    张角:['苍天已死','天雷增至 12 弹，允许折返。即使只有一个目标也可落满十二道。','storm'],
-    李白:['谪仙','醉剑中的穿甲剑气覆盖全图。醉剑每击破 3 敌延长 0.5 秒，最多延长 2 秒。','poet'],
-    白起:['杀神','每 10 层杀意攻击 +12%，上限 +240%。每次命中斩杀余血不超过 40% 的普通敌人和 20% 的敌将。','execute'],
-    李广:['飞将军','普攻忽略一半护甲。贯日箭无视护甲，命中首敌后折向来路，沿路再贯穿一次。','sun'],
-    李牧:['镇北良将','箭阵半径从 1.8 扩至 2.4 格，阵内敌军受到的控制时长增加 35%。','frontier'],
-    李信:['锐士奔袭','破袭至多连追 6 轮，每多一轮伤害再加 20%。','pursuit'],
-    李靖:['卫公兵法','溃乱至少覆盖半场敌军。溃乱者阵亡时，周围 2.6 格兵将加速 2 秒。','stratagem'],
-    韩信:['兵仙','每轮埋两阵，最多储备 6 阵，引爆时额外击退 1 格。','mines'],
-    杜牧:['东风破','传染的真火无视护甲，阵亡时的火爆伤害翻倍。','blaze'],
-    杜甫:['诗圣','春雨覆盖全图，全军加速 3 秒，战场战法冷却减少 3 秒。','spring'],
-    关羽:['武圣','每斩一敌多得 2 桃。斩杀敌将再得 15 桃，立即刷新过关斩将。','saint'],
-    项羽:['西楚霸王','对路线后半程的敌人狂怒增伤 40%。掀飞忽略一半韧性。','overlord']
+  const bonds = [
+    ['蜀汉双雄', '赵云', '张飞', '两人攻速提高 25%', (t) => (t.cd /= 1.25)],
+    ['岳家父子', '岳飞', '岳云', '两人对敌将增伤 50%', (t) => (t.vsBoss *= 1.5)],
+    ['诗剑双绝', '李白', '白起', '两人攻击无视护甲', (t) => (t.piercing = true)],
+    ['诗酒知交', '李白', '杜甫', '两人技能冷却缩短 28%', (t) => (t.skillCd *= 0.72)],
+    ['桃园结义', '关羽', '张飞', '两人对受控敌人增伤 55%', (t) => (t.hunter = true)],
+    ['汉初谋断', '韩信', '张良', '两人射程增加 0.55 格', (t) => (t.range += 0.55)],
+    ['楚汉争雄', '项羽', '韩信', '两人攻击提高 32%', (t) => (t.damage *= 1.32)],
+    ['边关飞将', '李牧', '李广', '两人普攻射程增加 0.6 格', (t) => (t.range += 0.6)],
+    ['行军破袭', '李信', '李靖', '两人技能冷却缩短 25%', (t) => (t.skillCd *= 0.75)],
+    ['风雷并起', '杜牧', '张角', '两人攻击提高 30%', (t) => (t.damage *= 1.3)],
+    ['威震华夏', '关羽', '张辽', '两人攻击速度提高 22%', (t) => (t.cd /= 1.22)],
+  ].map(([name, a, b, desc, apply]) => ({ name, a, b, desc, apply }));
+  const awakenings = {
+    赵云: ['常胜将军', '沿全路往返贯穿七枪。龙胆保留至本将离阵。', 'path'],
+    岳云: ['双锤镇岳', '同时破甲 5 秒，震碎的护甲值也计入震爆伤害。', 'shatter'],
+    岳飞: ['武穆', '跨全图追击敌将。直捣黄龙引爆破敌，每层另扣 1.2% 最大生命。', 'falcon'],
+    张飞: ['万人敌', '断桥聚拢半径扩大 50%，定身结束后 3 秒内敌人无法加速或疾驰。', 'bridge'],
+    张辽: ['古之召虎', '突袭增至 6 人。技能后 3 秒保持满层攻速。', 'vanguard'],
+    张良: ['留侯', '号令覆盖全场。所有能攻击且有目标的受令兵将立即齐射一次，不消耗普攻进度。', 'guide'],
+    张角: ['苍天已死', '天雷增至 12 弹，允许折返。即使只有一个目标也可落满十二道。', 'storm'],
+    李白: ['谪仙', '醉剑中的穿甲剑气覆盖全图。醉剑每击破 3 敌延长 0.5 秒，最多延长 2 秒。', 'poet'],
+    白起: [
+      '杀神',
+      '每 10 层杀意攻击 +12%，上限 +240%。每次命中斩杀余血不超过 40% 的普通敌人和 20% 的敌将。',
+      'execute',
+    ],
+    李广: ['飞将军', '普攻忽略一半护甲。贯日箭无视护甲，命中首敌后折向来路，沿路再贯穿一次。', 'sun'],
+    李牧: ['镇北良将', '箭阵半径从 1.8 扩至 2.4 格，阵内敌军受到的控制时长增加 35%。', 'frontier'],
+    李信: ['锐士奔袭', '破袭至多连追 6 轮，每多一轮伤害再加 20%。', 'pursuit'],
+    李靖: ['卫公兵法', '溃乱至少覆盖半场敌军。溃乱者阵亡时，周围 2.6 格兵将加速 2 秒。', 'stratagem'],
+    韩信: ['兵仙', '每轮埋两阵，最多储备 6 阵，引爆时额外击退 1 格。', 'mines'],
+    杜牧: ['东风破', '传染的真火无视护甲，阵亡时的火爆伤害翻倍。', 'blaze'],
+    杜甫: ['诗圣', '春雨覆盖全图，全军加速 3 秒，战场战法冷却减少 3 秒。', 'spring'],
+    关羽: ['武圣', '每斩一敌多得 2 桃。斩杀敌将再得 15 桃，立即刷新过关斩将。', 'saint'],
+    项羽: ['西楚霸王', '对路线后半程的敌人狂怒增伤 40%。掀飞忽略一半韧性。', 'overlord'],
   };
-  const awakening=t=>awakenings[t.k];
-  function roadTitle(s,i){
-    const k=s.landform?.[i];
-    if(k==='gate'&&s.field==='虎牢关')return '虎牢雄关';
-    if(k==='shoal'&&s.field==='八卦阵')return '迷雾浅滩';
-    return landforms[k]?.title||'';
+  const awakening = (t) => awakenings[t.k];
+  function roadTitle(s, i) {
+    const k = s.landform?.[i];
+    if (k === 'gate' && s.field === '虎牢关') return '虎牢雄关';
+    if (k === 'shoal' && s.field === '八卦阵') return '迷雾浅滩';
+    return landforms[k]?.title || '';
   }
   // 每段在自己的行程区间内选址。避开入口、城门、城防印和其他节点，保留可读的间隔。
-  function roadSegments({path,open},field,edge,random){
-    const landform=Array(FIELD).fill(''),last=path.length-1,guard=Math.ceil(last*.75);
-    const heights=i=>edge.filter(j=>!open[j]&&dist2(point(i),point(j))<=5);
-    const bend=k=>path[k]-path[k-1]!==path[k+1]-path[k];
-    function segment(type,from,to,len=1){
-      let best=-1,score=-1;
-      for(let k=Math.ceil(last*from);k<=Math.floor(last*to)&&k+len<=last-2;k++){
-        if(k<=guard&&guard<k+len||path.slice(k-2,k+len+2).some(i=>landform[i]))continue;
+  function roadSegments({ path, open }, field, edge, random) {
+    const landform = Array(FIELD).fill(''),
+      last = path.length - 1,
+      guard = Math.ceil(last * 0.75);
+    const heights = (i) => edge.filter((j) => !open[j] && dist2(point(i), point(j)) <= 5);
+    const bend = (k) => path[k] - path[k - 1] !== path[k + 1] - path[k];
+    function segment(type, from, to, len = 1) {
+      let best = -1,
+        score = -1;
+      for (let k = Math.ceil(last * from); k <= Math.floor(last * to) && k + len <= last - 2; k++) {
+        if ((k <= guard && guard < k + len) || path.slice(k - 2, k + len + 2).some((i) => landform[i]))
+          continue;
         // 关前留足高台。水面偏好回弯，栈纹尽量顺着直道。
-        let value=random()*2;
-        if(type==='gate')value+=heights(path[k]).length+(bend(k)?0:1);
-        if(type==='shoal'&&bend(k+1))value+=1;
-        if(type==='slope'&&!bend(k)&&!bend(k+len-1))value+=3;
-        if(value>score){best=k;score=value;}
+        let value = random() * 2;
+        if (type === 'gate') value += heights(path[k]).length + (bend(k) ? 0 : 1);
+        if (type === 'shoal' && bend(k + 1)) value += 1;
+        if (type === 'slope' && !bend(k) && !bend(k + len - 1)) value += 3;
+        if (value > score) {
+          best = k;
+          score = value;
+        }
       }
-      if(best>=0)for(let j=0;j<len;j++)landform[path[best+j]]=type;
+      if (best >= 0) for (let j = 0; j < len; j++) landform[path[best + j]] = type;
       return path[best];
     }
     let gate;
-    if(field==='官渡'){
-      segment('oil',.28,.38,2);
-      segment('oil',.54,.65,2);
-      const extra=random();
-      if(extra<.32)segment('shoal',.09,.18,random()<.5?2:3);
-      else if(extra<.54)gate=segment('gate',.11,.22);
-      else if(extra<.78)segment('slope',.79,.9,random()<.5?1:2);
-    }else{
-      gate=segment('gate',.54,.71);
-      segment('shoal',.16,.38,field==='八卦阵'||random()<.5?3:2);
-      if(random()<.38)segment('slope',.79,.9,random()<.5?1:2);
+    if (field === '官渡') {
+      segment('oil', 0.28, 0.38, 2);
+      segment('oil', 0.54, 0.65, 2);
+      const extra = random();
+      if (extra < 0.32) segment('shoal', 0.09, 0.18, random() < 0.5 ? 2 : 3);
+      else if (extra < 0.54) gate = segment('gate', 0.11, 0.22);
+      else if (extra < 0.78) segment('slope', 0.79, 0.9, random() < 0.5 ? 1 : 2);
+    } else {
+      gate = segment('gate', 0.54, 0.71);
+      segment('shoal', 0.16, 0.38, field === '八卦阵' || random() < 0.5 ? 3 : 2);
+      if (random() < 0.38) segment('slope', 0.79, 0.9, random() < 0.5 ? 1 : 2);
     }
-    return {landform,gate};
+    return { landform, gate };
   }
-  function generate(map,random,field=map.field||pick(Object.keys(battlefields),random),legacy=false) {
-    const {open,path,starts=[]}=map,{land,gold,edge,road}=mapStats(path);
-    const ground=Array(FIELD).fill(''),free=i=>i>=0&&!open[i]&&!ground[i];
-    const safe=new Set(starts.slice(0,2).flatMap(i=>near[i]));
-    const center=field==='八卦阵'?F.interior(road):[];
-    const {landform,gate}=legacy?{}:roadSegments(map,field,edge,random);
-    function place(type,...pools) {
-      for(const pool of pools){
-        const options=pool.filter(free);
-        if(!options.length)continue;
-        const i=pick(options,random);ground[i]=type;return i;
+  function generate(
+    map,
+    random,
+    field = map.field || pick(Object.keys(battlefields), random),
+    legacy = false
+  ) {
+    const { open, path, starts = [] } = map,
+      { land, gold, edge, road } = mapStats(path);
+    const ground = Array(FIELD).fill(''),
+      free = (i) => i >= 0 && !open[i] && !ground[i];
+    const safe = new Set(starts.slice(0, 2).flatMap((i) => near[i]));
+    const center = field === '八卦阵' ? F.interior(road) : [];
+    const { landform, gate } = legacy ? {} : roadSegments(map, field, edge, random);
+    function place(type, ...pools) {
+      for (const pool of pools) {
+        const options = pool.filter(free);
+        if (!options.length) continue;
+        const i = pick(options, random);
+        ground[i] = type;
+        return i;
       }
     }
-    if(!legacy&&field==='八卦阵'){
+    if (!legacy && field === '八卦阵') {
       // 用短射程武将的攻击圆估算各个拼字方向。兼顾接敌、横竖延伸和阵心留白。
-      let best=-1,score=-1;
-      for(const i of center.filter(free)){
-        const exits=near[i].filter(j=>!road.has(j)),a=point(i);
-        const useful=exits.filter(j=>{
-          const b=point(j),mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
-          return path.some(k=>dist2(mid,point(k))<=1.9**2);
+      let best = -1,
+        score = -1;
+      for (const i of center.filter(free)) {
+        const exits = near[i].filter((j) => !road.has(j)),
+          a = point(i);
+        const useful = exits.filter((j) => {
+          const b = point(j),
+            mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+          return path.some((k) => dist2(mid, point(k)) <= 1.9 ** 2);
         });
-        const value=useful.length*4+exits.length+random();
-        if(value>score){best=i;score=value;}
-      }
-      place('inkwell',[best],land.filter(i=>near[i].filter(n=>!road.has(n)).length>=3));
-    }
-    const ordinary=edge.filter(i=>!gold.includes(i));
-    // 关前高台先占位，避免被聚灵或山石挤走。第三座高台与第三块山石二选一。
-    const fort=field==='虎牢关'&&!legacy,extra=fort?random():1;
-    if(fort){
-      const close=edge.filter(i=>dist2(point(gate),point(i))<=5);
-      for(let n=0;n<(extra<.35?3:2);n++)place('high',close,edge);
-    }else place('high',ordinary.filter(i=>near[i].some(j=>!road.has(j))),edge,land);
-    place('focus',gold,edge,land);
-    if(!legacy&&field==='八卦阵')place('focus',gold,edge);
-    // 不让山石封住开局字对的另一出口，也不吃掉黄金格和阵心。
-    const rocks=land.filter(i=>!gold.includes(i)&&!safe.has(i)&&!center.includes(i)&&!near[i].some(n=>ground[n]==='inkwell'));
-    const away=rocks.filter(i=>!near[i].some(j=>open[j]));
-    const rockCount=fort?2+Number(extra>=.7):1;
-    for(let n=0;n<rockCount;n++)place('rock',away.filter(i=>!edge.includes(i)),away,rocks);
-    place('chest',ordinary,edge,land);
-    if(!legacy&&field==='官渡'){
-      place('chest',ordinary,edge);
-      const camps=land.filter(i=>campNeighbors({ground,open,path},i).length===2);
-      place('camp',camps.filter(i=>edge.includes(i)),camps);
-    }
-    // v4 升级只补当时的四种陆地，已挖开的格子和在途敌军不变化。
-    return legacy?{ground,field:pick(Object.keys(battlefields),random),tactic:16}:{ground,landform,field,tactic:16};
-  }
-  function campNeighbors({open,ground,path},i){
-    return near[i].filter(j=>!open[j]&&!path.includes(j)&&!['rock','chest','camp'].includes(ground[j]))
-      .sort((a,b)=>Number(!!ground[b])-Number(!!ground[a])||a-b).slice(0,2);
-  }
-  function landformAt(s,m){
-    return s.landform?.[s.path[Math.round(m.d)]]||'';
-  }
-  function hubThreshold(state,terms,i){
-    return Math.max(1,(terms.hubStar||HUB_STAR)-Number(state.ground?.[i]==='inkwell'));
-  }
-  function components(towers,byCell,slots,state,terms) {
-    let longest=0;
-    const seen=new Set(),groups=[];
-    // 先按有效星级判定共享与觉醒。失联只切断连营和羁绊，不停用原来的技能。
-    for(const t of towers)if(t.hero&&!t.disabled){
-      const ends=[t.left,t.right];
-      t.hubs=ends.filter(i=>new Set(byCell[i].filter(u=>u.hero&&!u.disabled).map(u=>u.k)).size>=2);
-      t.litHubs=t.hubs.filter(i=>slots[i].lv>=hubThreshold(state,terms,i));
-      if(t.litHubs.length||ends.every(i=>slots[i].lv===MAX_STAR)){
-        t.awake=awakening(t);
-        t.skillCd*=.8;
-      }
-    }
-    for(const t of towers) {
-      if(!t.hero||t.disabled||t.isolated||seen.has(t))continue;
-      const team=[t];seen.add(t);
-      for(let q=0;q<team.length;q++){
-        const h=team[q];
-        for(const i of [h.left,h.right])for(const u of byCell[i]){
-          if(u.hero&&!u.disabled&&!u.isolated&&!seen.has(u)){seen.add(u);team.push(u);}
+        const value = useful.length * 4 + exits.length + random();
+        if (value > score) {
+          best = i;
+          score = value;
         }
       }
-      const ink=team.some(t=>t.litHubs.some(i=>state.ground?.[i]==='inkwell'&&
-        byCell[i].some(u=>u.hero&&!u.disabled&&!u.isolated&&u.k!==t.k)));
-      const mult=1.28**(team.length-1)*(ink?1.08:1);
+      place(
+        'inkwell',
+        [best],
+        land.filter((i) => near[i].filter((n) => !road.has(n)).length >= 3)
+      );
+    }
+    const ordinary = edge.filter((i) => !gold.includes(i));
+    // 关前高台先占位，避免被聚灵或山石挤走。第三座高台与第三块山石二选一。
+    const fort = field === '虎牢关' && !legacy,
+      extra = fort ? random() : 1;
+    if (fort) {
+      const close = edge.filter((i) => dist2(point(gate), point(i)) <= 5);
+      for (let n = 0; n < (extra < 0.35 ? 3 : 2); n++) place('high', close, edge);
+    } else
+      place(
+        'high',
+        ordinary.filter((i) => near[i].some((j) => !road.has(j))),
+        edge,
+        land
+      );
+    place('focus', gold, edge, land);
+    if (!legacy && field === '八卦阵') place('focus', gold, edge);
+    // 不让山石封住开局字对的另一出口，也不吃掉黄金格和阵心。
+    const rocks = land.filter(
+      (i) =>
+        !gold.includes(i) &&
+        !safe.has(i) &&
+        !center.includes(i) &&
+        !near[i].some((n) => ground[n] === 'inkwell')
+    );
+    const away = rocks.filter((i) => !near[i].some((j) => open[j]));
+    const rockCount = fort ? 2 + Number(extra >= 0.7) : 1;
+    for (let n = 0; n < rockCount; n++)
+      place(
+        'rock',
+        away.filter((i) => !edge.includes(i)),
+        away,
+        rocks
+      );
+    place('chest', ordinary, edge, land);
+    if (!legacy && field === '官渡') {
+      place('chest', ordinary, edge);
+      const camps = land.filter((i) => campNeighbors({ ground, open, path }, i).length === 2);
+      place(
+        'camp',
+        camps.filter((i) => edge.includes(i)),
+        camps
+      );
+    }
+    // v4 升级只补当时的四种陆地，已挖开的格子和在途敌军不变化。
+    return legacy
+      ? { ground, field: pick(Object.keys(battlefields), random), tactic: 16 }
+      : { ground, landform, field, tactic: 16 };
+  }
+  function campNeighbors({ open, ground, path }, i) {
+    return near[i]
+      .filter((j) => !open[j] && !path.includes(j) && !['rock', 'chest', 'camp'].includes(ground[j]))
+      .sort((a, b) => Number(!!ground[b]) - Number(!!ground[a]) || a - b)
+      .slice(0, 2);
+  }
+  function landformAt(s, m) {
+    return s.landform?.[s.path[Math.round(m.d)]] || '';
+  }
+  function hubThreshold(state, terms, i) {
+    return Math.max(1, (terms.hubStar || HUB_STAR) - Number(state.ground?.[i] === 'inkwell'));
+  }
+  function components(towers, byCell, slots, state, terms) {
+    let longest = 0;
+    const seen = new Set(),
+      groups = [];
+    // 先按有效星级判定共享与觉醒。失联只切断连营和羁绊，不停用原来的技能。
+    for (const t of towers)
+      if (t.hero && !t.disabled) {
+        const ends = [t.left, t.right];
+        t.hubs = ends.filter(
+          (i) => new Set(byCell[i].filter((u) => u.hero && !u.disabled).map((u) => u.k)).size >= 2
+        );
+        t.litHubs = t.hubs.filter((i) => slots[i].lv >= hubThreshold(state, terms, i));
+        if (t.litHubs.length || ends.every((i) => slots[i].lv === MAX_STAR)) {
+          t.awake = awakening(t);
+          t.skillCd *= 0.8;
+        }
+      }
+    for (const t of towers) {
+      if (!t.hero || t.disabled || t.isolated || seen.has(t)) continue;
+      const team = [t];
+      seen.add(t);
+      for (let q = 0; q < team.length; q++) {
+        const h = team[q];
+        for (const i of [h.left, h.right])
+          for (const u of byCell[i]) {
+            if (u.hero && !u.disabled && !u.isolated && !seen.has(u)) {
+              seen.add(u);
+              team.push(u);
+            }
+          }
+      }
+      const ink = team.some((t) =>
+        t.litHubs.some(
+          (i) =>
+            state.ground?.[i] === 'inkwell' &&
+            byCell[i].some((u) => u.hero && !u.disabled && !u.isolated && u.k !== t.k)
+        )
+      );
+      const mult = 1.28 ** (team.length - 1) * (ink ? 1.08 : 1);
       groups.push(team);
-      longest=Math.max(longest,team.length);
-      for(const v of team){
-        v.camp=team.length;v.inkBonus=ink;v.mult=mult;v.damage*=mult;
+      longest = Math.max(longest, team.length);
+      for (const v of team) {
+        v.camp = team.length;
+        v.inkBonus = ink;
+        v.mult = mult;
+        v.damage *= mult;
       }
     }
-    return {groups,longest};
+    return { groups, longest };
   }
-  function tethers(towers,byCell,path,ground,slots){
-    const edges=new Map(),road=new Set(path);
-    for(const t of towers.filter(v=>v.def.style==='rope'&&!v.disabled)){
-      const start=t.left;
-      for(const delta of [-COLS,COLS,-1,1]){
-        const crossing=[];
-        for(let d=1;d<=t.range;d++){
-          const end=start+d*delta;
-          if(end<0||end>=FIELD||Math.abs(delta)===1&&row(end)!==row(start)||ground[end]==='rock')break;
-          if(road.has(end)){crossing.push(path.indexOf(end));continue;}
-          if(!slots[end])continue;
-          const anchor=byCell[end].find(v=>!v.hero&&!v.disabled);
-          if(crossing.length&&anchor){
-            const key=[Math.min(start,end),Math.max(start,end)].join('.');
-            const slow=.55+.04*(slots[start].lv-1);
-            if(!edges.has(key)||edges.get(key).slow<slow)edges.set(key,{start,end,crossing,slow});
+  function tethers(towers, byCell, path, ground, slots) {
+    const edges = new Map(),
+      road = new Set(path);
+    for (const t of towers.filter((v) => v.def.style === 'rope' && !v.disabled)) {
+      const start = t.left;
+      for (const delta of [-COLS, COLS, -1, 1]) {
+        const crossing = [];
+        for (let d = 1; d <= t.range; d++) {
+          const end = start + d * delta;
+          if (
+            end < 0 ||
+            end >= FIELD ||
+            (Math.abs(delta) === 1 && row(end) !== row(start)) ||
+            ground[end] === 'rock'
+          )
+            break;
+          if (road.has(end)) {
+            crossing.push(path.indexOf(end));
+            continue;
+          }
+          if (!slots[end]) continue;
+          const anchor = byCell[end].find((v) => !v.hero && !v.disabled);
+          if (crossing.length && anchor) {
+            const key = [Math.min(start, end), Math.max(start, end)].join('.');
+            const slow = 0.55 + 0.04 * (slots[start].lv - 1);
+            if (!edges.has(key) || edges.get(key).slow < slow) edges.set(key, { start, end, crossing, slow });
           }
           break;
         }
@@ -214,154 +331,244 @@
     }
     return [...edges.values()];
   }
-  function evaluate(towers,byCell,slots,path,state={},terms={}) {
-    const {ground=[],hexes=[],field}=state;
-    const live=new Set(),buffs=[],advisors=[];
-    for(const t of towers) {
-      const a=hexes[t.left]?.skill,b=hexes[t.right]?.skill;
-      t.disabled=a==='sima'||b==='sima'||a==='blaze'||b==='blaze';
-      t.isolated=a==='riot'||b==='riot';
-      t.bonds=[];t.hubs=[];t.camp=1;t.mult=1;t.vsBoss=field==='虎牢关'?1.25:1;
-      t.ground=[...new Set([ground[t.left],ground[t.right]].filter(Boolean))];
-      if(terms.join&&t.ground.some(k=>k==='high'||k==='focus')){
-        t.ground=[...new Set([...t.ground,'high','focus'])];t.royal='榫卯';
+  function evaluate(towers, byCell, slots, path, state = {}, terms = {}) {
+    const { ground = [], hexes = [], field } = state;
+    const live = new Set(),
+      buffs = [],
+      advisors = [];
+    for (const t of towers) {
+      const a = hexes[t.left]?.skill,
+        b = hexes[t.right]?.skill;
+      t.disabled = a === 'sima' || b === 'sima' || a === 'blaze' || b === 'blaze';
+      t.isolated = a === 'riot' || b === 'riot';
+      t.bonds = [];
+      t.hubs = [];
+      t.camp = 1;
+      t.mult = 1;
+      t.vsBoss = field === '虎牢关' ? 1.25 : 1;
+      t.ground = [...new Set([ground[t.left], ground[t.right]].filter(Boolean))];
+      if (terms.join && t.ground.some((k) => k === 'high' || k === 'focus')) {
+        t.ground = [...new Set([...t.ground, 'high', 'focus'])];
+        t.royal = '榫卯';
       }
-      if(t.ground.includes('high'))t.range+=.65;
-      if(t.ground.includes('focus')){t.cd/=field==='八卦阵'?2:1.35;t.skillCd/=1.2;}
-      if(t.disabled)continue;
-      if(t.hero&&!t.isolated)live.add(t.k);
-      if(t.def.style==='advisor')advisors.push(t);
+      if (t.ground.includes('high')) t.range += 0.65;
+      if (t.ground.includes('focus')) {
+        t.cd /= field === '八卦阵' ? 2 : 1.35;
+        t.skillCd /= 1.2;
+      }
+      if (t.disabled) continue;
+      if (t.hero && !t.isolated) live.add(t.k);
+      if (t.def.style === 'advisor') advisors.push(t);
     }
-    const camps=components(towers,byCell,slots,state,terms);
-    for(const bond of bonds){
-      if(!live.has(bond.a)||!live.has(bond.b))continue;
-      const half=towers.filter(t=>!t.disabled&&!t.isolated&&(t.k===bond.a||t.k===bond.b));
-      buffs.push({bond,from:half.find(t=>t.k===bond.a),to:half.find(t=>t.k===bond.b)});
-      for(const t of half){t.bonds.push(bond);bond.apply(t);}
+    const camps = components(towers, byCell, slots, state, terms);
+    for (const bond of bonds) {
+      if (!live.has(bond.a) || !live.has(bond.b)) continue;
+      const half = towers.filter((t) => !t.disabled && !t.isolated && (t.k === bond.a || t.k === bond.b));
+      buffs.push({ bond, from: half.find((t) => t.k === bond.a), to: half.find((t) => t.k === bond.b) });
+      for (const t of half) {
+        t.bonds.push(bond);
+        bond.apply(t);
+      }
     }
-    for(const t of towers){
-      if(!t.disabled&&!t.def.support){
-        if(terms.couplet&&t.camp>1){t.cd/=1.25;t.range+=.4;t.royal='对句';}
-        if(terms.escort&&!t.hero&&state.life<terms.life){
-          t.cd/=1+.25*(terms.life-state.life);t.royal='护驾';
+    for (const t of towers) {
+      if (!t.disabled && !t.def.support) {
+        if (terms.couplet && t.camp > 1) {
+          t.cd /= 1.25;
+          t.range += 0.4;
+          t.royal = '对句';
         }
-        const levels=advisors.filter(a=>dist2(a,t)<=a.range**2).map(a=>slots[a.left].lv);
-        t.advice=Math.max(0,...levels);
-        if(t.advice){
-          t.damage*=1.2+.06*(t.advice-1);
-          t.cd/=1.15+.04*(t.advice-1);
+        if (terms.escort && !t.hero && state.life < terms.life) {
+          t.cd /= 1 + 0.25 * (terms.life - state.life);
+          t.royal = '护驾';
+        }
+        const levels = advisors.filter((a) => dist2(a, t) <= a.range ** 2).map((a) => slots[a.left].lv);
+        t.advice = Math.max(0, ...levels);
+        if (t.advice) {
+          t.damage *= 1.2 + 0.06 * (t.advice - 1);
+          t.cd /= 1.15 + 0.04 * (t.advice - 1);
         }
       }
-      t.coverage=path.filter(i=>dist2(t,point(i))<=t.range*t.range);
+      t.coverage = path.filter((i) => dist2(t, point(i)) <= t.range * t.range);
     }
-    const ropes=tethers(towers,byCell,path,ground,slots);
-    return {towers,byCell,...camps,buffs,ropes};
+    const ropes = tethers(towers, byCell, path, ground, slots);
+    return { towers, byCell, ...camps, buffs, ropes };
   }
-  function furyBonus(t){
-    return t.k==='白起'?Math.min(20,Math.floor((t.clock?.fury||0)/10))*(t.awake?.12:.06):0;
+  function furyBonus(t) {
+    return t.k === '白起' ? Math.min(20, Math.floor((t.clock?.fury || 0) / 10)) * (t.awake ? 0.12 : 0.06) : 0;
   }
   function attackRate(t) {
-    const c=t.clock;
-    if(!c)return 1;
-    const personal=t.k==='赵云'?1+.05*(c.dragon||0):t.k==='张辽'?
-      1+(c.rapidMax?1:Math.min(1,.12*(c.crowd||0))):c.drunk?2:1;
-    return personal*(c.rapid?1/.65:1);
+    const c = t.clock;
+    if (!c) return 1;
+    const personal =
+      t.k === '赵云'
+        ? 1 + 0.05 * (c.dragon || 0)
+        : t.k === '张辽'
+          ? 1 + (c.rapidMax ? 1 : Math.min(1, 0.12 * (c.crowd || 0)))
+          : c.drunk
+            ? 2
+            : 1;
+    return personal * (c.rapid ? 1 / 0.65 : 1);
   }
   // 显示比较的是同星、无加成的数值。条件伤害与无视护甲单列，不混进普攻。
   function bonuses(t) {
-    if(t.disabled)return [];
-    const b=t.base,items=[];
-    function gain(icon,label,ratio){
-      if(ratio>1.001)items.push({icon,label,value:'+'+Math.round(100*(ratio-1))+'%'});
+    if (t.disabled) return [];
+    const b = t.base,
+      items = [];
+    function gain(icon, label, ratio) {
+      if (ratio > 1.001) items.push({ icon, label, value: '+' + Math.round(100 * (ratio - 1)) + '%' });
     }
-    if(!t.def.support){
-      gain('power','攻击',t.damage*(1+furyBonus(t))/b.damage);
-      gain('swift','攻速',b.cd/t.cd*attackRate(t));
-      if(t.skillCd<b.skillCd)items.push({icon:'clock',label:'技能冷却',value:'−'+Math.round(100*(1-t.skillCd/b.skillCd))+'%'});
-      if(t.piercing)items.push({icon:'sword',label:'无视护甲',value:''});
-      if(t.hunter)items.push({icon:'sword',label:'对受控敌军',value:'+55%'});
-      gain('flag','对敌将',t.vsBoss);
+    if (!t.def.support) {
+      gain('power', '攻击', (t.damage * (1 + furyBonus(t))) / b.damage);
+      gain('swift', '攻速', (b.cd / t.cd) * attackRate(t));
+      if (t.skillCd < b.skillCd)
+        items.push({
+          icon: 'clock',
+          label: '技能冷却',
+          value: '−' + Math.round(100 * (1 - t.skillCd / b.skillCd)) + '%',
+        });
+      if (t.piercing) items.push({ icon: 'sword', label: '无视护甲', value: '' });
+      if (t.hunter) items.push({ icon: 'sword', label: '对受控敌军', value: '+55%' });
+      gain('flag', '对敌将', t.vsBoss);
     }
-    if(t.range>b.range)items.push({icon:'sight',label:t.def.support?'范围':'射程',value:'+'+(+(t.range-b.range).toFixed(2))+' 格'});
+    if (t.range > b.range)
+      items.push({
+        icon: 'sight',
+        label: t.def.support ? '范围' : '射程',
+        value: '+' + +(t.range - b.range).toFixed(2) + ' 格',
+      });
     return items;
   }
 
   // 干扰跟随地格；实体牌的身份、位置和真实星级只由玩家操作改变。
-  const hexDefs={
-    blaze:{name:'火笼',seconds:6,desc:'暂停出战与连营'},
-    howl:{name:'震慑',seconds:7,desc:'暂时压星，合星仍按原星级'},
-    riot:{name:'失联',seconds:6,desc:'连营倍率与羁绊暂失，仍可攻击'},
-    sima:{name:'霜封',seconds:4.5,desc:'暂停出战，春雨或定军可提前解除'}
+  const hexDefs = {
+    blaze: { name: '火笼', seconds: 6, desc: '暂停出战与连营' },
+    howl: { name: '震慑', seconds: 7, desc: '暂时压星，合星仍按原星级' },
+    riot: { name: '失联', seconds: 6, desc: '连营倍率与羁绊暂失，仍可攻击' },
+    sima: { name: '霜封', seconds: 4.5, desc: '暂停出战，春雨或定军可提前解除' },
   };
-  function effectiveLevel(u,hex){
-    return hex?.skill==='howl'?Math.max(1,u.lv-(u.lv>=6?2:1)):u.lv;
+  function effectiveLevel(u, hex) {
+    return hex?.skill === 'howl' ? Math.max(1, u.lv - (u.lv >= 6 ? 2 : 1)) : u.lv;
   }
-  function isFrost(h){return h?.skill==='sima';}
-  function thaw(s){
-    let changed=false;
-    for(let i=0;i<FIELD;i++)if(isFrost(s.hexes[i])){s.hexes[i]=null;changed=true;}
+  function isFrost(h) {
+    return h?.skill === 'sima';
+  }
+  function thaw(s) {
+    let changed = false;
+    for (let i = 0; i < FIELD; i++)
+      if (isFrost(s.hexes[i])) {
+        s.hexes[i] = null;
+        changed = true;
+      }
     return changed;
   }
-  function targetCells(game,skill) {
-    if(!F.has(hexDefs,skill))return [];
-    const s=game.s;
-    const active=game.byCell.flatMap((ts,i)=>ts.some(t=>!t.disabled)&&(skill==='sima'||!s.slots[i]?.stele)?[i]:[]);
-    const cells=shuffle(active,()=>game.traffic());
-    if(skill==='blaze'){
-      const rank=i=>game.byCell[i].filter(t=>t.hero&&!t.disabled).length*10+s.slots[i].lv;
-      return cells.sort((a,b)=>rank(b)-rank(a)).slice(0,1);
+  function targetCells(game, skill) {
+    if (!F.has(hexDefs, skill)) return [];
+    const s = game.s;
+    const active = game.byCell.flatMap((ts, i) =>
+      ts.some((t) => !t.disabled) && (skill === 'sima' || !s.slots[i]?.stele) ? [i] : []
+    );
+    const cells = shuffle(active, () => game.traffic());
+    if (skill === 'blaze') {
+      const rank = (i) => game.byCell[i].filter((t) => t.hero && !t.disabled).length * 10 + s.slots[i].lv;
+      return cells.sort((a, b) => rank(b) - rank(a)).slice(0, 1);
     }
-    if(skill==='howl')return cells.filter(i=>s.slots[i].lv>1).sort((a,b)=>s.slots[b].lv-s.slots[a].lv).slice(0,4);
-    if(skill==='riot')return cells.sort((a,b)=>game.byCell[b].length-game.byCell[a].length).slice(0,4);
-    return cells.slice(0,2);
+    if (skill === 'howl')
+      return cells
+        .filter((i) => s.slots[i].lv > 1)
+        .sort((a, b) => s.slots[b].lv - s.slots[a].lv)
+        .slice(0, 4);
+    if (skill === 'riot')
+      return cells.sort((a, b) => game.byCell[b].length - game.byCell[a].length).slice(0, 4);
+    return cells.slice(0, 2);
   }
-  function atRisk(slots,skill,targets) {
-    return targets.filter(i=>slots[i]&&(skill==='sima'||!slots[i].stele)&&(skill!=='howl'||slots[i].lv>1));
+  function atRisk(slots, skill, targets) {
+    return targets.filter(
+      (i) => slots[i] && (skill === 'sima' || !slots[i].stele) && (skill !== 'howl' || slots[i].lv > 1)
+    );
   }
-  function disrupt(game,skill,targets) {
-    const def=hexDefs[skill],s=game.s;
-    if(!def)return;
-    const cells=atRisk(s.slots,skill,targets);
-    for(const i of cells)s.hexes[i]={skill,left:def.seconds};
-    if(cells.length)game.refreshField();
+  function disrupt(game, skill, targets) {
+    const def = hexDefs[skill],
+      s = game.s;
+    if (!def) return;
+    const cells = atRisk(s.slots, skill, targets);
+    for (const i of cells) s.hexes[i] = { skill, left: def.seconds };
+    if (cells.length) game.refreshField();
   }
   function useTactic(game) {
-    const s=game.s,def=game.terms.tactic;
-    if(!game.canCast)return false;
-    const targets=s.mobs.filter(m=>m.hp>0);
-    s.tactic=def.cd;
-    if(s.field==='官渡'){
-      for(const m of targets)game.burn(m,4,m.max*(m.k==='将'?.14:.75)/4,true);
-    }else if(s.field==='八卦阵'){
+    const s = game.s,
+      def = game.terms.tactic;
+    if (!game.canCast) return false;
+    const targets = s.mobs.filter((m) => m.hp > 0);
+    s.tactic = def.cd;
+    if (s.field === '官渡') {
+      for (const m of targets) game.burn(m, 4, (m.max * (m.k === '将' ? 0.14 : 0.75)) / 4, true);
+    } else if (s.field === '八卦阵') {
       thaw(s);
-      for(const m of targets){
-        if(m.k==='将'&&m.prep){m.prep=0;m.cells=[];m.bossCd=game.bossDelay(game.bossDef(m));}
-        m.rage=0;m.stun=Math.max(game.duration(m,3),m.stun);
+      for (const m of targets) {
+        if (m.k === '将' && m.prep) {
+          m.prep = 0;
+          m.cells = [];
+          m.bossCd = game.bossDelay(game.bossDef(m));
+        }
+        m.rage = 0;
+        m.stun = Math.max(game.duration(m, 3), m.stun);
       }
       game.refreshField();
-    }else{
+    } else {
       // 行军排序后还会有击退和聚拢，落石要看按下时的里程。
-      targets.sort((a,b)=>b.d-a.d);
-      let left=7;
-      for(const m of targets){
-        if(m.k==='将')game.damageByLife(m,m.max*.18);
-        else if(left>0){left--;game.damageMob(m,0,null,true,1,true);}
+      targets.sort((a, b) => b.d - a.d);
+      let left = 7;
+      for (const m of targets) {
+        if (m.k === '将') game.damageByLife(m, m.max * 0.18);
+        else if (left > 0) {
+          left--;
+          game.damageMob(m, 0, null, true, 1, true);
+        }
       }
-      s.mobs=s.mobs.filter(m=>m.hp>0);
+      s.mobs = s.mobs.filter((m) => m.hp > 0);
     }
-    if(game.terms.edict){
-      for(const m of targets)if(m.hp>0)m.weaken=Math.max(m.weaken,6);
-      let ready=0,orders=0;
-      if(game.terms.order)for(const t of game.towers)if(t.hero&&!t.disabled){
-        if(t.clock.skill>0)ready++;
-        if(!t.clock.order)orders++;
-        t.clock.skill=0;t.clock.order=true;
-      }
-      game.emit('perk',{key:'edict',ready,orders});
+    if (game.terms.edict) {
+      for (const m of targets) if (m.hp > 0) m.weaken = Math.max(m.weaken, 6);
+      let ready = 0,
+        orders = 0;
+      if (game.terms.order)
+        for (const t of game.towers)
+          if (t.hero && !t.disabled) {
+            if (t.clock.skill > 0) ready++;
+            if (!t.clock.order) orders++;
+            t.clock.skill = 0;
+            t.clock.order = true;
+          }
+      game.emit('perk', { key: 'edict', ready, orders });
     }
-    game.emit('tactic',{targets,name:def.name,field:s.field});return true;
+    game.emit('tactic', { targets, name: def.name, field: s.field });
+    return true;
   }
-  const camps={HUB_STAR,terrain,landforms,battlefields,generate,landformAt,roadTitle,campNeighbors,hubThreshold,evaluate,attackRate,furyBonus,bonuses,hexDefs,effectiveLevel,isFrost,thaw,targetCells,atRisk,disrupt,useTactic,bonds,awakening};
-  if(common)module.exports=camps;
-  else Object.assign(root.Changban,camps);
+  const camps = {
+    HUB_STAR,
+    terrain,
+    landforms,
+    battlefields,
+    generate,
+    landformAt,
+    roadTitle,
+    campNeighbors,
+    hubThreshold,
+    evaluate,
+    attackRate,
+    furyBonus,
+    bonuses,
+    hexDefs,
+    effectiveLevel,
+    isFrost,
+    thaw,
+    targetCells,
+    atRisk,
+    disrupt,
+    useTactic,
+    bonds,
+    awakening,
+  };
+  if (common) module.exports = camps;
+  else Object.assign(root.Changban, camps);
 })(globalThis);

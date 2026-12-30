@@ -1,336 +1,471 @@
 /* 武将只描述出招。伤害归属、持续效果和各自的计时器由战斗层统一处理。 */
-(function(root){
+(function (root) {
   'use strict';
-  const common=typeof module!=='undefined'&&module.exports;
-  const C=common?{...require('./field.js'),...require('./war.js'),...require('./camps.js')}:root.Changban;
-  const {point,dist2,pathAt,near,feat}=C;
-  const alive=m=>m.hp>0;
-  const inside=(a,b,r)=>dist2(a,b)<=r*r;
-  const ahead=(a,b)=>b.d-a.d||a.id-b.id;
-  const blood=(a,b)=>a.hp/a.max-b.hp/b.max||ahead(a,b);
-  const around=(g,p,r)=>g.s.mobs.filter(m=>alive(m)&&inside(p,m,r));
-  const line=(g,first,n,r)=>[first,...g.s.mobs.filter(m=>m!==first&&alive(m)&&Math.abs(m.d-first.d)<r)].slice(0,n);
-  const crowd=(g,list,r)=>list.reduce((a,b)=>around(g,a,r).length>=around(g,b,r).length?a:b);
-  const closest=(center,targets)=>targets.reduce((a,b)=>!a||dist2(center,b)<dist2(center,a)?b:a,null);
-  const neighbors=(a,b)=>[a.left,a.right].some(i=>[b.left,b.right].some(j=>i===j||near[i].includes(j)));
-  const front=xs=>xs.reduce((a,b)=>a.d>=b.d?a:b);
-  const heroOf=xs=>xs.find(m=>m.k==='将')||xs[0];
+  const common = typeof module !== 'undefined' && module.exports;
+  const C = common
+    ? { ...require('./field.js'), ...require('./war.js'), ...require('./camps.js') }
+    : root.Changban;
+  const { point, dist2, pathAt, near, feat } = C;
+  const alive = (m) => m.hp > 0;
+  const inside = (a, b, r) => dist2(a, b) <= r * r;
+  const ahead = (a, b) => b.d - a.d || a.id - b.id;
+  const blood = (a, b) => a.hp / a.max - b.hp / b.max || ahead(a, b);
+  const around = (g, p, r) => g.s.mobs.filter((m) => alive(m) && inside(p, m, r));
+  const line = (g, first, n, r) =>
+    [first, ...g.s.mobs.filter((m) => m !== first && alive(m) && Math.abs(m.d - first.d) < r)].slice(0, n);
+  const crowd = (g, list, r) =>
+    list.reduce((a, b) => (around(g, a, r).length >= around(g, b, r).length ? a : b));
+  const closest = (center, targets) =>
+    targets.reduce((a, b) => (!a || dist2(center, b) < dist2(center, a) ? b : a), null);
+  const neighbors = (a, b) =>
+    [a.left, a.right].some((i) => [b.left, b.right].some((j) => i === j || near[i].includes(j)));
+  const front = (xs) => xs.reduce((a, b) => (a.d >= b.d ? a : b));
+  const heroOf = (xs) => xs.find((m) => m.k === '将') || xs[0];
 
-  function arc(t,first,targets,cos){
-    const vx=first.x-t.x,vy=first.y-t.y,n=Math.hypot(vx,vy);
-    return targets.filter(m=>m===first||(m.x-t.x)*vx+(m.y-t.y)*vy>=cos*n*Math.sqrt(dist2(m,t)));
+  function arc(t, first, targets, cos) {
+    const vx = first.x - t.x,
+      vy = first.y - t.y,
+      n = Math.hypot(vx, vy);
+    return targets.filter(
+      (m) => m === first || (m.x - t.x) * vx + (m.y - t.y) * vy >= cos * n * Math.sqrt(dist2(m, t))
+    );
   }
-  function* bounce(g,first,n,repeat=false){
-    const hits=new Set();
-    let last=first;
+  function* bounce(g, first, n, repeat = false) {
+    const hits = new Set();
+    let last = first;
     // 每一弹结算后再找下一人，反复弹射时不浪费在已阵亡的目标上。
-    for(let i=0;last&&i<n;i++){
+    for (let i = 0; last && i < n; i++) {
       hits.add(last);
       yield last;
-      const open=g.s.mobs.filter(m=>m!==last&&alive(m)&&inside(last,m,3.1));
-      const fresh=open.filter(m=>!hits.has(m));
-      last=closest(last,fresh)||(repeat&&(closest(last,open)||(alive(last)&&last)));
+      const open = g.s.mobs.filter((m) => m !== last && alive(m) && inside(last, m, 3.1));
+      const fresh = open.filter((m) => !hits.has(m));
+      last = closest(last, fresh) || (repeat && (closest(last, open) || (alive(last) && last)));
     }
   }
-  function pierced(g,t,first){
-    const dx=first.x-t.x,dy=first.y-t.y,len=Math.hypot(dx,dy)||1;
-    const ux=dx/len,uy=dy/len;
-    const along=m=>(m.x-t.x)*ux+(m.y-t.y)*uy;
-    return g.s.mobs.filter(m=>alive(m)&&along(m)>0&&Math.abs((m.x-t.x)*uy-(m.y-t.y)*ux)<=.44)
-      .sort((a,b)=>along(a)-along(b));
+  function pierced(g, t, first) {
+    const dx = first.x - t.x,
+      dy = first.y - t.y,
+      len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len,
+      uy = dy / len;
+    const along = (m) => (m.x - t.x) * ux + (m.y - t.y) * uy;
+    return g.s.mobs
+      .filter((m) => alive(m) && along(m) > 0 && Math.abs((m.x - t.x) * uy - (m.y - t.y) * ux) <= 0.44)
+      .sort((a, b) => along(a) - along(b));
   }
-  const distance=(t,m)=>1+.8*Math.min(1,Math.sqrt(dist2(t,m))/4.1);
-  function breakHit(c,m){
-    if(c.prey!==m.id){c.prey=m.id;c.breaks=0;}
-    const power=1+.12*c.breaks;
-    c.breaks=Math.min(10,c.breaks+1);
+  const distance = (t, m) => 1 + 0.8 * Math.min(1, Math.sqrt(dist2(t, m)) / 4.1);
+  function breakHit(c, m) {
+    if (c.prey !== m.id) {
+      c.prey = m.id;
+      c.breaks = 0;
+    }
+    const power = 1 + 0.12 * c.breaks;
+    c.breaks = Math.min(10, c.breaks + 1);
     return power;
   }
 
   // 追加齐射沿用真实普攻的索敌和被动。攻速计时由调用方维护。
-  function heroStrike(g,t,list){
-    const {s}=g,c=t.clock,d=t.def.style;
-    let first=list[0],targets=[first],factor=1,pierce=false;
-    switch(t.k){
+  function heroStrike(g, t, list) {
+    const { s } = g,
+      c = t.clock,
+      d = t.def.style;
+    let first = list[0],
+      targets = [first],
+      factor = 1,
+      pierce = false;
+    switch (t.k) {
       case '赵云':
-        targets=line(g,first,2,1.95);pierce=true;
-        c.dragon=Math.min(10,(c.dragon||0)+1);c.idle=0;
-        feat(s,t,c.dragon,true);break;
-      case '张飞':targets=arc(t,first,list,.2);break;
-      case '关羽':targets=arc(t,first,list,-.35);break;
-      case '李白':
-        targets=inside(t,first,t.range)?around(g,first,1.13):[];
-        if(!c.drunk)c.wine=Math.min(5,(c.wine||0)+1);
+        targets = line(g, first, 2, 1.95);
+        pierce = true;
+        c.dragon = Math.min(10, (c.dragon || 0) + 1);
+        c.idle = 0;
+        feat(s, t, c.dragon, true);
         break;
-      case '李信':targets=list.slice().sort(blood).slice(0,2);break;
+      case '张飞':
+        targets = arc(t, first, list, 0.2);
+        break;
+      case '关羽':
+        targets = arc(t, first, list, -0.35);
+        break;
+      case '李白':
+        targets = inside(t, first, t.range) ? around(g, first, 1.13) : [];
+        if (!c.drunk) c.wine = Math.min(5, (c.wine || 0) + 1);
+        break;
+      case '李信':
+        targets = list.slice().sort(blood).slice(0, 2);
+        break;
       case '岳飞':
-        first=heroOf(list);targets=[first];factor=breakHit(c,first);break;
-      case '白起':if(first.hp<=first.max*.5)factor=1.4;break;
-      case '李广':factor=distance(t,first);pierce=t.awake?.5:false;break;
+        first = heroOf(list);
+        targets = [first];
+        factor = breakHit(c, first);
+        break;
+      case '白起':
+        if (first.hp <= first.max * 0.5) factor = 1.4;
+        break;
+      case '李广':
+        factor = distance(t, first);
+        pierce = t.awake ? 0.5 : false;
+        break;
       case '张辽':
-        first=list.find(m=>m.k==='疾')||first;targets=line(g,first,3,2);break;
-      case '岳云':case '项羽':targets=around(g,first,.91);break;
-      case '韩信':case '张良':targets=list.slice(0,2);break;
-      case '李牧':case '李靖':targets=line(g,first,4,2.7);pierce=true;break;
-      case '张角':case '杜牧':targets=[...bounce(g,first,3)];break;
+        first = list.find((m) => m.k === '疾') || first;
+        targets = line(g, first, 3, 2);
+        break;
+      case '岳云':
+      case '项羽':
+        targets = around(g, first, 0.91);
+        break;
+      case '韩信':
+      case '张良':
+        targets = list.slice(0, 2);
+        break;
+      case '李牧':
+      case '李靖':
+        targets = line(g, first, 4, 2.7);
+        pierce = true;
+        break;
+      case '张角':
+      case '杜牧':
+        targets = [...bounce(g, first, 3)];
+        break;
     }
-    if(targets.length)g.emit('attack',{t,targets,special:factor>1.6});
-    for(const m of targets){
-      if(!alive(m))continue;
-      if(d==='pierce')m.armorBreak=Math.max(m.armorBreak,2.4);
-      if(t.k==='李靖')m.noHeal=2;
-      if(t.k==='杜甫')m.chill=g.duration(m,2);
-      if(t.k==='张飞')g.stun(m,.16);
-      if(d==='net'||d==='charge')m.slow=Math.max(m.slow,g.duration(m,1.3));
-      if(t.k==='张辽'&&m.k==='疾')m.haste=0;
+    if (targets.length) g.emit('attack', { t, targets, special: factor > 1.6 });
+    for (const m of targets) {
+      if (!alive(m)) continue;
+      if (d === 'pierce') m.armorBreak = Math.max(m.armorBreak, 2.4);
+      if (t.k === '李靖') m.noHeal = 2;
+      if (t.k === '杜甫') m.chill = g.duration(m, 2);
+      if (t.k === '张飞') g.stun(m, 0.16);
+      if (d === 'net' || d === 'charge') m.slow = Math.max(m.slow, g.duration(m, 1.3));
+      if (t.k === '张辽' && m.k === '疾') m.haste = 0;
       // 岳云的三倍伤害只计在盾上。破盾后的余力按普通倍率结算。
-      g.damageMob(m,t.damage,t,pierce,factor,false,'',false,t.k==='岳云'?3:1);
-      if(t.k==='张良')m.mark=2;
+      g.damageMob(m, t.damage, t, pierce, factor, false, '', false, t.k === '岳云' ? 3 : 1);
+      if (t.k === '张良') m.mark = 2;
     }
-    if(t.k==='李白'&&c.drunk){
-      const wave=t.awake?s.mobs.filter(alive):arc(t,first,around(g,t,t.range+.5),-.1);
-      g.emit('swordWave',{t,targets:wave,first});
-      for(const m of wave)g.damageMob(m,t.damage,t,true,c.versePower||.65);
+    if (t.k === '李白' && c.drunk) {
+      const wave = t.awake ? s.mobs.filter(alive) : arc(t, first, around(g, t, t.range + 0.5), -0.1);
+      g.emit('swordWave', { t, targets: wave, first });
+      for (const m of wave) g.damageMob(m, t.damage, t, true, c.versePower || 0.65);
     }
   }
 
   // 每个名将对应一个独立的技能。诗韵只作用于这次技能，持续伤害在布阵时记录倍率。
-  const moves={
-    赵云({g,t,c,list,p,hit}){
-      c.dragon=10;c.idle=0;feat(g.s,t,10,true);
-      p.targets=[];p.points=[];
-      if(t.awake){
-        p.points=g.s.path.map(point);
-        p.targets=g.s.mobs.filter(alive);
-        for(let i=0;i<7;i++)for(const m of p.targets)if(alive(m))hit(m,.96,true);
-      }else{
-        const leading=list.slice().sort(ahead);
-        for(let i=0;i<7;i++){
-          const m=leading.find(alive);
-          if(!m)break;
-          p.targets.push(m);p.points.push(pathAt(g.s.path,m.d+(i%2?-.54:.54)));
-          hit(m,1.45,true);
+  const moves = {
+    赵云({ g, t, c, list, p, hit }) {
+      c.dragon = 10;
+      c.idle = 0;
+      feat(g.s, t, 10, true);
+      p.targets = [];
+      p.points = [];
+      if (t.awake) {
+        p.points = g.s.path.map(point);
+        p.targets = g.s.mobs.filter(alive);
+        for (let i = 0; i < 7; i++) for (const m of p.targets) if (alive(m)) hit(m, 0.96, true);
+      } else {
+        const leading = list.slice().sort(ahead);
+        for (let i = 0; i < 7; i++) {
+          const m = leading.find(alive);
+          if (!m) break;
+          p.targets.push(m);
+          p.points.push(pathAt(g.s.path, m.d + (i % 2 ? -0.54 : 0.54)));
+          hit(m, 1.45, true);
         }
       }
     },
-    岳云({g,t,list,p,hit}){
-      p.center=crowd(g,list,1.6);
-      p.targets=around(g,p.center,1.6);
-      let shock=0;
-      for(const m of p.targets){
-        shock+=m.shield;feat(g.s,t,m.shield);g.shatter(m,t);
-        if(t.awake){if(!m.armorBreak)shock+=m.armor;m.armorBreak=Math.max(5,m.armorBreak);}
-        g.stun(m,1.4);
+    岳云({ g, t, list, p, hit }) {
+      p.center = crowd(g, list, 1.6);
+      p.targets = around(g, p.center, 1.6);
+      let shock = 0;
+      for (const m of p.targets) {
+        shock += m.shield;
+        feat(g.s, t, m.shield);
+        g.shatter(m, t);
+        if (t.awake) {
+          if (!m.armorBreak) shock += m.armor;
+          m.armorBreak = Math.max(5, m.armorBreak);
+        }
+        g.stun(m, 1.4);
       }
-      p.shock=shock;
-      for(const m of p.targets){
-        hit(m,3);
-        if(shock&&alive(m))g.damageMob(m,shock,t,true,p.power);
+      p.shock = shock;
+      for (const m of p.targets) {
+        hit(m, 3);
+        if (shock && alive(m)) g.damageMob(m, shock, t, true, p.power);
       }
     },
-    岳飞({g,t,c,list,p,hit}){
-      const m=list.find(m=>m.k==='将')||list.reduce((a,b)=>a.hp>=b.hp?a:b);
-      const factor=breakHit(c,m);
-      const stacks=t.awake?c.breaks:0;
-      const loss=(m.max-m.hp)*.12+m.max*.012*stacks;
-      p.targets=[m];
-      if(stacks){feat(g.s,t,stacks);c.breaks=0;p.stacks=stacks;}
-      hit(m,6*factor,true);
-      if(alive(m)&&loss)g.damageByLife(m,loss*p.power,t.k);
+    岳飞({ g, t, c, list, p, hit }) {
+      const m = list.find((m) => m.k === '将') || list.reduce((a, b) => (a.hp >= b.hp ? a : b));
+      const factor = breakHit(c, m);
+      const stacks = t.awake ? c.breaks : 0;
+      const loss = (m.max - m.hp) * 0.12 + m.max * 0.012 * stacks;
+      p.targets = [m];
+      if (stacks) {
+        feat(g.s, t, stacks);
+        c.breaks = 0;
+        p.stacks = stacks;
+      }
+      hit(m, 6 * factor, true);
+      if (alive(m) && loss) g.damageByLife(m, loss * p.power, t.k);
     },
-    张飞({g,t,list,p,hit}){
-      const r=(t.range+.35)*(t.awake?1.5:1);
-      p.targets=around(g,t,r);p.r=r;
+    张飞({ g, t, list, p, hit }) {
+      const r = (t.range + 0.35) * (t.awake ? 1.5 : 1);
+      p.targets = around(g, t, r);
+      p.r = r;
       // 以可触及的道路为落点，不让拉拢把敌军带过城门。
-      const middle=crowd(g,list,1.4);
-      const dest=Math.min(g.s.path.length-1.05,Math.round(middle.d));
-      p.center=pathAt(g.s.path,dest);
-      p.from=p.targets.map(m=>({x:m.x,y:m.y}));
-      for(const m of p.targets){
-        if(!m.rage){
-          if(Math.abs(m.d-dest)>.01)feat(g.s,t);
+      const middle = crowd(g, list, 1.4);
+      const dest = Math.min(g.s.path.length - 1.05, Math.round(middle.d));
+      p.center = pathAt(g.s.path, dest);
+      p.from = p.targets.map((m) => ({ x: m.x, y: m.y }));
+      for (const m of p.targets) {
+        if (!m.rage) {
+          if (Math.abs(m.d - dest) > 0.01) feat(g.s, t);
           // 相邻的折返路段在里程上可能相差大半张地图。跨路拉到前面仅在
           // 眩晕期间生效，避免张飞替刚入场的敌人越过整道防线。
-          if(Math.abs(dest-m.d)>2*r&&m.d<g.s.path.length-1)m.returnLane??=m.d;
+          if (Math.abs(dest - m.d) > 2 * r && m.d < g.s.path.length - 1) m.returnLane ??= m.d;
           // 跨弯时沿里程插值会把有韧性的敌人送到弯道远端。聚拢统一落到
           // 同一格，韧性仍会缩短敌军被定身的时间。
-          m.d=dest;
-          Object.assign(m,pathAt(g.s.path,m.d));
+          m.d = dest;
+          Object.assign(m, pathAt(g.s.path, m.d));
         }
-        g.stun(m,2.4);m.armorBreak=Math.max(4,m.armorBreak);
-        if(t.awake){m.blocked=m.stun+3;m.haste=0;}
-        hit(m,2.8);
+        g.stun(m, 2.4);
+        m.armorBreak = Math.max(4, m.armorBreak);
+        if (t.awake) {
+          m.blocked = m.stun + 3;
+          m.haste = 0;
+        }
+        hit(m, 2.8);
       }
     },
-    张辽({g,t,c,p,hit}){
-      p.targets=g.s.mobs.filter(alive).sort(ahead).slice(0,t.awake?6:4);
-      p.points=p.targets.map(m=>({x:m.x,y:m.y}));
-      for(const m of p.targets){
-        m.dread=g.duration(m,4);g.displace(m,2.4);hit(m,3.2);
+    张辽({ g, t, c, p, hit }) {
+      p.targets = g.s.mobs
+        .filter(alive)
+        .sort(ahead)
+        .slice(0, t.awake ? 6 : 4);
+      p.points = p.targets.map((m) => ({ x: m.x, y: m.y }));
+      for (const m of p.targets) {
+        m.dread = g.duration(m, 4);
+        g.displace(m, 2.4);
+        hit(m, 3.2);
       }
-      feat(g.s,t,p.targets.length);
-      if(t.awake)c.rapidMax=3;
+      feat(g.s, t, p.targets.length);
+      if (t.awake) c.rapidMax = 3;
     },
-    张良({g,t,p}){
-      const allies=g.towers.filter(a=>!a.disabled&&!a.def.support&&(t.awake||inside(t,a,2.6)));
-      p.targets=allies;feat(g.s,t,allies.length);
-      for(const a of allies){
-        a.clock.rapid=Math.max(a.clock.rapid,4);
-        if(a.hero&&a.k!==t.k)a.clock.skill=Math.max(0,a.clock.skill-1.5);
+    张良({ g, t, p }) {
+      const allies = g.towers.filter((a) => !a.disabled && !a.def.support && (t.awake || inside(t, a, 2.6)));
+      p.targets = allies;
+      feat(g.s, t, allies.length);
+      for (const a of allies) {
+        a.clock.rapid = Math.max(a.clock.rapid, 4);
+        if (a.hero && a.k !== t.k) a.clock.skill = Math.max(0, a.clock.skill - 1.5);
       }
-      if(t.awake)for(const a of allies){
-        const victims=g.targets(a);
-        if(victims.length)g.attack(a,victims,true);
-      }
+      if (t.awake)
+        for (const a of allies) {
+          const victims = g.targets(a);
+          if (victims.length) g.attack(a, victims, true);
+        }
     },
-    张角({g,t,list,p,hit}){
-      const start=list.find(m=>m.prep>0)||list[0];
-      const route=bounce(g,start,t.awake?12:7,!!t.awake);
-      p.targets=[];
-      for(const m of route){
-        const i=p.targets.length;
+    张角({ g, t, list, p, hit }) {
+      const start = list.find((m) => m.prep > 0) || list[0];
+      const route = bounce(g, start, t.awake ? 12 : 7, !!t.awake);
+      p.targets = [];
+      for (const m of route) {
+        const i = p.targets.length;
         p.targets.push(m);
-        if(m.k==='将'&&m.prep>0){
-          m.prep=0;m.cells=[];m.bossCd=g.bossDelay(g.bossDef(m));
-          g.damageByLife(m,m.max*.1*p.power,t.k);
-          p.punished=m;feat(g.s,t);
+        if (m.k === '将' && m.prep > 0) {
+          m.prep = 0;
+          m.cells = [];
+          m.bossCd = g.bossDelay(g.bossDef(m));
+          g.damageByLife(m, m.max * 0.1 * p.power, t.k);
+          p.punished = m;
+          feat(g.s, t);
         }
-        hit(m,2.1*(1+.15*i),true);
+        hit(m, 2.1 * (1 + 0.15 * i), true);
       }
     },
-    李白({t,c,p}){
+    李白({ t, c, p }) {
       // 敕令可能连续催发两次。续杯不会削弱已蓄满的剑气。
-      c.versePower=Math.max(c.drunk?c.versePower:0,(.65+.1*(c.wine||0))*p.power);
-      c.drunk=Math.max(c.drunk||0,3.5);
-      c.extra=c.drunk-3.5;c.toasts=0;c.wine=0;
-      p.targets=[t];
+      c.versePower = Math.max(c.drunk ? c.versePower : 0, (0.65 + 0.1 * (c.wine || 0)) * p.power);
+      c.drunk = Math.max(c.drunk || 0, 3.5);
+      c.extra = c.drunk - 3.5;
+      c.toasts = 0;
+      c.wine = 0;
+      p.targets = [t];
     },
-    白起({g,t,p,hit}){
-      p.targets=around(g,t,t.range+.32);
-      for(const m of p.targets){
-        hit(m,3.5);
-        if(alive(m)&&m.hp/m.max<=(m.k==='将'?.12:.35)){
-          g.damageMob(m,0,t,true,1,true);p.execute=true;
+    白起({ g, t, p, hit }) {
+      p.targets = around(g, t, t.range + 0.32);
+      for (const m of p.targets) {
+        hit(m, 3.5);
+        if (alive(m) && m.hp / m.max <= (m.k === '将' ? 0.12 : 0.35)) {
+          g.damageMob(m, 0, t, true, 1, true);
+          p.execute = true;
         }
       }
     },
-    李广({g,t,list,p,hit}){
-      const first=front(list);
-      p.targets=pierced(g,t,first);
-      p.target=first;
-      for(const m of p.targets)hit(m,5*distance(t,m),!!t.awake);
-      feat(g.s,t,p.targets.length);
-      if(t.awake&&p.targets.length){
-        const at=p.targets[0].d;
-        p.turn=[pathAt(g.s.path,at),...g.s.path.slice(0,Math.ceil(at)).reverse().map(point)];
-        for(const m of g.s.mobs)if(alive(m)&&m.d<at){
-          hit(m,2.4*distance(t,m),true);feat(g.s,t);
-        }
+    李广({ g, t, list, p, hit }) {
+      const first = front(list);
+      p.targets = pierced(g, t, first);
+      p.target = first;
+      for (const m of p.targets) hit(m, 5 * distance(t, m), !!t.awake);
+      feat(g.s, t, p.targets.length);
+      if (t.awake && p.targets.length) {
+        const at = p.targets[0].d;
+        p.turn = [pathAt(g.s.path, at), ...g.s.path.slice(0, Math.ceil(at)).reverse().map(point)];
+        for (const m of g.s.mobs)
+          if (alive(m) && m.d < at) {
+            hit(m, 2.4 * distance(t, m), true);
+            feat(g.s, t);
+          }
       }
     },
-    李牧({g,t,list,p}){
-      const r=t.awake?2.4:1.8,center=crowd(g,list,r);
-      const z={style:'rain',x:center.x,y:center.y,r,ttl:4,tick:.5,dps:t.damage*1.44*p.power,
-        fallen:0,owner:t.k,awake:!!t.awake};
-      g.addZone(z);p.zone=z;p.targets=around(g,z,r);
-      g.rain(z,t,p.targets);
+    李牧({ g, t, list, p }) {
+      const r = t.awake ? 2.4 : 1.8,
+        center = crowd(g, list, r);
+      const z = {
+        style: 'rain',
+        x: center.x,
+        y: center.y,
+        r,
+        ttl: 4,
+        tick: 0.5,
+        dps: t.damage * 1.44 * p.power,
+        fallen: 0,
+        owner: t.k,
+        awake: !!t.awake,
+      };
+      g.addZone(z);
+      p.zone = z;
+      p.targets = around(g, z, r);
+      g.rain(z, t, p.targets);
     },
-    李信({g,t,list,p,hit}){
+    李信({ g, t, list, p, hit }) {
       // 从射程内最靠近城门的敌人切入，沿来路杀向后续批次。
-      const start=front(list).d;
-      const road=g.s.mobs.filter(m=>alive(m)&&m.d<=start).sort(ahead);
-      p.targets=[];p.rounds=0;
-      for(let i=0;i<(t.awake?6:3);i++){
-        const batch=[];
-        while(road.length&&batch.length<5){
-          const m=road.shift();
-          if(alive(m))batch.push(m);
+      const start = front(list).d;
+      const road = g.s.mobs.filter((m) => alive(m) && m.d <= start).sort(ahead);
+      p.targets = [];
+      p.rounds = 0;
+      for (let i = 0; i < (t.awake ? 6 : 3); i++) {
+        const batch = [];
+        while (road.length && batch.length < 5) {
+          const m = road.shift();
+          if (alive(m)) batch.push(m);
         }
-        if(!batch.length)break;
-        p.targets.push(...batch);p.rounds++;
-        let kills=0;
-        for(const m of batch)if(hit(m,3.4*(t.awake?1+i*.2:1),true))kills++;
-        if(!kills)break;
+        if (!batch.length) break;
+        p.targets.push(...batch);
+        p.rounds++;
+        let kills = 0;
+        for (const m of batch) if (hit(m, 3.4 * (t.awake ? 1 + i * 0.2 : 1), true)) kills++;
+        if (!kills) break;
       }
-      feat(g.s,t,p.rounds,true);p.points=p.targets;
+      feat(g.s, t, p.rounds, true);
+      p.points = p.targets;
     },
-    李靖({g,t,list,p,hit}){
-      const army=g.s.mobs.filter(alive);
-      p.targets=list.slice();
-      if(t.awake){
-        const more=army.filter(m=>!list.includes(m)).sort((a,b)=>dist2(t,a)-dist2(t,b));
-        p.targets.push(...more.slice(0,Math.max(0,Math.ceil(army.length/2)-list.length)));
+    李靖({ g, t, list, p, hit }) {
+      const army = g.s.mobs.filter(alive);
+      p.targets = list.slice();
+      if (t.awake) {
+        const more = army.filter((m) => !list.includes(m)).sort((a, b) => dist2(t, a) - dist2(t, b));
+        p.targets.push(...more.slice(0, Math.max(0, Math.ceil(army.length / 2) - list.length)));
       }
-      feat(g.s,t,p.targets.length);
-      for(const m of p.targets){
-        g.shatter(m,t);m.armorBreak=Math.max(5,m.armorBreak);m.chaos=5;
-        m.weaken=Math.max(5,m.weaken);m.aura='';m.haste=0;
-        if(t.awake)m.inspire=5;
+      feat(g.s, t, p.targets.length);
+      for (const m of p.targets) {
+        g.shatter(m, t);
+        m.armorBreak = Math.max(5, m.armorBreak);
+        m.chaos = 5;
+        m.weaken = Math.max(5, m.weaken);
+        m.aura = '';
+        m.haste = 0;
+        if (t.awake) m.inspire = 5;
       }
       g.wards();
-      for(const m of p.targets)hit(m,2.5);
+      for (const m of p.targets) hit(m, 2.5);
     },
-    韩信({g,t,p}){
-      p.zones=g.layMines(t,p.power);p.zone=p.zones[0];p.targets=[];
+    韩信({ g, t, p }) {
+      p.zones = g.layMines(t, p.power);
+      p.zone = p.zones[0];
+      p.targets = [];
     },
-    杜牧({g,t,p}){
-      p.targets=around(g,t,t.range+.35);
-      for(const m of p.targets)g.ignite(m,5,t.damage*1.25*p.power,!!t.awake,t);
+    杜牧({ g, t, p }) {
+      p.targets = around(g, t, t.range + 0.35);
+      for (const m of p.targets) g.ignite(m, 5, t.damage * 1.25 * p.power, !!t.awake, t);
     },
-    杜甫({g,t,p}){
-      const s=g.s;
-      if(C.thaw(s))g.pendingRefresh=true;
-      p.targets=[];
-      for(const ally of g.towers){
-        if(t.awake&&!ally.def.support)ally.clock.rapid=Math.max(ally.clock.rapid,3);
-        if(!ally.hero||ally.k===t.k)continue;
-        ally.clock.skill=Math.max(0,ally.clock.skill-2.5);
-        if(t.awake||neighbors(t,ally)){
-          if(!ally.clock.verse)feat(s,t);
-          ally.clock.verse=true;p.targets.push(ally);
+    杜甫({ g, t, p }) {
+      const s = g.s;
+      if (C.thaw(s)) g.pendingRefresh = true;
+      p.targets = [];
+      for (const ally of g.towers) {
+        if (t.awake && !ally.def.support) ally.clock.rapid = Math.max(ally.clock.rapid, 3);
+        if (!ally.hero || ally.k === t.k) continue;
+        ally.clock.skill = Math.max(0, ally.clock.skill - 2.5);
+        if (t.awake || neighbors(t, ally)) {
+          if (!ally.clock.verse) feat(s, t);
+          ally.clock.verse = true;
+          p.targets.push(ally);
         }
       }
-      if(t.awake)s.tactic=Math.max(0,s.tactic-3);
+      if (t.awake) s.tactic = Math.max(0, s.tactic - 3);
     },
-    关羽({g,t,c,p,hit}){
-      p.targets=around(g,t,t.range+.45);
-      let bonus=0,boss=false;
-      for(const m of p.targets)if(hit(m,4.2)){
-        bonus+=t.awake?2:1;
-        if(t.awake&&m.k==='将'){bonus+=15;boss=true;}
-      }
-      g.s.food+=bonus;p.bonus=bonus;feat(g.s,t,bonus);
-      if(boss){c.skill=0;c.refunds=0;}
-      else if(bonus&&(c.refunds||0)<3){c.refunds=(c.refunds||0)+1;c.skill*=.6;}
-      else c.refunds=0;
+    关羽({ g, t, c, p, hit }) {
+      p.targets = around(g, t, t.range + 0.45);
+      let bonus = 0,
+        boss = false;
+      for (const m of p.targets)
+        if (hit(m, 4.2)) {
+          bonus += t.awake ? 2 : 1;
+          if (t.awake && m.k === '将') {
+            bonus += 15;
+            boss = true;
+          }
+        }
+      g.s.food += bonus;
+      p.bonus = bonus;
+      feat(g.s, t, bonus);
+      if (boss) {
+        c.skill = 0;
+        c.refunds = 0;
+      } else if (bonus && (c.refunds || 0) < 3) {
+        c.refunds = (c.refunds || 0) + 1;
+        c.skill *= 0.6;
+      } else c.refunds = 0;
     },
-    项羽({g,t,p,hit}){
-      p.targets=around(g,t,t.range+.3);
-      p.from=p.targets.map(m=>({x:m.x,y:m.y}));
-      for(const m of p.targets){hit(m,4);if(alive(m))g.displace(m,2.5,t.awake?.5:1);}
-      const splashed=new Set();
-      for(const m of p.targets)if(alive(m)){
-        const group=around(g,m,1.1);
-        if(group.length>1)for(const other of group)splashed.add(other);
+    项羽({ g, t, p, hit }) {
+      p.targets = around(g, t, t.range + 0.3);
+      p.from = p.targets.map((m) => ({ x: m.x, y: m.y }));
+      for (const m of p.targets) {
+        hit(m, 4);
+        if (alive(m)) g.displace(m, 2.5, t.awake ? 0.5 : 1);
       }
-      for(const m of splashed)hit(m,1.65);
-      feat(g.s,t,splashed.size);p.collisions=[...splashed];
-    }
+      const splashed = new Set();
+      for (const m of p.targets)
+        if (alive(m)) {
+          const group = around(g, m, 1.1);
+          if (group.length > 1) for (const other of group) splashed.add(other);
+        }
+      for (const m of splashed) hit(m, 1.65);
+      feat(g.s, t, splashed.size);
+      p.collisions = [...splashed];
+    },
   };
 
-  function cast(g,t,list){
-    const c=t.clock,d=t.def,ordered=!!c.order;
-    c.skill=ordered?0:t.skillCd;
-    if(ordered)delete c.order;
-    const power=c.verse?1.25:1;
+  function cast(g, t, list) {
+    const c = t.clock,
+      d = t.def,
+      ordered = !!c.order;
+    c.skill = ordered ? 0 : t.skillCd;
+    if (ordered) delete c.order;
+    const power = c.verse ? 1.25 : 1;
     delete c.verse;
-    const p={t,targets:[],ordered,power,skillName:t.awake?.[0]||d.skillName,skillStyle:d.skillStyle};
-    const hit=(m,n,pierce=false)=>g.damageMob(m,t.damage,t,pierce,n*power);
-    moves[t.k]({g,t,c,list,p,hit});
-    C.tally(g.s,t.k).casts++;
-    g.emit('skill',p);
+    const p = {
+      t,
+      targets: [],
+      ordered,
+      power,
+      skillName: t.awake?.[0] || d.skillName,
+      skillStyle: d.skillStyle,
+    };
+    const hit = (m, n, pierce = false) => g.damageMob(m, t.damage, t, pierce, n * power);
+    moves[t.k]({ g, t, c, list, p, hit });
+    C.tally(g.s, t.k).casts++;
+    g.emit('skill', p);
   }
-  const api={heroStrike,cast};
-  if(common)module.exports=api;
-  else Object.assign(root.Changban,api);
+  const api = { heroStrike, cast };
+  if (common) module.exports = api;
+  else Object.assign(root.Changban, api);
 })(globalThis);

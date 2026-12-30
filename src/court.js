@@ -1,142 +1,239 @@
 /* 字镇山河 · 国君、虎符与战法提示。所有距离都沿路线计，不按直线距离判断危机。 */
-(function(root){
+(function (root) {
   'use strict';
-  const common=typeof module!=='undefined'&&module.exports;
-  const {has,foes,bosses,atRisk,dist2,landforms,landformAt}=common?
-    {...require('./field.js'),...require('./units.js'),...require('./camps.js')}:root.Changban;
+  const common = typeof module !== 'undefined' && module.exports;
+  const { has, foes, bosses, atRisk, dist2, landforms, landformAt } = common
+    ? { ...require('./field.js'), ...require('./units.js'), ...require('./camps.js') }
+    : root.Changban;
   // 五个内部键沿用旧档的购买、出战与价格记录。显示名称和能力以此处为准。
-  const rulers={
-    han:{name:'阿斗',title:'蜀后主',crest:'蜀',price:0,style:'守城',icon:'guard',
-      desc:'每失去 1 点体力，获得换牌价三分之一的桃子。其他国君为四分之一。',
-      third:['缓兵','靠近王城的青色路段，兵将直接伤害 +45%。受伤存活时，余敌停步 3 秒。'],
-      fifth:['护驾','每缺 1 点体力，刀、枪、弓、骑攻速提高 25%。体力恢复时同步回落。']},
-    shu:{name:'李煜',title:'南唐后主',crest:'词',price:90,style:'连营',icon:'knot',
-      desc:'开局留牌位有一张「影」，能复制同星兵牌或将字。',
-      third:['对句','连营武将攻速 +25%，射程 +0.4 格。断开即失效。'],
-      fifth:['叠韵','两位不同武将共用一个 2 星字，就能一起觉醒。']},
-    wei:{name:'刘恒',title:'汉文帝',crest:'汉',price:130,style:'征兵',icon:'camp',
-      desc:'基础体力 4 点。前 10 批固定 20 桃，之后每批涨 4 桃，直至常价。',
-      third:['轻徭','每换 3 批，返还当批一半桃子，向下取整。'],
-      fifth:['精练','返桃时最多两张牌额外升 1 星。优先钦点牌，跳过铲与影。']},
-    wu:{name:'朱由校',title:'明熹宗',crest:'工',price:150,style:'营造',icon:'shovel',
-      desc:'开局留牌位有一把铲。道路旁多一处高台或聚灵格。',
-      third:['筑台','亲手挖开的前两块普通地变成高台。特殊地形不占次数。'],
-      fifth:['榫卯','高台和聚灵格同时提供两种增益。同一武将的同类效果不叠加。']},
-    wuhou:{name:'武曌',title:'武周女皇',crest:'诏',price:180,style:'战法',icon:'fan',
-      desc:'开战即可施法。每击退一名敌将，当前战法冷却减 15 秒。',
-      third:['急诏','战法冷却再缩短 25%。施法后场上余敌受到的兵将伤害提高 40%，持续 6 秒。'],
-      fifth:['敕令','施法后，出战武将技能立刻就绪，下次出招免冷却。每将最多存一道令。']}
+  const rulers = {
+    han: {
+      name: '阿斗',
+      title: '蜀后主',
+      crest: '蜀',
+      price: 0,
+      style: '守城',
+      icon: 'guard',
+      desc: '每失去 1 点体力，获得换牌价三分之一的桃子。其他国君为四分之一。',
+      third: ['缓兵', '靠近王城的青色路段，兵将直接伤害 +45%。受伤存活时，余敌停步 3 秒。'],
+      fifth: ['护驾', '每缺 1 点体力，刀、枪、弓、骑攻速提高 25%。体力恢复时同步回落。'],
+    },
+    shu: {
+      name: '李煜',
+      title: '南唐后主',
+      crest: '词',
+      price: 90,
+      style: '连营',
+      icon: 'knot',
+      desc: '开局留牌位有一张「影」，能复制同星兵牌或将字。',
+      third: ['对句', '连营武将攻速 +25%，射程 +0.4 格。断开即失效。'],
+      fifth: ['叠韵', '两位不同武将共用一个 2 星字，就能一起觉醒。'],
+    },
+    wei: {
+      name: '刘恒',
+      title: '汉文帝',
+      crest: '汉',
+      price: 130,
+      style: '征兵',
+      icon: 'camp',
+      desc: '基础体力 4 点。前 10 批固定 20 桃，之后每批涨 4 桃，直至常价。',
+      third: ['轻徭', '每换 3 批，返还当批一半桃子，向下取整。'],
+      fifth: ['精练', '返桃时最多两张牌额外升 1 星。优先钦点牌，跳过铲与影。'],
+    },
+    wu: {
+      name: '朱由校',
+      title: '明熹宗',
+      crest: '工',
+      price: 150,
+      style: '营造',
+      icon: 'shovel',
+      desc: '开局留牌位有一把铲。道路旁多一处高台或聚灵格。',
+      third: ['筑台', '亲手挖开的前两块普通地变成高台。特殊地形不占次数。'],
+      fifth: ['榫卯', '高台和聚灵格同时提供两种增益。同一武将的同类效果不叠加。'],
+    },
+    wuhou: {
+      name: '武曌',
+      title: '武周女皇',
+      crest: '诏',
+      price: 180,
+      style: '战法',
+      icon: 'fan',
+      desc: '开战即可施法。每击退一名敌将，当前战法冷却减 15 秒。',
+      third: ['急诏', '战法冷却再缩短 25%。施法后场上余敌受到的兵将伤害提高 40%，持续 6 秒。'],
+      fifth: ['敕令', '施法后，出战武将技能立刻就绪，下次出招免冷却。每将最多存一道令。'],
+    },
   };
-  const startFood=level=>level>=4?18:level>=3?14:level>=2?12:10;
-  function promotion(id,level){
-    const r=rulers[id];
-    return [null,[r.style,r.desc],['备粮','开局桃子从 10 增至 12 枚。'],r.third,
-      ['增援','开局桃子从 14 增至 18 枚。每失去 1 点体力，驰援额外给 2 桃。'],r.fifth][level];
+  const startFood = (level) => (level >= 4 ? 18 : level >= 3 ? 14 : level >= 2 ? 12 : 10);
+  function promotion(id, level) {
+    const r = rulers[id];
+    return [
+      null,
+      [r.style, r.desc],
+      ['备粮', '开局桃子从 10 增至 12 枚。'],
+      r.third,
+      ['增援', '开局桃子从 14 增至 18 枚。每失去 1 点体力，驰援额外给 2 桃。'],
+      r.fifth,
+    ][level];
   }
   // 只依据这局锁定的国君与等级。纯净局和无军府的旧战局无高阶效果，改编成不会即时换能力。
-  function talents(run){
-    const level=run&&!run.pure?run.rank:1,id=run?.ruler;
-    const third=level>=3,fifth=level>=5;
-    return {hold:third&&id==='han',escort:fifth&&id==='han',couplet:third&&id==='shu',
-      rhyme:fifth&&id==='shu',rebate:third&&id==='wei',drill:fifth&&id==='wei',
-      build:third&&id==='wu',join:fifth&&id==='wu',edict:third&&id==='wuhou',order:fifth&&id==='wuhou'};
+  function talents(run) {
+    const level = run && !run.pure ? run.rank : 1,
+      id = run?.ruler;
+    const third = level >= 3,
+      fifth = level >= 5;
+    return {
+      hold: third && id === 'han',
+      escort: fifth && id === 'han',
+      couplet: third && id === 'shu',
+      rhyme: fifth && id === 'shu',
+      rebate: third && id === 'wei',
+      drill: fifth && id === 'wei',
+      build: third && id === 'wu',
+      join: fifth && id === 'wu',
+      edict: third && id === 'wuhou',
+      order: fifth && id === 'wuhou',
+    };
   }
-  const GUARD_TIME=3.6;
-  function newCourt(){
-    return {ruler:'han',aid:0,used:false,line:null,routed:0};
+  const GUARD_TIME = 3.6;
+  function newCourt() {
+    return { ruler: 'han', aid: 0, used: false, line: null, routed: 0 };
   }
-  function validCourt(c,last){
-    const count=n=>Number.isSafeInteger(n)&&n>=0;
-    return !!c&&typeof c.ruler==='string'&&has(rulers,c.ruler)&&count(c.aid)&&count(c.routed)&&
-      typeof c.used==='boolean'&&(c.used||c.routed===0)&&
-      (c.line===null||c.used&&Number.isFinite(c.line)&&c.line>0&&c.line<=last);
+  function validCourt(c, last) {
+    const count = (n) => Number.isSafeInteger(n) && n >= 0;
+    return (
+      !!c &&
+      typeof c.ruler === 'string' &&
+      has(rulers, c.ruler) &&
+      count(c.aid) &&
+      count(c.routed) &&
+      typeof c.used === 'boolean' &&
+      (c.used || c.routed === 0) &&
+      (c.line === null || (c.used && Number.isFinite(c.line) && c.line > 0 && c.line <= last))
+    );
   }
-  const reliefPerLife=(price,ruler='han',rank=1)=>Math.ceil(price/(ruler==='han'?3:4))+(rank>=4?2:0);
-  function defend(game,dt){
-    const {s}=game,c=s.court,last=s.path.length-1;
+  const reliefPerLife = (price, ruler = 'han', rank = 1) =>
+    Math.ceil(price / (ruler === 'han' ? 3 : 4)) + (rank >= 4 ? 2 : 0);
+  function defend(game, dt) {
+    const { s } = game,
+      c = s.court,
+      last = s.path.length - 1;
     // 用路程位置保存卫队前锋。高速、转角、读档或同帧多敌抵达都只触发一次。
-    if(c.line!==null)c.line=Math.max(0,c.line-last*dt/GUARD_TIME);
-    const routed=[],before=s.life;
-    s.mobs=s.mobs.filter(m=>{
-      if(m.hp<=0)return false;
-      if(c.line!==null&&m.d>=c.line){routed.push(m);return false;}
-      if(m.d<last)return true;
-      if(!s.life)return false;
-      const harm=Math.min(s.life,foes[m.k].harm);
-      if(harm===s.life&&!c.used&&game.terms.guard){
-        c.used=true;c.line=last;
+    if (c.line !== null) c.line = Math.max(0, c.line - (last * dt) / GUARD_TIME);
+    const routed = [],
+      before = s.life;
+    s.mobs = s.mobs.filter((m) => {
+      if (m.hp <= 0) return false;
+      if (c.line !== null && m.d >= c.line) {
         routed.push(m);
-        game.emit('guard',{});
         return false;
       }
-      const aid=harm*reliefPerLife(game.cost,c.ruler,s.run?.rank);
-      s.life-=harm;s.food+=aid;c.aid+=aid;
-      game.emit('leak',{m,harm,aid});
+      if (m.d < last) return true;
+      if (!s.life) return false;
+      const harm = Math.min(s.life, foes[m.k].harm);
+      if (harm === s.life && !c.used && game.terms.guard) {
+        c.used = true;
+        c.line = last;
+        routed.push(m);
+        game.emit('guard', {});
+        return false;
+      }
+      const aid = harm * reliefPerLife(game.cost, c.ruler, s.run?.rank);
+      s.life -= harm;
+      s.food += aid;
+      c.aid += aid;
+      game.emit('leak', { m, harm, aid });
       return false;
     });
     // 先结算同帧到城的所有敌人。「缓兵」不能拦住已进城的敌军，背水也不会触发虎符。
-    if(s.life&&s.life<before&&game.terms.hold){
-      for(const m of s.mobs)m.stun=Math.max(game.duration(m,3),m.stun);
-      if(game.terms.escort)game.refreshField();
-      game.emit('perk',{key:'hold'});
+    if (s.life && s.life < before && game.terms.hold) {
+      for (const m of s.mobs) m.stun = Math.max(game.duration(m, 3), m.stun);
+      if (game.terms.escort) game.refreshField();
+      game.emit('perk', { key: 'hold' });
     }
-    if(routed.length){
-      c.routed+=routed.length;
-      game.emit('rout',{targets:routed});
+    if (routed.length) {
+      c.routed += routed.length;
+      game.emit('rout', { targets: routed });
     }
-    if(c.line===0){c.line=null;game.emit('guardEnd',{count:c.routed});}
+    if (c.line === 0) {
+      c.line = null;
+      game.emit('guardEnd', { count: c.routed });
+    }
   }
 
   // 预估到城时间与实际行军使用同一套移速，包括绊马索、伏兵和敌将加速。
-  function marchSpeed(s,m,road=true){
-    const skill=bosses[m.boss]?.skill;
-    let speed=m.speed;
-    if(road)speed*=landforms[landformAt(s,m)]?.speed||1;
-    if(!m.blocked&&skill==='lubu'&&m.hp<=m.max*.5)speed*=1.35;
-    if(!m.blocked&&skill==='dongzhuo'&&m.shield)speed*=1.3;
-    if(m.haste&&!m.blocked&&!m.chaos)speed*=m.k==='疾'?1.45:1.4;
-    if(!m.rage){
-      const trap=s.zones.some(z=>z.style==='ambush'&&dist2(m,z)<=z.r*z.r);
-      speed*=1-Math.max(m.ropeSlow,trap?.6:0,m.exposed?.65:m.slow||m.dread?.45:m.chill?.2:0)*(1-m.tenacity);
+  function marchSpeed(s, m, road = true) {
+    const skill = bosses[m.boss]?.skill;
+    let speed = m.speed;
+    if (road) speed *= landforms[landformAt(s, m)]?.speed || 1;
+    if (!m.blocked && skill === 'lubu' && m.hp <= m.max * 0.5) speed *= 1.35;
+    if (!m.blocked && skill === 'dongzhuo' && m.shield) speed *= 1.3;
+    if (m.haste && !m.blocked && !m.chaos) speed *= m.k === '疾' ? 1.45 : 1.4;
+    if (!m.rage) {
+      const trap = s.zones.some((z) => z.style === 'ambush' && dist2(m, z) <= z.r * z.r);
+      speed *=
+        1 -
+        Math.max(
+          m.ropeSlow,
+          trap ? 0.6 : 0,
+          m.exposed ? 0.65 : m.slow || m.dread ? 0.45 : m.chill ? 0.2 : 0
+        ) *
+          (1 - m.tenacity);
     }
     return speed;
   }
   // 格界在两格中心的中点。只把尚未走过的水面、急坡折算为等效路程。
-  function remainingRoad(s,start){
-    const last=s.path.length-1;
-    let left=Math.max(0,last-start);
-    if(s.landform)for(let k=Math.round(start);k<last;k++){
-      const speed=landforms[s.landform[s.path[k]]]?.speed;
-      if(speed)left+=(k+.5-Math.max(start,k-.5))*(1/speed-1);
-    }
+  function remainingRoad(s, start) {
+    const last = s.path.length - 1;
+    let left = Math.max(0, last - start);
+    if (s.landform)
+      for (let k = Math.round(start); k < last; k++) {
+        const speed = landforms[s.landform[s.path[k]]]?.speed;
+        if (speed) left += (k + 0.5 - Math.max(start, k - 0.5)) * (1 / speed - 1);
+      }
     return left;
   }
-  function tacticHint(game,approaching=false){
-    const s=game.s;
-    if(s.phase!=='fight'||s.tactic>0||s.court.line!==null||!s.mobs.length)return '';
-    const hold=s.field==='八卦阵',fire=s.field==='官渡',last=s.path.length-1;
-    const seconds=(fire?6.5:3.8)+(s.life<=2?1:0);
-    for(const m of s.mobs){
-      if(m.hp<=0)continue;
-      const skill=bosses[m.boss]?.skill;
+  function tacticHint(game, approaching = false) {
+    const s = game.s;
+    if (s.phase !== 'fight' || s.tactic > 0 || s.court.line !== null || !s.mobs.length) return '';
+    const hold = s.field === '八卦阵',
+      fire = s.field === '官渡',
+      last = s.path.length - 1;
+    const seconds = (fire ? 6.5 : 3.8) + (s.life <= 2 ? 1 : 0);
+    for (const m of s.mobs) {
+      if (m.hp <= 0) continue;
+      const skill = bosses[m.boss]?.skill;
       // 定军可以直接打断。撤空预警地格后不再为一次空招催促玩家。
-      if(hold&&m.prep&&atRisk(s.slots,skill,m.cells).length)return '打断敌将';
-      const lane=Math.min(m.d,m.returnLane??m.d);
-      if(last-lane>seconds*m.speed*2.5+3.3)continue;
-      const jump=skill==='lubu'&&m.prep&&!m.blocked?3.3:0;
-      const left=remainingRoad(s,lane+jump),wait=m.stun+m.prep;
-      const speed=marchSpeed(s,m,false);
+      if (hold && m.prep && atRisk(s.slots, skill, m.cells).length) return '打断敌将';
+      const lane = Math.min(m.d, m.returnLane ?? m.d);
+      if (last - lane > seconds * m.speed * 2.5 + 3.3) continue;
+      const jump = skill === 'lubu' && m.prep && !m.blocked ? 3.3 : 0;
+      const left = remainingRoad(s, lane + jump),
+        wait = m.stun + m.prep;
+      const speed = marchSpeed(s, m, false);
       // 加速只能持续到增益结束。避免把转瞬即逝的冲刺当作全程疾走。
-      const base=m.haste&&!m.blocked&&!m.chaos?speed/(m.k==='疾'?1.45:1.4):speed;
-      const fast=Math.max(0,m.haste-wait),sprint=Math.min(fast,left/speed);
-      const eta=wait+sprint+Math.max(0,left-sprint*speed)/base;
+      const base = m.haste && !m.blocked && !m.chaos ? speed / (m.k === '疾' ? 1.45 : 1.4) : speed;
+      const fast = Math.max(0, m.haste - wait),
+        sprint = Math.min(fast, left / speed);
+      const eta = wait + sprint + Math.max(0, left - sprint * speed) / base;
       // 警报已经出现时，同一波敌军被短时减速也要留出点按时间。
       // 退到安全距离、被击杀或移出拆阵目标后，提示立即解除。
-      if(eta<=seconds||approaching&&wait+left/m.speed<=seconds+1.6)return '敌军逼城';
+      if (eta <= seconds || (approaching && wait + left / m.speed <= seconds + 1.6)) return '敌军逼城';
     }
     return '';
   }
-  const court={rulers,promotion,startFood,talents,newCourt,validCourt,GUARD_TIME,reliefPerLife,defend,marchSpeed,tacticHint};
-  if(common)module.exports=court;
-  else Object.assign(root.Changban,court);
+  const court = {
+    rulers,
+    promotion,
+    startFood,
+    talents,
+    newCourt,
+    validCourt,
+    GUARD_TIME,
+    reliefPerLife,
+    defend,
+    marchSpeed,
+    tacticHint,
+  };
+  if (common) module.exports = court;
+  else Object.assign(root.Changban, court);
 })(globalThis);
