@@ -533,6 +533,7 @@ class Scene {
         const end = xy(p.center);
         for (const a of p.from.slice(0, 8)) this.add('dashLine', xy(a), 0.38, { to: end, color: vermilion });
         this.add('ring', src, 0.53, { color: vermilion, span: p.r * P });
+        this.add('cloud', end, 0.5, { size: 112, color: vermilion });
         this.bursts(end, 20, vermilion);
       } else if (skillStyle === 'thunder') {
         // 雷法的最后一弹更亮。同一目标连中时交替劈落，避免画成一束静止的线。
@@ -561,6 +562,7 @@ class Scene {
           this.add('rain', t.awake ? { x: W / 2, y: H / 2 } : src, 0.7, {
             r: t.awake ? W * 0.55 : t.range * P,
           });
+        if (skillStyle === 'spring') this.add('cloud', src, 0.58, { size: t.awake ? 150 : 102, color: blue });
         if (skillStyle === 'order')
           for (const ally of targets) this.add('dashLine', src, 0.44, { to: xy(ally), color: gold });
       } else if (skillStyle === 'pillar') {
@@ -596,10 +598,12 @@ class Scene {
       } else if (skillStyle === 'rain') {
         const ctr = xy(p.zone);
         this.add('rain', ctr, 0.55, { r: p.zone.r * P });
+        this.add('cloud', ctr, 0.58, { size: Math.min(170, p.zone.r * P * 1.15), color: green });
         this.bursts(ctr, 16, green);
       }
     } else if (ev === 'heal') {
       this.add('ring', xy(p.m), 0.6, { color: green, span: P * 2 });
+      this.add('cloud', xy(p.m), 0.48, { size: 82, color: green });
     } else if (ev === 'warning') {
       this.add('warning', xy(p.boss), 0.55, { color: vermilion, span: P });
     } else if (ev === 'bossSkill') {
@@ -703,6 +707,12 @@ class Scene {
         c.save();
         c.translate(x, y);
         c.rotate(-0.12);
+        if (
+          ink.drawArt(c, 'mine', 0, 0, 78 * (1 + Math.sin(this.t * 4.2) * 0.025), Math.min(1, z.ttl * 0.8), 0)
+        ) {
+          c.restore();
+          continue;
+        }
         circle(c, 0, 0, 32, '#236b58e6', z.awake ? purple : paleGold, 3);
         circle(c, 0, 0, 26, null, '#f7f0d67d', 2);
         text(c, 0, 0, '伏', 38, moon);
@@ -923,42 +933,47 @@ class Scene {
         this.stain(p, 'crack');
         this.bursts(p, 11, gold, 'shard');
       }
-      c.translate(p.x, p.y - p.h);
-      c.rotate(Math.min(1, r * 1.65) * 2.3 - 1.65);
-      line(c, 0, 0, 0, -84, black, 12);
-      line(c, -2, 0, -2, -84, gold, 5);
-      rect(c, -33, -19, 66, 38, 7, '#764222', paleGold, 3);
-      rect(c, -28, -16, 56, 25, 4, gold, black, 2);
-      for (const u of [-19, 14]) rect(c, u, -19, 5, 35, 2, moon);
+      const angle = Math.min(1, r * 1.65) * 2.3 - 1.65;
+      if (!ink.drawArt(c, 'hammer', p.x, p.y - p.h, 136, 1, angle)) {
+        c.translate(p.x, p.y - p.h);
+        c.rotate(angle);
+        line(c, 0, 0, 0, -84, black, 12);
+        line(c, -2, 0, -2, -84, gold, 5);
+        rect(c, -33, -19, 66, 38, 7, '#764222', paleGold, 3);
+        rect(c, -28, -16, 56, 25, 4, gold, black, 2);
+        for (const u of [-19, 14]) rect(c, u, -19, 5, 35, 2, moon);
+      }
     } else if (f.type === 'stone') {
       const k = clamp((r - f.delay) / 0.38, 0, 1),
         land = clamp((r - 0.38 - f.delay) / 0.3, 0, 1);
       if (!k) return;
       if (k < 1) {
-        c.translate(f.pose.x, f.pose.y - f.pose.h);
-        c.rotate(k * 1.1);
-        for (const dx of [-16, 1, 16]) line(c, dx + 12, -72, dx, 0, '#d49a38ba', 8);
-        c.beginPath();
-        c.moveTo(-29, -12);
-        c.lineTo(-8, -32);
-        c.lineTo(20, -24);
-        c.lineTo(31, 10);
-        c.lineTo(10, 30);
-        c.lineTo(-26, 20);
-        c.closePath();
-        c.fillStyle = '#62432f';
-        c.fill();
-        c.strokeStyle = paleGold;
-        c.lineWidth = 4;
-        c.stroke();
-        c.beginPath();
-        c.moveTo(-25, -11);
-        c.lineTo(-6, -27);
-        c.lineTo(14, -21);
-        c.lineTo(-7, 1);
-        c.closePath();
-        c.fillStyle = gold;
-        c.fill();
+        if (!ink.drawArt(c, 'stone', f.pose.x, f.pose.y - f.pose.h, 94, 1, k * 1.1)) {
+          c.translate(f.pose.x, f.pose.y - f.pose.h);
+          c.rotate(k * 1.1);
+          for (const dx of [-16, 1, 16]) line(c, dx + 12, -72, dx, 0, '#d49a38ba', 8);
+          c.beginPath();
+          c.moveTo(-29, -12);
+          c.lineTo(-8, -32);
+          c.lineTo(20, -24);
+          c.lineTo(31, 10);
+          c.lineTo(10, 30);
+          c.lineTo(-26, 20);
+          c.closePath();
+          c.fillStyle = '#62432f';
+          c.fill();
+          c.strokeStyle = paleGold;
+          c.lineWidth = 4;
+          c.stroke();
+          c.beginPath();
+          c.moveTo(-25, -11);
+          c.lineTo(-6, -27);
+          c.lineTo(14, -21);
+          c.lineTo(-7, 1);
+          c.closePath();
+          c.fillStyle = gold;
+          c.fill();
+        }
       } else {
         if (!f.landed) {
           f.landed = true;
@@ -1002,6 +1017,12 @@ class Scene {
         circle(c, 0, -0.3 * h, h * 0.28, paleGold);
         c.restore();
       }
+    } else if (f.type === 'cloud') {
+      const pulse = Math.sin(r * Math.PI),
+        size = (f.size || 96) * (0.72 + pulse * 0.3),
+        alpha = (1 - r) * 0.82;
+      if (!ink.stamp(c, 'cloud', x, y, size, f.color || green, alpha, (r - 0.5) * 0.18))
+        ink.ring(c, x, y, size * 0.28, 4 * (1 - r) + 1, f.color || green);
     } else if (f.type === 'tag')
       text(
         c,

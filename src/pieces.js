@@ -1,5 +1,6 @@
-/* 敌军兵棋、敌将木匾、敌将预警与劈裂残骸。案头宣纸沙盘 · 金石笔墨，全程序化 Canvas 2D，无贴图。 */
+/* 敌军兵棋、敌将木匾、敌将预警与劈裂残骸。静态贴图优先，程序化 Canvas 2D 负责动态状态和回退。 */
 import { atRisk } from './camps.js';
+import * as ink from './ink.js';
 import { bosses, foes } from './units.js';
 import { pathAt, point } from './field.js';
 
@@ -374,37 +375,58 @@ function piece(c, q) {
   if (kind === '将') {
     const w = wide / 2,
       h = r;
-    battleFlag(c, q, w, h);
-    c.save();
-    c.shadowColor = 'rgba(29,40,36,.5)';
-    c.shadowBlur = still ? 0 : 12;
-    c.shadowOffsetX = 4;
-    c.shadowOffsetY = 8;
-    c.translate(0, 6);
-    plaqueShape(c, w, h);
-    c.fillStyle = INK;
-    c.fill();
-    c.restore();
-    plaqueShape(c, w, h);
-    c.fillStyle = face;
-    c.fill();
-    c.lineJoin = 'round';
-    c.lineWidth = 2.6;
-    c.strokeStyle = q.flash > 0 ? mix(JIN, YUE, q.flash) : JIN;
-    c.stroke();
-    // 双金线刻边
-    c.save();
-    c.scale((w - 7) / w, (h - 9) / h);
-    plaqueShape(c, w, h);
-    c.lineWidth = 1.2;
-    c.strokeStyle = rgba(JIN, 0.78);
-    c.stroke();
-    c.restore();
+    const flagArt = ink.drawArt(
+      c,
+      'flag',
+      w * 0.78,
+      -h * 0.58,
+      Math.max(78, h * 2.6),
+      q.flash > 0 ? 1 - q.flash * 0.25 : 1,
+      -0.08
+    );
+    if (!flagArt) battleFlag(c, q, w, h);
+    const plaqueArt = ink.drawArt(
+      c,
+      'plaque',
+      0,
+      3,
+      Math.max(98, w * 2.45),
+      q.flash > 0 ? 1 - q.flash * 0.25 : 1
+    );
+    if (!plaqueArt) {
+      c.save();
+      c.shadowColor = 'rgba(29,40,36,.5)';
+      c.shadowBlur = still ? 0 : 12;
+      c.shadowOffsetX = 4;
+      c.shadowOffsetY = 8;
+      c.translate(0, 6);
+      plaqueShape(c, w, h);
+      c.fillStyle = INK;
+      c.fill();
+      c.restore();
+      plaqueShape(c, w, h);
+      c.fillStyle = face;
+      c.fill();
+      c.lineJoin = 'round';
+      c.lineWidth = 2.6;
+      c.strokeStyle = q.flash > 0 ? mix(JIN, YUE, q.flash) : JIN;
+      c.stroke();
+      // 双金线刻边
+      c.save();
+      c.scale((w - 7) / w, (h - 9) / h);
+      plaqueShape(c, w, h);
+      c.lineWidth = 1.2;
+      c.strokeStyle = rgba(JIN, 0.78);
+      c.stroke();
+      c.restore();
+    }
     // 卷云角
-    c.lineWidth = 1.25;
-    c.strokeStyle = JIN;
-    c.lineCap = 'round';
-    for (const a of [-1, 1]) for (const b of [-1, 1]) scroll(c, a * (w - 21), b * (h - 14), -a, -b);
+    if (!plaqueArt) {
+      c.lineWidth = 1.25;
+      c.strokeStyle = JIN;
+      c.lineCap = 'round';
+      for (const a of [-1, 1]) for (const b of [-1, 1]) scroll(c, a * (w - 21), b * (h - 14), -a, -b);
+    }
     txt(c, k, 0, 1, k.length === 3 ? 24 : 31, YUE, INK, 3.4);
     return;
   }
@@ -413,22 +435,31 @@ function piece(c, q) {
     return;
   }
   if (kind === '盾') {
-    inkShieldman(c, r, face, k, q.shield > 0.5);
-    txt(c, k, 0, 1, 33, SILK, INK, 3.2);
+    if (!ink.drawArt(c, 'shield', 0, 0, r * 2.65, q.flash > 0 ? 1 - q.flash * 0.25 : 1))
+      inkShieldman(c, r, face, k, q.shield > 0.5);
+    else txt(c, k, 0, r * 0.24, 20, SILK, INK, 2.4);
     return;
   }
   if (kind === '医') {
-    inkMedic(c, r, face, k);
+    if (!ink.drawArt(c, 'medic', 0, 0, r * 2.6, q.flash > 0 ? 1 - q.flash * 0.25 : 1))
+      inkMedic(c, r, face, k);
+    else txt(c, k, 0, r * 0.42, 20, YUE, INK, 2.4);
     return;
   }
   // 步卒：三名错落的浓墨小卒，保留一星朱砂盔缨的亮点。
-  inkFootmen(c, r, face, k);
+  if (kind === '卒' && ink.drawArt(c, 'foot', 0, 0, r * 2.65, q.flash > 0 ? 1 - q.flash * 0.25 : 1))
+    txt(c, k, 0, r * 0.52, 18, YUE, INK, 2.2);
+  else inkFootmen(c, r, face, k);
 }
 
 /* ---------- 状态：霜纱、火星、裂痕、索、印 ---------- */
 function veil(c, r, id, strong, rx) {
   rx = rx || r;
   c.save();
+  if (ink.drawArt(c, 'frost', 0, -2, Math.max(rx, r) * 2.7, strong ? 0.78 : 0.62, (hash(id) - 0.5) * 0.18)) {
+    c.restore();
+    return;
+  }
   c.rotate((hash(id) - 0.5) * 0.5);
   const n = 7;
   c.beginPath();

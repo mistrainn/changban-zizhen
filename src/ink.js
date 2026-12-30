@@ -82,6 +82,17 @@ function stamp(c, name, x, y, size, color, alpha = 1, angle = 0) {
   const image = getArt(name);
   return !!image && stampArt(c, image, x, y, size, color, alpha, angle);
 }
+function drawArt(c, name, x, y, size, alpha = 1, angle = 0) {
+  const image = getArt(name);
+  if (!image) return false;
+  c.save();
+  c.globalAlpha *= alpha;
+  c.translate(x, y);
+  if (angle) c.rotate(angle);
+  c.drawImage(image, -size / 2, -size / 2, size, size);
+  c.restore();
+  return true;
+}
 
 // 折线 P=[x,y,t] 按半宽函数 hw(t) 沿法线偏移，返回左右两缘
 function edges(P, hw) {
@@ -603,4 +614,4 @@ function inscription(c, text, seal, color, u, quiet) {
   c.restore();
 }
 
-export { brush, ring, slash, stamp, particle, stain, glyph, inscription };
+export { brush, ring, slash, stamp, drawArt, particle, stain, glyph, inscription };

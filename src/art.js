@@ -12,6 +12,16 @@ const TEXTURE_ART = Object.freeze({
 const LANDMARK_ART = Object.freeze({
   'road-gate': 'assets/art/road-gate.webp',
   'road-oil': 'assets/art/road-oil.webp',
+  'road-shoal': 'assets/art/road-shoal.webp',
+});
+const ENEMY_ART = Object.freeze({
+  foot: 'assets/art/enemy-foot.webp',
+  shield: 'assets/art/enemy-shield.webp',
+  medic: 'assets/art/enemy-medic.webp',
+});
+const BOSS_ART = Object.freeze({
+  plaque: 'assets/art/boss-plaque.webp',
+  flag: 'assets/art/boss-flag.webp',
 });
 const VFX_ART = Object.freeze({
   ring: 'assets/art/vfx-ring.webp',
@@ -21,8 +31,13 @@ const VFX_ART = Object.freeze({
   lightning: 'assets/art/vfx-lightning.webp',
   flame: 'assets/art/vfx-flame.webp',
   warning: 'assets/art/vfx-warning.webp',
+  stone: 'assets/art/vfx-stone.webp',
+  hammer: 'assets/art/vfx-hammer.webp',
+  mine: 'assets/art/vfx-mine.webp',
+  frost: 'assets/art/vfx-frost.webp',
+  cloud: 'assets/art/vfx-cloud.webp',
 });
-const STATIC_ART = Object.freeze(['paper', 'road', 'road-gate', 'road-oil']);
+const STATIC_ART = Object.freeze(['paper', 'road', 'road-gate', 'road-oil', 'road-shoal']);
 
 const cache = new Map();
 const readyListeners = new Set();
@@ -32,7 +47,13 @@ function notifyReady(name) {
 }
 
 function getArt(name) {
-  const src = FIELD_ART[name] || TEXTURE_ART[name] || LANDMARK_ART[name] || VFX_ART[name];
+  const src =
+    FIELD_ART[name] ||
+    TEXTURE_ART[name] ||
+    LANDMARK_ART[name] ||
+    ENEMY_ART[name] ||
+    BOSS_ART[name] ||
+    VFX_ART[name];
   if (typeof Image === 'undefined' || !src) return null;
   let entry = cache.get(src);
   if (!entry) {
@@ -58,10 +79,23 @@ function onArtReady(listener) {
   return () => readyListeners.delete(listener);
 }
 
-function preloadArt(names = [...Object.keys(VFX_ART), ...STATIC_ART]) {
+function preloadArt(
+  names = [...Object.keys(VFX_ART), ...STATIC_ART, ...Object.keys(ENEMY_ART), ...Object.keys(BOSS_ART)]
+) {
   for (const name of names) getArt(name);
 }
 
 preloadArt();
 
-export { FIELD_ART, TEXTURE_ART, LANDMARK_ART, VFX_ART, STATIC_ART, getArt, onArtReady, preloadArt };
+export {
+  FIELD_ART,
+  TEXTURE_ART,
+  LANDMARK_ART,
+  ENEMY_ART,
+  BOSS_ART,
+  VFX_ART,
+  STATIC_ART,
+  getArt,
+  onArtReady,
+  preloadArt,
+};

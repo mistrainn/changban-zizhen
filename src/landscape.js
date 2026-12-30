@@ -814,6 +814,14 @@ function segmentWash(c, path, at, first, end, kind) {
 }
 function landformRipples(c, fog) {
   c.save();
+  if (artStamp(c, 'road-shoal', 112)) {
+    if (fog) {
+      c.fillStyle = 'rgba(236,248,240,.16)';
+      c.fillRect(-48, -48, 96, 96);
+    }
+    c.restore();
+    return;
+  }
   if (fog) {
     const mist = c.createRadialGradient(0, 0, 6, 0, 0, 46);
     mist.addColorStop(0, 'rgba(236,248,240,.42)');
