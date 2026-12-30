@@ -3,3 +3,7 @@ node_modules/
 .wrangler/
 .dev.vars
 *.log
+
+# 其他版本的本地工作树和美术资料
+/web/
+/资料/

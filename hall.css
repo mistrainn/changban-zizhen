@@ -22,7 +22,7 @@ button.has-unlock:before,.hall-tabs .pending-find:before{content:"";position:abs
 #sheet.hall-sheet small{display:block;font:500 .84em/1.5 var(--body);color:#796648;letter-spacing:0}
 #sheet.hall-sheet :where(p){margin:0}
 #sheet .hall-head{display:flex;align-items:center;justify-content:space-between;gap:1.1em;padding:.88em 1.25em .87em 1.65em;
-  color:#f8d794;background:#0d3a34 url("assets/shanhe.svg?v=1.8.5") center 48%/cover;border-bottom:3px double #e6c78a}
+  color:#f8d794;background:#0d3a34 url("assets/shanhe.svg") center 48%/cover;border-bottom:3px double #e6c78a}
 #sheet .hall-head h2{display:flex;align-items:center;gap:.52em;margin:0;color:#ffedc8;line-height:1;font-size:2.05em;letter-spacing:.09em}
 .hall-head h2:before{content:"山河";writing-mode:vertical-rl;line-height:1;letter-spacing:.07em;padding:.14em .12em .1em;
   color:#ffedd0;transform:rotate(-5deg);font-size:.42em;border:1px solid #d89969;border-radius:.17em;background:#9f3824;box-shadow:0 0 0 2px #85291e}
@@ -65,7 +65,7 @@ button.has-unlock:before,.hall-tabs .pending-find:before{content:"";position:abs
 #sheet .banner,.destiny,.mastery,.pay-report{background:linear-gradient(125deg,#134338,#215346 52%,#103e36);
   color:#fff6d7;border-radius:.71em;border:1px solid #c0a266;box-shadow:inset 0 0 0 3px #15372d66,inset 0 0 0 4px #ecd09e40,0 2px 4px #67481c1c}
 #sheet .banner{margin-top:1.04em;padding:1.44em 1.35em;display:flex;width:100%;align-items:center;gap:1.32em;
-  text-align:left;white-space:normal;background:#194b3d url("assets/shanhe.svg?v=1.8.5") center 74%/cover}
+  text-align:left;white-space:normal;background:#194b3d url("assets/shanhe.svg") center 74%/cover}
 #sheet .banner h3{font-size:1.85em}
 #sheet .banner small,#sheet .rank-body small{display:inline;color:#ffdd9a;margin-left:.4em;font-size:.54em;vertical-align:middle}
 #sheet .banner strong{display:block;font-size:.91em;font-weight:600;margin:.46em auto .28em;color:#ffdf9c}

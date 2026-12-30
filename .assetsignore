@@ -1,17 +1,11 @@
-# 只发布游戏运行所需的静态文件，其余仓库文件不对外公开
-.git
-.gitignore
-.assetsignore
-.wrangler
-node_modules
-tests/
-package.json
-package-lock.json
-wrangler.jsonc
-README.md
-.DS_Store
-demo.html
-demo.js
-demo.css
-demo-art.css
-CHANGELOG.md
+# 只打包游戏入口、样式、原生 JS 模块、字体及插画。演示与本地工作树仅供开发。
+*
+!/index.html
+!/*.css
+/demo*.css
+!/src/
+!/src/*.js
+!/assets/
+!/assets/*.woff2
+!/assets/*.svg
+!/assets/OFL.txt

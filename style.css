@@ -1,4 +1,4 @@
-@font-face{font-family:Zhen;src:url('assets/brush.woff2?v=1.8.5') format('woff2');font-display:swap;font-weight:100 1000}
+@font-face{font-family:Zhen;src:url('assets/brush.woff2') format('woff2');font-display:swap;font-weight:100 1000}
 :root{
   --ink:#21332c;--tide:#18564b;--rust:#a33020;--brown:#80582d;--muted:#736b59;
   --paper:#f5efdc;--stroke:#9d86585e;--gold:#c59643;
@@ -187,7 +187,10 @@ noscript{position:fixed;inset:0;display:grid;place-items:center;z-index:56;backg
 }
 body{position:relative;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;isolation:isolate;touch-action:manipulation;overflow:hidden;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  font:500 var(--f)/1.45 var(--body);color:var(--light);background:url("assets/shanhe.svg?v=1.8.5") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 25%,#23534a,#103936 61%,#082828)}
+  font:500 var(--f)/1.45 var(--body);color:var(--light);background:url("assets/shanhe.svg") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 25%,#23534a,#103936 61%,#082828)}
+body:has(#app[data-field="官渡"]){background:url("assets/shanhe.svg") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 24%,#4a3520,#261c14 62%,#14100c)}
+body:has(#app[data-field="八卦阵"]){background:url("assets/shanhe.svg") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 24%,#1d534b,#0d3433 62%,#062022)}
+body:has(#app[data-field="虎牢关"]){background:url("assets/shanhe.svg") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 24%,#323c3c,#1a2224 62%,#0e1416)}
 .noise{opacity:.055;mix-blend-mode:screen}
 button:focus-visible{outline-color:#f6c569}
 #frame{border-color:#86562c;background:linear-gradient(135deg,#805225,#edc67c 8%,#bd8947 32%,#ffdc94 59%,#c29a5d 80%,#795126);
@@ -241,22 +244,27 @@ button:focus-visible{outline-color:#f6c569}
 .landmark svg{position:absolute;top:2%;width:82%;height:78%;stroke:none;filter:drop-shadow(0 .02em .018em #694a273a)}
 .landmark b{position:absolute;bottom:4%;min-width:1.2em;border-radius:.18em;
   background:#f8e9c3;box-shadow:0 0 0 1px currentColor;font:.295em/1.03 var(--brush);padding:.03em .09em}
-.slot[data-ground=high] .landmark{color:#18513a}
-.slot[data-ground=focus] .landmark{color:#20546b}
-.slot[data-ground=chest] .landmark{color:#934219}
+.slot[data-ground=high] .landmark{color:#3c5d49}
+.slot[data-ground=focus] .landmark{color:#1b5a72}
+.slot[data-ground=chest] .landmark{color:#9a3e16}
 .slot[data-ground=chest] .landmark b{background:#ffe59d}
-.slot[data-ground=camp] .landmark{color:#923d26}
+.slot[data-ground=camp] .landmark{color:#9a3820}
 .slot[data-ground=camp] .landmark b{background:#ffe6b7}
-.slot[data-ground=inkwell] .landmark{color:#233f4c}
-.slot[data-ground=inkwell] .landmark b{background:#dcedeb}
-.ink-mark{position:absolute;top:-5%;left:-5%;z-index:2;padding:.06em .12em;color:#ebf8ed;background:#254650;
-  box-shadow:0 0 0 1px #d6e2b8;border-radius:21%;font:normal clamp(8px,.24em,14px)/1 var(--brush)}
-#land .slot[data-hex] .ink-mark{display:none}
-.terrain-base.inkwell{inset:2% 3% 4%;border-radius:24%;rotate:-4deg;background:radial-gradient(ellipse,#1f3b42 50%,#45636b 72%,#1c343d 76%);
-  box-shadow:inset 0 0 0 .04em #1c343d,inset 0 0 0 .069em #a8c1bc,0 .04em .04em #221b188c}
+.slot[data-ground=inkwell] .landmark{color:#1b3844}
+.slot[data-ground=inkwell] .landmark b{background:#d7eceb}
+.ink-mark,.high-mark{position:absolute;top:-5%;left:-5%;z-index:2;padding:.06em .12em;
+  border-radius:21%;font:normal clamp(8px,.24em,14px)/1 var(--brush)}
+.ink-mark{color:#ebf8ed;background:#20404c;box-shadow:0 0 0 1px #d6e2b8}
+.high-mark{color:#fff6d8;background:#546750;box-shadow:0 0 0 1px #ebd397}
+#land .slot[data-hex] :is(.ink-mark,.high-mark){display:none}
+.terrain-base.inkwell{inset:2% 3% 5%;border-radius:22%;rotate:-3deg;
+  background:radial-gradient(ellipse at 48% 46%,#112228 42%,#24444d 62%,#49686e 76%,#243a40 84%);
+  box-shadow:inset 0 1px 0 rgba(214,234,228,.45),inset 0 0 0 .045em #21373e,inset 0 0 0 .075em #b2c9c2,0 .045em .05em #1d1b1894}
 #land .slot.opened[data-ground=inkwell]:not(.joined) .piece{inset:6% 9% 13%}
-#land .slot.opened[data-ground=inkwell] .pad:after{content:"墨";width:auto;height:auto;clip-path:none;color:#183e45;background:none;
-  font:.42em/1 var(--brush);opacity:.85}
+#land .slot.opened[data-ground=inkwell] .pad:after{content:"墨";width:auto;height:auto;clip-path:none;color:#d6ece5;background:none;
+  text-shadow:0 1px 2px #0f2025;font:.42em/1 var(--brush);opacity:.92}
+#land .slot.opened[data-ground=high] .pad:after{content:"高";width:auto;height:auto;clip-path:none;color:#3b4d3e;background:none;
+  text-shadow:0 1px 0 rgba(255,248,224,.7);font:.4em/1 var(--brush);opacity:.88}
 .slot.diggable:has(.landmark) .dig{display:none}
 .slot[data-ground=focus] .landmark b{background:#dbf5ee}
 .slot[data-ground=high] .landmark b{background:#e4f0ca}

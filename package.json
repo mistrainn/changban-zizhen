@@ -1,21 +1,28 @@
 {
   "name": "changban-zizhen",
-  "version": "1.8.5",
+  "version": "1.8.6",
+  "type": "module",
   "private": true,
   "description": "字镇山河 · 随机无尽拼字塔防",
   "scripts": {
-    "test": "node tests/rules.test.cjs && node tests/render.cjs && node tests/demo.cjs",
-    "test:web": "node tests/web.cjs",
-    "soak": "node tests/soak.cjs",
-    "balance": "node tests/balance.cjs",
-    "matrix": "node tests/matrix.cjs",
-    "growth": "node tests/growth.cjs",
-    "summary": "node tests/summary.cjs",
-    "preview": "wrangler dev",
+    "test": "node --test \"tests/*.test.js\"",
+    "test:sim": "node --test \"scripts/sim/*.test.js\"",
+    "test:web": "node --test \"tests/web/*.test.js\"",
+    "format": "prettier --write \"src/**/*.js\" \"tests/**/*.js\" \"scripts/**/*.js\" demo.js",
+    "format:check": "prettier --check \"src/**/*.js\" \"tests/**/*.js\" \"scripts/**/*.js\" demo.js",
+    "version": "node scripts/version.js",
+    "preview": "node scripts/preview.js",
+    "preview:cloudflare": "wrangler dev",
+    "soak": "node scripts/sim/soak.js",
+    "balance": "node scripts/sim/balance.js",
+    "matrix": "node scripts/sim/matrix.js",
+    "growth": "node scripts/sim/growth.js",
+    "summary": "node scripts/sim/summary.js",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
     "playwright-core": "^1.66.1",
+    "prettier": "3.10.3",
     "wrangler": "^4.177.0"
   }
 }

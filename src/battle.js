@@ -1,334 +1,449 @@
 /* 命中、击破、持续伤害和战斗时钟。所有战果只在这里结算一次，不依赖画面帧率。 */
-(function(root){
-  'use strict';
-  const common=typeof module!=='undefined'&&module.exports;
-  const C=common?{...require('./field.js'),...require('./units.js'),...require('./camps.js'),
-    ...require('./progress.js'),...require('./war.js'),...require('./waves.js'),...require('./generals.js')}:root.Changban;
-  const {point,dist2,pathAt,stepRandom,tally,feat,foes,bosses}=C;
-  const alive=m=>m.hp>0;
-  const inside=(a,b,r)=>dist2(a,b)<=r*r;
-  const falling=(c,k,dt)=>{if(c[k])c[k]=Math.max(0,c[k]-dt);};
-  class Battle{
-    displace(m,amount,resist=1){
-      if(m.rage)return;
-      const push=amount*(1-m.tenacity*resist);
-      if(m.returnLane!==undefined)m.returnLane=Math.max(0,m.returnLane-push);
-      m.d=Math.max(0,m.d-push);
-      Object.assign(m,pathAt(this.s.path,m.d));
-    }
-    duration(m,seconds){
-      return seconds*(this.s.zones.some(z=>z.style==='rain'&&z.awake&&inside(m,z,z.r))?1.35:1);
-    }
-    stun(m,seconds){
-      if(m.rage)return;
-      m.stun=Math.max(m.stun,this.duration(m,seconds)*(1-m.tenacity));
-      if(m.blocked)m.blocked=Math.max(m.blocked,m.stun+3);
-    }
-    rollCrit(){
-      const {rate}=this.terms.crit;
-      if(!rate||stepRandom(this.s.run,'critRng')>=rate)return false;
-      this.s.run.crits++;
-      return true;
-    }
-    burn(m,seconds,dps,trueFire=false,t=null){
-      if(trueFire){m.fireLeft=seconds;m.fireRate=dps;return;}
-      // 刀兵流血与东风、官渡火攻分开保存，以免相互抢走击破。
-      m.burn=Math.max(m.burn,seconds);
-      if(dps>=m.burnDps){
-        if(t&&this.rollCrit()){
-          dps*=this.terms.crit.mult;
-          tally(this.s,t.k).crits++;
-          this.emit('critical',{m,damage:0});
-        }
-        m.burnDps=dps;
-        if(t?.hero)m.burnOwner=t.k;
-        else delete m.burnOwner;
-      }
-    }
-    ignite(m,left,dps,trueFire,t=null){
-      if(!alive(m)||left<=1e-8)return false;
-      const prev=m.flame;
-      // 只接续原火剩余的时间。同一团火在两个目标之间传播不会重置五秒寿命。
-      if(prev&&prev.dps>=dps&&prev.left>=left-1e-7)return false;
-      if(t&&this.rollCrit()){
-        dps*=this.terms.crit.mult;tally(this.s,t.k).crits++;this.emit('critical',{m,damage:0});
-      }
-      const stronger=!prev||dps>=prev.dps;
-      m.flame={left:Math.max(left,prev?.left||0),tick:prev?.tick??1,
-        dps:stronger?dps:prev.dps,trueFire:stronger?trueFire:prev.trueFire};
-      return !prev;
-    }
-    // 每跳以受击者的位置为准，离开火油段或传火时不继承上一格的加成。
-    firePower(m){
-      return C.landforms[C.landformAt(this.s,m)]?.fire||1;
-    }
-    spread(m,death=false){
-      const f=m.flame;
-      if(!f)return;
-      const friends=this.s.mobs.filter(v=>v!==m&&alive(v)&&inside(m,v,death?2:1.2));
-      const passed=[];
-      for(const v of friends)if(!v.flame&&this.ignite(v,f.left,f.dps,f.trueFire))passed.push(v);
-      if(passed.length)tally(this.s,'杜牧').feat+=passed.length;
-      if(death||passed.length)this.emit('spread',{m,death,targets:passed});
-      if(death)for(const v of friends)this.damageMob(v,f.dps*(f.trueFire?2:1),null,f.trueFire,this.firePower(v),false,'杜牧');
-    }
-    flames(m,dt){
-      const f=m.flame;
-      if(!f)return;
-      const step=Math.min(dt,f.left);
-      f.left=Math.max(0,f.left-step);f.tick-=step;
-      this.damageMob(m,f.dps*step,null,f.trueFire,this.firePower(m),false,'杜牧');
-      if(!alive(m))return;
-      if(f.left<1e-8)delete m.flame;
-      else if(f.tick<1e-8){f.tick+=1;this.spread(m);}
-    }
-    shatter(m,t){
-      if(m.shield>0){tally(this.s,t.k).damage+=m.shield;m.shield=0;this.emit('shieldBreak',{m});}
-    }
-    damageMob(m,raw,t,pierce=false,bonus=1,execute=false,owner='',periodic=false,shieldMult=1){
-      if(!alive(m))return false;
-      const isBoss=m.k==='将';
-      const crit=!!(!execute&&raw>0&&(t||periodic)&&this.rollCrit());
-      let amount=raw*bonus;
-      if(crit)amount*=this.terms.crit.mult;
-      if(t){
-        if(this.terms.hold&&m.d>=this.guardStart)amount*=1.45;
-        if(isBoss)amount*=t.vsBoss;
-        if(t.hunter&&(m.stun||m.slow||m.snare||m.exposed||m.dread||m.chill))amount*=1.55;
-        if(t.piercing)pierce=true;
-        if(t.k==='白起')amount*=1+C.furyBonus(t);
-        if(t.k==='项羽'){
-          amount*=1+.25*(C.LIFE-this.s.life);
-          if(t.awake&&m.d>=(this.s.path.length-1)*.5)amount*=1.4;
-        }
-        if(m.mark)amount*=1.15;
-      }
-      if(pierce!==true&&!m.armorBreak&&!m.chaos)amount*=100/(100+m.armor*(pierce===.5?.5:1));
-      if(m.weaken||m.chaos)amount*=1.4;
-      if(m.wounds)amount*=1+.06*m.wounds;
-      if(m.exposed)amount*=1.3;
-      if(m.aura==='ward')amount*=.7;
-      // 兼容旧档中尚未结束的伏击区域。
-      if(this.s.zones.some(z=>z.style==='ambush'&&inside(m,z,z.r)))amount*=1.25;
-      amount*=C.landforms[C.landformAt(this.s,m)]?.damage||1;
-      if(shieldMult>1&&m.shield)amount+=Math.min(amount*(shieldMult-1),m.shield*(1-1/shieldMult));
-      if(execute)amount=m.hp+m.shield;
-      return this.applyDamage(m,amount,t,bonus,t?.k||owner||'战法',crit,execute);
-    }
-    damageByLife(m,amount,owner='战法'){
-      if(!alive(m))return false;
-      // 战法在持久战中逐渐衰减。名将的破敌与天罚按各自固定比例扣除。
-      if(owner==='战法')amount*=(m.aura==='ward'?.7:1)*(1-.5*C.veteran(this.s.wave));
-      amount*=C.landforms[C.landformAt(this.s,m)]?.damage||1;
-      return this.applyDamage(m,amount,null,1,owner);
-    }
-    applyDamage(m,amount,t=null,bonus=1,owner='',crit=false,execute=false){
-      if(!alive(m))return false;
-      const s=this.s,isBoss=m.k==='将',before=m.hp+m.shield,hadShield=m.shield>0;
-      const key=t?.k||owner||'战法',row=tally(s,key);
-      // 先比较总耐久。带小数护盾时先加再减会让足额伤害留下极小的正生命。
-      if(amount>=before){m.hp=m.shield=0;}
-      else{
-        const absorbed=Math.min(m.shield,amount);
-        m.shield-=absorbed;
-        m.hp=Math.max(0,m.hp-(amount-absorbed));
-      }
-      if(t?.k==='白起'&&t.awake&&m.hp/m.max<=(isBoss?.2:.4)){
-        execute=execute||m.hp>0;
-        m.hp=0;m.shield=0;
-      }
-      // 护盾由有到无的瞬间只报一次，含直接碎盾、伤害打穿与斩杀，供画面播放碎盾。不参与任何结算。
-      if(hadShield&&m.shield===0)this.emit('shieldBreak',{m});
-      // 盾和血分别按实际扣除量入账，包括斩杀的余血，不记录过量输出。
-      const dealt=Math.max(0,before-(m.hp+m.shield));
-      row.damage+=dealt;
-      if(crit){row.crits++;this.emit('critical',{m,damage:dealt});}
-      else if(t)this.emit('hit',{t,m,damage:dealt,special:bonus>=2});
-      if(m.hp>0)return false;
-      s.kills++;row.kills++;
-      if(t?.k==='白起'){
-        const c=t.clock;c.fury=(c.fury||0)+1;feat(s,t,c.fury,true);
-        if(c.fury<=200&&c.fury%10===0)this.emit('charge',{t,text:'杀意 '+c.fury});
-      }
-      if(t?.k==='李白'&&t.clock.drunk){
-        const c=t.clock;feat(s,t);c.toasts++;
-        if(t.awake&&c.toasts%3===0&&c.extra<=1.5){c.extra+=.5;c.drunk+=.5;this.emit('charge',{t,text:'醉剑 +0.5'});}
-      }
-      for(const z of s.zones)if(z.style==='rain'&&z.fallen!==undefined&&inside(m,z,z.r)){
-        if(++z.fallen%2===0)z.ttl+=.6;
-      }
-      if(m.inspire)for(const a of this.towers)if(!a.disabled&&!a.def.support&&inside(m,a,2.6))a.clock.rapid=Math.max(a.clock.rapid,2);
-      const gain=foes[m.k].drop+(s.field==='官渡'&&s.kills%10===0?2:0);
-      s.food+=gain;
-      const recover=isBoss&&s.life<this.terms.life;
-      if(isBoss){
-        s.defeated++;
-        this.disperseGuards(m);
-        if(recover){s.life++;if(this.terms.escort)this.pendingRefresh=true;}
-        if(this.terms.cut)s.tactic=Math.max(0,s.tactic-this.terms.cut);
-      }
-      C.noteKill(s,m,key);
-      this.emit('kill',{m,gain,recover,cut:!!(crit||execute),source:key});
-      // 先记本次击破，再逐个结算殉爆。被多团火覆盖的目标只死亡一次。
-      if(m.flame){
-        if(this.detonations)this.detonations.push(m);
-        else{
-          this.detonations=[m];
-          for(const v of this.detonations)this.spread(v,true);
-          this.detonations=null;
-        }
-      }
-      return true;
-    }
+import { point, dist2, pathAt, stepRandom, LIFE } from './field.js';
+import { tally, feat } from './war.js';
+import { foes, bosses } from './units.js';
+import { attackRate, furyBonus, isFrost, landformAt, landforms } from './camps.js';
+import { cast as castHeroSkill, heroStrike } from './generals.js';
+import { noteKill } from './progress.js';
+import { veteran } from './waves.js';
 
-    attack(t,list,extra=false){
-      if(!list.length||t.disabled||t.def.support)return;
-      const s=this.s,d=t.def,c=t.clock;
-      if(!extra)c.wait=t.cd;
-      c.strikes++;
-      if(t.hero){C.heroStrike(this,t,list);return;}
-      // 同一帧里骑兵可能已将原本的先头敌军击退，弓兵始终瞄准此刻离城最近者。
-      const first=d.style==='execute'?list.reduce((a,b)=>a.d>=b.d?a:b):
-        (d.style==='charge'&&list.find(m=>m.k==='疾'))||list[0];
-      const line=(n,r)=>[first,...s.mobs.filter(m=>m!==first&&alive(m)&&Math.abs(m.d-first.d)<r)].slice(0,n);
-      let targets=[first],mult=1;
-      if(d.style==='whirl')targets=s.mobs.filter(m=>alive(m)&&inside(first,m,c.strikes%3?1.15:1.6));
-      if(d.style==='pierce')targets=line(4,2.7);
-      if(d.style==='execute'&&first.hp/first.max<.35)mult=2.4;
-      if(d.style==='charge')targets=line(3,2);
-      this.emit('attack',{t,targets,special:mult>1.6});
-      for(const m of targets){
-        if(!alive(m))continue;
-        if(d.style==='charge'){if(m.k==='疾')m.haste=0;m.slow=Math.max(m.slow,this.duration(m,1.8));this.displace(m,.24);}
-        if(d.style==='whirl'&&c.strikes%3===0)this.burn(m,3,t.damage*.35,false,t);
-        if(d.style==='pierce'){
-          m.armorBreak=Math.max(m.armorBreak,2.4);
-          const broken=Math.min(t.damage,m.shield*.5);
-          if(broken){m.shield-=broken;tally(s,t.k).damage+=broken;}
-        }
-        this.damageMob(m,t.damage,t,d.style==='pierce',mult);
-        if(d.style==='execute')m.mark=2;
+const alive = (m) => m.hp > 0;
+const inside = (a, b, r) => dist2(a, b) <= r * r;
+const falling = (c, k, dt) => {
+  if (c[k]) c[k] = Math.max(0, c[k] - dt);
+};
+class Battle {
+  displace(m, amount, resist = 1) {
+    if (m.rage) return;
+    const push = amount * (1 - m.tenacity * resist);
+    if (m.returnLane !== undefined) m.returnLane = Math.max(0, m.returnLane - push);
+    m.d = Math.max(0, m.d - push);
+    Object.assign(m, pathAt(this.s.path, m.d));
+  }
+  duration(m, seconds) {
+    return (
+      seconds * (this.s.zones.some((z) => z.style === 'rain' && z.awake && inside(m, z, z.r)) ? 1.35 : 1)
+    );
+  }
+  stun(m, seconds) {
+    if (m.rage) return;
+    m.stun = Math.max(m.stun, this.duration(m, seconds) * (1 - m.tenacity));
+    if (m.blocked) m.blocked = Math.max(m.blocked, m.stun + 3);
+  }
+  rollCrit() {
+    const { rate } = this.terms.crit;
+    if (!rate || stepRandom(this.s.run, 'critRng') >= rate) return false;
+    this.s.run.crits++;
+    return true;
+  }
+  burn(m, seconds, dps, trueFire = false, t = null) {
+    if (trueFire) {
+      m.fireLeft = seconds;
+      m.fireRate = dps;
+      return;
+    }
+    // 刀兵流血与东风、官渡火攻分开保存，以免相互抢走击破。
+    m.burn = Math.max(m.burn, seconds);
+    if (dps >= m.burnDps) {
+      if (t && this.rollCrit()) {
+        dps *= this.terms.crit.mult;
+        tally(this.s, t.k).crits++;
+        this.emit('critical', { m, damage: 0 });
       }
-    }
-    castSkill(t,list){
-      if(t.disabled||!t.hero)return;
-      if(t.k==='韩信'){
-        if(!this.mineSpace(t))return;
-      }else if(!list.length&&!(t.k==='杜甫'&&this.s.hexes.some(C.isFrost)))return;
-      C.cast(this,t,list);
-    }
-    addZone(z){
-      const zones=this.s.zones;
-      if(zones.length>=38)zones.splice(zones.findIndex(a=>a.style!=='mine'),1);
-      zones.push(z);
-    }
-    mineSpace(t){
-      return t.coverage.length&&this.s.zones.filter(z=>z.style==='mine').length<(t.awake?6:4);
-    }
-    layMines(t,power){
-      const s=this.s,added=[];
-      const lanes=t.coverage.map(cell=>s.path.indexOf(cell));
-      for(let i=0;i<(t.awake?2:1)&&this.mineSpace(t);i++){
-        const mines=s.zones.filter(z=>z.style==='mine');
-        const free=lanes.filter(d=>!mines.some(z=>z.lane===d));
-        // 优先埋在迎面而来的敌军脚下，空场时沿道路错开，极窄弯道允许叠放。
-        const lead=s.mobs.find(m=>alive(m)&&inside(m,t,t.range));
-        const aim=lead?lead.d+.35:lanes[Math.floor(lanes.length/2)];
-        const pool=free.length?free:lanes;
-        const lane=pool.reduce((a,b)=>Math.abs(a-aim)<=Math.abs(b-aim)?a:b);
-        const z={style:'mine',lane,...point(s.path[lane]),r:1.55,dps:t.damage*5*power,owner:t.k,awake:!!t.awake};
-        this.addZone(z);added.push(z);
-      }
-      return added;
-    }
-    rain(z,t=null,targets=null){
-      const victims=targets||this.s.mobs.filter(m=>alive(m)&&inside(m,z,z.r));
-      for(const m of victims)if(alive(m)){
-        if(z.fallen!==undefined){
-          if((m.wounds||0)<6)tally(this.s,'李牧').feat++;
-          m.wounds=Math.min(6,(m.wounds||0)+1);m.wound=3;
-        }
-        this.damageMob(m,z.dps*.5,t,true,1,false,z.owner,true);
-      }
-    }
-    zones(dt){
-      const s=this.s;
-      for(const z of s.zones){
-        if(z.style==='mine'){
-          if(!s.mobs.some(m=>alive(m)&&Math.abs(m.d-z.lane)<=.55))continue;
-          z.spent=true;tally(s,'韩信').feat++;
-          this.emit('mine',{z});
-          for(const m of s.mobs)if(alive(m)&&inside(m,z,z.r)){
-            this.damageMob(m,z.dps,null,false,1,false,z.owner,true);
-            m.exposed=this.duration(m,3);
-            if(z.awake)this.displace(m,1);
-          }
-          continue;
-        }
-        z.ttl=Math.max(0,z.ttl-dt);z.tick=Math.max(0,z.tick-dt);
-        if(z.tick<1e-8&&z.ttl>1e-8){
-          z.tick=.5;
-          if(z.style==='rain')this.rain(z);
-          else for(const m of s.mobs)if(alive(m)&&inside(m,z,z.r))this.damageMob(m,z.dps*.5,null,false,1,false,z.owner,true);
-        }
-      }
-      s.zones=s.zones.filter(z=>z.style==='mine'?!z.spent:z.ttl>1e-8);
-    }
-    wards(){
-      const army=this.s.mobs;
-      const wards=army.filter(m=>alive(m)&&!m.chaos&&bosses[m.boss]?.skill==='qin');
-      for(const m of army)if(alive(m)){
-        m.aura=m.k!=='将'&&!m.chaos&&wards.some(q=>inside(q,m,2.6))?'ward':m.haste&&!m.blocked&&!m.chaos?'haste':'';
-      }
-    }
-    targets(t){
-      const chase=t.k==='岳飞'&&t.awake,poet=t.k==='李白'&&t.awake&&t.clock.drunk;
-      const list=this.s.mobs.filter(m=>alive(m)&&(inside(t,m,t.range)||chase&&m.k==='将'));
-      if(!list.length&&poet){
-        const first=this.s.mobs.find(alive);
-        if(first)list.push(first);
-      }
-      return list;
-    }
-    fight(dt){
-      const s=this.s;
-      for(const t of this.towers){
-        if(t.disabled||t.def.support)continue;
-        const c=t.clock;
-        if(t.k==='张辽'){
-          c.crowd=0;
-          for(const m of s.mobs)if(alive(m)&&inside(m,t,t.range))c.crowd++;
-          falling(c,'rapidMax',dt);
-        }
-        if(t.k==='赵云'&&c.dragon&&!t.awake){
-          c.idle=(c.idle||0)+dt;
-          if(c.idle>=2){c.dragon--;c.idle-=.5;}
-        }
-        const rate=C.attackRate(t);
-        falling(c,'drunk',dt);falling(c,'rapid',dt);falling(c,'wait',dt*rate);falling(c,'skill',dt);
-        if(c.wait>0&&(!t.hero||c.skill>0))continue;
-        const cast=t.hero&&!c.skill;
-        const list=this.targets(t);
-        if(cast){
-          const global=t.k==='张辽'||t.k==='杜甫'||t.awake&&['赵云','李白','张良'].includes(t.k);
-          let scope=global?s.mobs.filter(alive):list;
-          if(t.k==='张飞'&&!list.length){
-            const radius=(t.range+.35)*(t.awake?1.5:1);
-            scope=s.mobs.filter(m=>alive(m)&&inside(m,t,radius));
-          }
-          // 中军可以远离道路。只要号令范围里有友军接敌，就能调度齐射。
-          if(t.k==='张良'&&!scope.length&&!t.awake&&s.mobs.length){
-            for(const ally of this.towers)if(ally!==t&&!ally.disabled&&!ally.def.support&&inside(t,ally,2.6)){
-              scope=this.targets(ally);
-              if(scope.length)break;
-            }
-          }
-          if(scope.length||t.k==='韩信'||t.k==='杜甫'&&s.hexes.some(C.isFrost))this.castSkill(t,scope);
-        }
-        if(!c.wait)this.attack(t,cast?this.targets(t):list);
-      }
+      m.burnDps = dps;
+      if (t?.hero) m.burnOwner = t.k;
+      else delete m.burnOwner;
     }
   }
-  if(common)module.exports={Battle};
-  else Object.assign(root.Changban,{Battle});
-})(globalThis);
+  ignite(m, left, dps, trueFire, t = null) {
+    if (!alive(m) || left <= 1e-8) return false;
+    const prev = m.flame;
+    // 只接续原火剩余的时间。同一团火在两个目标之间传播不会重置五秒寿命。
+    if (prev && prev.dps >= dps && prev.left >= left - 1e-7) return false;
+    if (t && this.rollCrit()) {
+      dps *= this.terms.crit.mult;
+      tally(this.s, t.k).crits++;
+      this.emit('critical', { m, damage: 0 });
+    }
+    const stronger = !prev || dps >= prev.dps;
+    m.flame = {
+      left: Math.max(left, prev?.left || 0),
+      tick: prev?.tick ?? 1,
+      dps: stronger ? dps : prev.dps,
+      trueFire: stronger ? trueFire : prev.trueFire,
+    };
+    return !prev;
+  }
+  // 每跳以受击者的位置为准，离开火油段或传火时不继承上一格的加成。
+  firePower(m) {
+    return landforms[landformAt(this.s, m)]?.fire || 1;
+  }
+  spread(m, death = false) {
+    const f = m.flame;
+    if (!f) return;
+    const friends = this.s.mobs.filter((v) => v !== m && alive(v) && inside(m, v, death ? 2 : 1.2));
+    const passed = [];
+    for (const v of friends) if (!v.flame && this.ignite(v, f.left, f.dps, f.trueFire)) passed.push(v);
+    if (passed.length) tally(this.s, '杜牧').feat += passed.length;
+    if (death || passed.length) this.emit('spread', { m, death, targets: passed });
+    if (death)
+      for (const v of friends)
+        this.damageMob(v, f.dps * (f.trueFire ? 2 : 1), null, f.trueFire, this.firePower(v), false, '杜牧');
+  }
+  flames(m, dt) {
+    const f = m.flame;
+    if (!f) return;
+    const step = Math.min(dt, f.left);
+    f.left = Math.max(0, f.left - step);
+    f.tick -= step;
+    this.damageMob(m, f.dps * step, null, f.trueFire, this.firePower(m), false, '杜牧');
+    if (!alive(m)) return;
+    if (f.left < 1e-8) delete m.flame;
+    else if (f.tick < 1e-8) {
+      f.tick += 1;
+      this.spread(m);
+    }
+  }
+  shatter(m, t) {
+    if (m.shield > 0) {
+      tally(this.s, t.k).damage += m.shield;
+      m.shield = 0;
+      this.emit('shieldBreak', { m });
+    }
+  }
+  damageMob(
+    m,
+    raw,
+    t,
+    pierce = false,
+    bonus = 1,
+    execute = false,
+    owner = '',
+    periodic = false,
+    shieldMult = 1
+  ) {
+    if (!alive(m)) return false;
+    const isBoss = m.k === '将';
+    const crit = !!(!execute && raw > 0 && (t || periodic) && this.rollCrit());
+    let amount = raw * bonus;
+    if (crit) amount *= this.terms.crit.mult;
+    if (t) {
+      if (this.terms.hold && m.d >= this.guardStart) amount *= 1.45;
+      if (isBoss) amount *= t.vsBoss;
+      if (t.hunter && (m.stun || m.slow || m.snare || m.exposed || m.dread || m.chill)) amount *= 1.55;
+      if (t.piercing) pierce = true;
+      if (t.k === '白起') amount *= 1 + furyBonus(t);
+      if (t.k === '项羽') {
+        amount *= 1 + 0.25 * (LIFE - this.s.life);
+        if (t.awake && m.d >= (this.s.path.length - 1) * 0.5) amount *= 1.4;
+      }
+      if (m.mark) amount *= 1.15;
+    }
+    if (pierce !== true && !m.armorBreak && !m.chaos)
+      amount *= 100 / (100 + m.armor * (pierce === 0.5 ? 0.5 : 1));
+    if (m.weaken || m.chaos) amount *= 1.4;
+    if (m.wounds) amount *= 1 + 0.06 * m.wounds;
+    if (m.exposed) amount *= 1.3;
+    if (m.aura === 'ward') amount *= 0.7;
+    // 兼容旧档中尚未结束的伏击区域。
+    if (this.s.zones.some((z) => z.style === 'ambush' && inside(m, z, z.r))) amount *= 1.25;
+    amount *= landforms[landformAt(this.s, m)]?.damage || 1;
+    if (shieldMult > 1 && m.shield)
+      amount += Math.min(amount * (shieldMult - 1), m.shield * (1 - 1 / shieldMult));
+    if (execute) amount = m.hp + m.shield;
+    return this.applyDamage(m, amount, t, bonus, t?.k || owner || '战法', crit, execute);
+  }
+  damageByLife(m, amount, owner = '战法') {
+    if (!alive(m)) return false;
+    // 战法在持久战中逐渐衰减。名将的破敌与天罚按各自固定比例扣除。
+    if (owner === '战法') amount *= (m.aura === 'ward' ? 0.7 : 1) * (1 - 0.5 * veteran(this.s.wave));
+    amount *= landforms[landformAt(this.s, m)]?.damage || 1;
+    return this.applyDamage(m, amount, null, 1, owner);
+  }
+  applyDamage(m, amount, t = null, bonus = 1, owner = '', crit = false, execute = false) {
+    if (!alive(m)) return false;
+    const s = this.s,
+      isBoss = m.k === '将',
+      before = m.hp + m.shield,
+      hadShield = m.shield > 0;
+    const key = t?.k || owner || '战法',
+      row = tally(s, key);
+    // 先比较总耐久。带小数护盾时先加再减会让足额伤害留下极小的正生命。
+    if (amount >= before) {
+      m.hp = m.shield = 0;
+    } else {
+      const absorbed = Math.min(m.shield, amount);
+      m.shield -= absorbed;
+      m.hp = Math.max(0, m.hp - (amount - absorbed));
+    }
+    if (t?.k === '白起' && t.awake && m.hp / m.max <= (isBoss ? 0.2 : 0.4)) {
+      execute = execute || m.hp > 0;
+      m.hp = 0;
+      m.shield = 0;
+    }
+    // 护盾由有到无的瞬间只报一次，含直接碎盾、伤害打穿与斩杀，供画面播放碎盾。不参与任何结算。
+    if (hadShield && m.shield === 0) this.emit('shieldBreak', { m });
+    // 盾和血分别按实际扣除量入账，包括斩杀的余血，不记录过量输出。
+    const dealt = Math.max(0, before - (m.hp + m.shield));
+    row.damage += dealt;
+    if (crit) {
+      row.crits++;
+      this.emit('critical', { m, damage: dealt });
+    } else if (t) this.emit('hit', { t, m, damage: dealt, special: bonus >= 2 });
+    if (m.hp > 0) return false;
+    s.kills++;
+    row.kills++;
+    if (t?.k === '白起') {
+      const c = t.clock;
+      c.fury = (c.fury || 0) + 1;
+      feat(s, t, c.fury, true);
+      if (c.fury <= 200 && c.fury % 10 === 0) this.emit('charge', { t, text: '杀意 ' + c.fury });
+    }
+    if (t?.k === '李白' && t.clock.drunk) {
+      const c = t.clock;
+      feat(s, t);
+      c.toasts++;
+      if (t.awake && c.toasts % 3 === 0 && c.extra <= 1.5) {
+        c.extra += 0.5;
+        c.drunk += 0.5;
+        this.emit('charge', { t, text: '醉剑 +0.5' });
+      }
+    }
+    for (const z of s.zones)
+      if (z.style === 'rain' && z.fallen !== undefined && inside(m, z, z.r)) {
+        if (++z.fallen % 2 === 0) z.ttl += 0.6;
+      }
+    if (m.inspire)
+      for (const a of this.towers)
+        if (!a.disabled && !a.def.support && inside(m, a, 2.6)) a.clock.rapid = Math.max(a.clock.rapid, 2);
+    const gain = foes[m.k].drop + (s.field === '官渡' && s.kills % 10 === 0 ? 2 : 0);
+    s.food += gain;
+    const recover = isBoss && s.life < this.terms.life;
+    if (isBoss) {
+      s.defeated++;
+      this.disperseGuards(m);
+      if (recover) {
+        s.life++;
+        if (this.terms.escort) this.pendingRefresh = true;
+      }
+      if (this.terms.cut) s.tactic = Math.max(0, s.tactic - this.terms.cut);
+    }
+    noteKill(s, m, key);
+    this.emit('kill', { m, gain, recover, cut: !!(crit || execute), source: key });
+    // 先记本次击破，再逐个结算殉爆。被多团火覆盖的目标只死亡一次。
+    if (m.flame) {
+      if (this.detonations) this.detonations.push(m);
+      else {
+        this.detonations = [m];
+        for (const v of this.detonations) this.spread(v, true);
+        this.detonations = null;
+      }
+    }
+    return true;
+  }
+
+  attack(t, list, extra = false) {
+    if (!list.length || t.disabled || t.def.support) return;
+    const s = this.s,
+      d = t.def,
+      c = t.clock;
+    if (!extra) c.wait = t.cd;
+    c.strikes++;
+    if (t.hero) {
+      heroStrike(this, t, list);
+      return;
+    }
+    // 同一帧里骑兵可能已将原本的先头敌军击退，弓兵始终瞄准此刻离城最近者。
+    const first =
+      d.style === 'execute'
+        ? list.reduce((a, b) => (a.d >= b.d ? a : b))
+        : (d.style === 'charge' && list.find((m) => m.k === '疾')) || list[0];
+    const line = (n, r) =>
+      [first, ...s.mobs.filter((m) => m !== first && alive(m) && Math.abs(m.d - first.d) < r)].slice(0, n);
+    let targets = [first],
+      mult = 1;
+    if (d.style === 'whirl')
+      targets = s.mobs.filter((m) => alive(m) && inside(first, m, c.strikes % 3 ? 1.15 : 1.6));
+    if (d.style === 'pierce') targets = line(4, 2.7);
+    if (d.style === 'execute' && first.hp / first.max < 0.35) mult = 2.4;
+    if (d.style === 'charge') targets = line(3, 2);
+    this.emit('attack', { t, targets, special: mult > 1.6 });
+    for (const m of targets) {
+      if (!alive(m)) continue;
+      if (d.style === 'charge') {
+        if (m.k === '疾') m.haste = 0;
+        m.slow = Math.max(m.slow, this.duration(m, 1.8));
+        this.displace(m, 0.24);
+      }
+      if (d.style === 'whirl' && c.strikes % 3 === 0) this.burn(m, 3, t.damage * 0.35, false, t);
+      if (d.style === 'pierce') {
+        m.armorBreak = Math.max(m.armorBreak, 2.4);
+        const broken = Math.min(t.damage, m.shield * 0.5);
+        if (broken) {
+          m.shield -= broken;
+          tally(s, t.k).damage += broken;
+        }
+      }
+      this.damageMob(m, t.damage, t, d.style === 'pierce', mult);
+      if (d.style === 'execute') m.mark = 2;
+    }
+  }
+  castSkill(t, list) {
+    if (t.disabled || !t.hero) return;
+    if (t.k === '韩信') {
+      if (!this.mineSpace(t)) return;
+    } else if (!list.length && !(t.k === '杜甫' && this.s.hexes.some(isFrost))) return;
+    castHeroSkill(this, t, list);
+  }
+  addZone(z) {
+    const zones = this.s.zones;
+    if (zones.length >= 38)
+      zones.splice(
+        zones.findIndex((a) => a.style !== 'mine'),
+        1
+      );
+    zones.push(z);
+  }
+  mineSpace(t) {
+    return t.coverage.length && this.s.zones.filter((z) => z.style === 'mine').length < (t.awake ? 6 : 4);
+  }
+  layMines(t, power) {
+    const s = this.s,
+      added = [];
+    const lanes = t.coverage.map((cell) => s.path.indexOf(cell));
+    for (let i = 0; i < (t.awake ? 2 : 1) && this.mineSpace(t); i++) {
+      const mines = s.zones.filter((z) => z.style === 'mine');
+      const free = lanes.filter((d) => !mines.some((z) => z.lane === d));
+      // 优先埋在迎面而来的敌军脚下，空场时沿道路错开，极窄弯道允许叠放。
+      const lead = s.mobs.find((m) => alive(m) && inside(m, t, t.range));
+      const aim = lead ? lead.d + 0.35 : lanes[Math.floor(lanes.length / 2)];
+      const pool = free.length ? free : lanes;
+      const lane = pool.reduce((a, b) => (Math.abs(a - aim) <= Math.abs(b - aim) ? a : b));
+      const z = {
+        style: 'mine',
+        lane,
+        ...point(s.path[lane]),
+        r: 1.55,
+        dps: t.damage * 5 * power,
+        owner: t.k,
+        awake: !!t.awake,
+      };
+      this.addZone(z);
+      added.push(z);
+    }
+    return added;
+  }
+  rain(z, t = null, targets = null) {
+    const victims = targets || this.s.mobs.filter((m) => alive(m) && inside(m, z, z.r));
+    for (const m of victims)
+      if (alive(m)) {
+        if (z.fallen !== undefined) {
+          if ((m.wounds || 0) < 6) tally(this.s, '李牧').feat++;
+          m.wounds = Math.min(6, (m.wounds || 0) + 1);
+          m.wound = 3;
+        }
+        this.damageMob(m, z.dps * 0.5, t, true, 1, false, z.owner, true);
+      }
+  }
+  zones(dt) {
+    const s = this.s;
+    for (const z of s.zones) {
+      if (z.style === 'mine') {
+        if (!s.mobs.some((m) => alive(m) && Math.abs(m.d - z.lane) <= 0.55)) continue;
+        z.spent = true;
+        tally(s, '韩信').feat++;
+        this.emit('mine', { z });
+        for (const m of s.mobs)
+          if (alive(m) && inside(m, z, z.r)) {
+            this.damageMob(m, z.dps, null, false, 1, false, z.owner, true);
+            m.exposed = this.duration(m, 3);
+            if (z.awake) this.displace(m, 1);
+          }
+        continue;
+      }
+      z.ttl = Math.max(0, z.ttl - dt);
+      z.tick = Math.max(0, z.tick - dt);
+      if (z.tick < 1e-8 && z.ttl > 1e-8) {
+        z.tick = 0.5;
+        if (z.style === 'rain') this.rain(z);
+        else
+          for (const m of s.mobs)
+            if (alive(m) && inside(m, z, z.r))
+              this.damageMob(m, z.dps * 0.5, null, false, 1, false, z.owner, true);
+      }
+    }
+    s.zones = s.zones.filter((z) => (z.style === 'mine' ? !z.spent : z.ttl > 1e-8));
+  }
+  wards() {
+    const army = this.s.mobs;
+    const wards = army.filter((m) => alive(m) && !m.chaos && bosses[m.boss]?.skill === 'qin');
+    for (const m of army)
+      if (alive(m)) {
+        m.aura =
+          m.k !== '将' && !m.chaos && wards.some((q) => inside(q, m, 2.6))
+            ? 'ward'
+            : m.haste && !m.blocked && !m.chaos
+              ? 'haste'
+              : '';
+      }
+  }
+  targets(t) {
+    const chase = t.k === '岳飞' && t.awake,
+      poet = t.k === '李白' && t.awake && t.clock.drunk;
+    const list = this.s.mobs.filter((m) => alive(m) && (inside(t, m, t.range) || (chase && m.k === '将')));
+    if (!list.length && poet) {
+      const first = this.s.mobs.find(alive);
+      if (first) list.push(first);
+    }
+    return list;
+  }
+  fight(dt) {
+    const s = this.s;
+    for (const t of this.towers) {
+      if (t.disabled || t.def.support) continue;
+      const c = t.clock;
+      if (t.k === '张辽') {
+        c.crowd = 0;
+        for (const m of s.mobs) if (alive(m) && inside(m, t, t.range)) c.crowd++;
+        falling(c, 'rapidMax', dt);
+      }
+      if (t.k === '赵云' && c.dragon && !t.awake) {
+        c.idle = (c.idle || 0) + dt;
+        if (c.idle >= 2) {
+          c.dragon--;
+          c.idle -= 0.5;
+        }
+      }
+      const rate = attackRate(t);
+      falling(c, 'drunk', dt);
+      falling(c, 'rapid', dt);
+      falling(c, 'wait', dt * rate);
+      falling(c, 'skill', dt);
+      if (c.wait > 0 && (!t.hero || c.skill > 0)) continue;
+      const cast = t.hero && !c.skill;
+      const list = this.targets(t);
+      if (cast) {
+        const global =
+          t.k === '张辽' || t.k === '杜甫' || (t.awake && ['赵云', '李白', '张良'].includes(t.k));
+        let scope = global ? s.mobs.filter(alive) : list;
+        if (t.k === '张飞' && !list.length) {
+          const radius = (t.range + 0.35) * (t.awake ? 1.5 : 1);
+          scope = s.mobs.filter((m) => alive(m) && inside(m, t, radius));
+        }
+        // 中军可以远离道路。只要号令范围里有友军接敌，就能调度齐射。
+        if (t.k === '张良' && !scope.length && !t.awake && s.mobs.length) {
+          for (const ally of this.towers)
+            if (ally !== t && !ally.disabled && !ally.def.support && inside(t, ally, 2.6)) {
+              scope = this.targets(ally);
+              if (scope.length) break;
+            }
+        }
+        if (scope.length || t.k === '韩信' || (t.k === '杜甫' && s.hexes.some(isFrost)))
+          this.castSkill(t, scope);
+      }
+      if (!c.wait) this.attack(t, cast ? this.targets(t) : list);
+    }
+  }
+}
+
+export { Battle };

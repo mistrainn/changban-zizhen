@@ -375,15 +375,15 @@
   text-shadow:0 1px 1px rgba(29,40,36,.75);
 }
 
-/* 高台、聚灵空位只留淡定位印，把 mounts.css 的纹样完整露出来。 */
+/* 高台、聚灵、墨池空位保持底座纹样清晰，仅聚灵保留淡十字定位印。 */
 #land .slot:has(.terrain-base) .pad{
   inset:6%;
   background:transparent;
   border-color:rgba(84,114,89,.42);
   box-shadow:none;
 }
-#land .slot:has(.terrain-base) .pad:before{border-color:rgba(151,168,135,.36)}
-#land .slot:has(.terrain-base) .pad:after{opacity:.24}
+#land .slot:has(.terrain-base) .pad:before{border-color:rgba(151,168,135,.32)}
+#land .slot[data-ground=focus] .pad:after{opacity:.24}
 
 /* ============================================================
    关键帧
