@@ -224,10 +224,17 @@ test('保留格跨批不变，影复制等级一致的字并保留原件，不�
   const [copy,src]=s.slots.slice(FIELD,FIELD+2);
   assert.equal(copy.k,'云');assert.equal(copy.lv,2);assert.notEqual(copy.id,src.id);assert.ok(validate(s));
 });
-test('每局四种地块不占道路或初始阵位，宝藏只能开一次，山石不能铲，高台与聚灵改变实战参数',()=>{
+test('基础地块与战场专属节点不占道路或初始阵位，宝藏只能开一次，山石不能铲',()=>{
   for(let n=0;n<32;n++){
     const g=new Game(75213*n+1),s=g.s;
-    assert.deepEqual(s.ground.filter(Boolean).sort(),['chest','focus','high','rock']);
+    const nOf=k=>s.ground.filter(v=>v===k).length;
+    assert.equal(nOf('chest'),s.field==='官渡'?2:1);
+    assert.equal(nOf('focus'),s.field==='八卦阵'?2:1);
+    assert.equal(nOf('camp'),Number(s.field==='官渡'));
+    assert.equal(nOf('inkwell'),Number(s.field==='八卦阵'));
+    for(const k of ['high','rock'])assert.ok(s.field==='虎牢关'?[2,3].includes(nOf(k)):nOf(k)===1);
+    assert.ok([6,7].includes(s.ground.filter(Boolean).length));
+    assert.ok(s.ground.filter(Boolean).every(v=>['chest','focus','high','rock','camp','inkwell'].includes(v)));
     s.ground.forEach((type,i)=>{if(type)assert.ok(!s.open[i]&&!g.road.has(i));});
     const dig=type=>{
       const i=s.ground.indexOf(type);s.slots[FIELD]=token('铲',++s.id);
@@ -684,6 +691,7 @@ test('部署时首页、脚本、字体和样式的版本号与包和锁文件�
   }
 });
 
+require('./terrain.cjs')(test);
 require('./waves.cjs')(test);
 require('./simulation.cjs')(test);
 require('./progression.cjs')(test);

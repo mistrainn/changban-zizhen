@@ -61,8 +61,8 @@ nav button svg{width:53%;height:53%}
   color:#ffdf94;border-radius:.44em;border:1px solid #d4ae6d9e;background:#2b271c80}
 #alarm.forecast #troops{margin-left:auto}
 #alarm.forecast #trait{min-width:0}
-#alarm :is(#trait,#eta):empty{display:none}
-#trait{font-size:.88em;color:#dabf8c;overflow:hidden;text-overflow:ellipsis}
+#alarm :is(#trait,#geoHint,#eta):empty{display:none}
+#trait,#geoHint{font-size:.88em;color:#dabf8c;overflow:hidden;text-overflow:ellipsis}
 #eta{margin-left:auto;font:600 .96em/1.2 var(--body);font-variant-numeric:tabular-nums}
 #order:empty{display:none}
 #alarm i{position:absolute;bottom:0;left:0;width:100%;height:max(2px,calc(.65*var(--v)));background:#c0944f;
@@ -127,7 +127,7 @@ nav button svg{width:53%;height:53%}
   box-shadow:inset 0 0 0 2px #17372c,0 2px 2px #071f1980}
 #quick button:after{content:'';position:absolute;inset:-2px 0 -4px}
 #quick button:disabled{opacity:.56}
-#quick #quickGo{flex:2.25;color:#432e15;background:linear-gradient(#f3dfae,#d9ab5d);
+#quick #quickGo{flex:1;color:#432e15;background:linear-gradient(#f3dfae,#d9ab5d);
   border-color:#f5d597;box-shadow:inset 0 0 0 2px #aa7839,0 2px #604222;gap:.41em}
 #quickVerb{font:normal 1.42em/1 var(--brush)}
 #quickGo svg{width:.74em;height:.9em}
@@ -221,6 +221,10 @@ nav button svg{width:53%;height:53%}
   #tactic{gap:calc(2*var(--u));padding:0 calc(2.6*var(--u))}
   #tactic b{font-size:1.53em}
   #alarm{padding-inline:.52em;gap:.35em}
+  #alarm.geography #leader{display:none}
+  #alarm.geography #trait{display:none}
+  #alarm.geography #geoHint{font-size:1em}
+  #alarm.geography #troops{margin-left:auto}
   #speed button{height:calc(11*var(--v))}
   #hint{font-size:.86em}
 }

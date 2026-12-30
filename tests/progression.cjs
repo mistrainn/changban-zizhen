@@ -18,7 +18,7 @@ function grid(seed=77,p=C.newProfile(),emit=()=>{},wave=1){
   s.path=[0,1,2,3,4,5,6,7,8,9,19,29,39,49,59,69,79,89,88,87,86,85,84,83,82,81,80];
   s.open=Array.from({length:FIELD},(_,i)=>!s.path.includes(i));
   s.slots=Array(SIZE).fill(null);
-  s.ground.fill('');
+  s.ground.fill('');s.landform.fill('');
   s.phase='fight';
   assert.ok(C.validate(s));
   return new Game(1,emit,s);
@@ -268,7 +268,7 @@ module.exports=test=>{
       const s=C.fresh(472919*n,p),original=C.fresh(s.seed),stats=C.mapStats(s.path);
       assert.deepEqual(s.path,original.path);assert.deepEqual(s.open,original.open);
       assert.equal(s.drawRng,original.drawRng);assert.equal(s.enemyRng,original.enemyRng);
-      assert.equal(s.ground.filter(k=>k==='rock').length,2);
+      assert.equal(s.ground.filter(k=>k==='rock').length,original.ground.filter(k=>k==='rock').length+1);
       const extra=s.ground.flatMap((k,i)=>k!==original.ground[i]?[i]:[]);
       assert.equal(extra.length,2);
       for(const i of extra){
@@ -398,7 +398,8 @@ module.exports=test=>{
     C.equip(p,'field','');
     assert.ok(C.planChanged(chosen,p));
     const random=C.fresh(seed,p);
-    assert.equal(random.field,initial.field);assert.deepEqual(random.path,chosen.path);
+    assert.equal(random.field,initial.field);assert.notDeepEqual(random.path,chosen.path);assert.deepEqual(random.path,initial.path);
+    assert.deepEqual(random.landform,initial.landform);assert.deepEqual(random.ground,initial.ground);
     assert.equal(random.run.fieldLevel,1);
     C.equip(p,'field',other);C.equip(p,'pure',true);
     const pure=C.fresh(seed,p);

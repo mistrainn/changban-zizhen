@@ -21,20 +21,22 @@
   function build(field){
     stop();
     game=new C.Game(572291,()=>{});
-    game.s.field=field;game.s.phase='fight';game.s.mobs=[];game.s.bossId=0;
+    // 演示镜头与牌位固定，不随正式局的战场选路变化。
+    const path=[3,13,23,33,32,42,41,51,50,60,70,71,72,82,83,84,85,86,87,88,89,79,69,59,49,48,38,37,36,26,25,15,5,6,7,8,9];
+    const a=34,b=44,rng={v:572291};
+    game.road=new Set(path);game.s.path=path;
+    game.s.open.fill(false);
+    for(const i of [a,b,12,17,39,46,55,56,65,68])game.s.open[i]=true;
+    Object.assign(game.s,C.generate(game.s,()=>C.stepRandom(rng,'v'),field));
+    game.s.phase='fight';game.s.mobs=[];game.s.bossId=0;
     game.s.slots.fill(null);
-    const cells=game.s.open.map((v,i)=>v&&!game.road.has(i)?i:-1).filter(i=>i>=0);
-    const a=cells.find(i=>C.forward(i).some(j=>cells.includes(j)));
-    const b=C.forward(a).find(j=>cells.includes(j));
-    game.s.open[a]=game.s.open[b]=true;
     game.s.slots[a]=C.token('白',++game.s.id,7);game.s.slots[b]=C.token('起',++game.s.id,7);
     // 固定地图中部留出一组混合材质的折角连营，复用正式局的阵型和绘制逻辑。
     game.s.ground[18]='rock';game.s.ground[64]='';game.s.ground[68]='high';
     game.s.slots[12]={...C.token('李',++game.s.id,2),stele:true};
     for(const [i,k,lv] of [[46,'赵',4],[55,'岳',5],[56,'云',2],[65,'飞',3],[68,'弓',4]]){
-      game.s.open[i]=true;game.s.slots[i]=C.token(k,++game.s.id,lv);
+      game.s.slots[i]=C.token(k,++game.s.id,lv);
     }
-    game.s.open[17]=game.s.open[39]=true;
     game.rebuild();
     const t=game.towers.find(u=>u.k==='白起'),plan=C.plaque.layout(game);
     const land=$('land'),links=$('links');

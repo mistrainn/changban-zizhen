@@ -336,6 +336,7 @@
       const th=Math.atan2(n.y-p.y,n.x-p.x);
       const turn=path[j+1]-path[j]!==path[j]-path[j-1];
       if(j===gs){stamp(c,p,'守',GREEN);continue;}
+      if(g.s.landform?.[path[j]])continue;
       let run=1;
       while(j+run<path.length-1&&path[j+run+1]-path[j+run]===path[j+1]-path[j])run++;
       const key=turn||j===1||j===path.length-2;
@@ -352,6 +353,98 @@
     circle(c,e.x,e.y,44,'#ffecb2','#986335',3);
     c.restore();
     circle(c,e.x,e.y,36,null,'rgba(212,154,56,.6)',1.4);
+  }
+  // 节点从前一格的中线铺到后一格的中线，与行军判定一致。转角只描一次底色。
+  // 路段沿用棋盘的纸色、墨青与赭石。颜色压低饱和度，避免跳出水墨沙盘。
+  const wash={
+    shoal:['rgba(48,80,82,.20)','rgba(80,111,108,.27)','rgba(213,218,194,.18)'],
+    oil:['rgba(104,57,35,.19)','rgba(145,83,43,.24)','rgba(206,151,82,.16)'],
+    slope:['rgba(61,55,47,.22)','rgba(104,87,67,.25)','rgba(203,180,135,.14)']
+  };
+  function segmentWash(c,path,at,first,end,kind){
+    const a=at(path[first-1]),b=at(path[first]),d=at(path[end-1]),e=at(path[end]);
+    c.save();c.lineCap='butt';c.lineJoin='round';
+    c.beginPath();c.moveTo((a.x+b.x)/2,(a.y+b.y)/2);
+    for(let j=first;j<end;j++)c.lineTo(at(path[j]).x,at(path[j]).y);
+    c.lineTo((d.x+e.x)/2,(d.y+e.y)/2);
+    wash[kind].forEach((ink,i)=>{
+      c.lineWidth=[76,66,49][i];c.strokeStyle=ink;c.stroke();
+    });
+    // 干笔边缘让节点像底图上的一笔，而不是贴图色块。
+    c.lineWidth=1.4;c.strokeStyle=kind==='oil'?'rgba(94,54,35,.28)':'rgba(38,51,45,.22)';
+    c.setLineDash([18,11]);c.stroke();c.restore();
+  }
+  function landformRipples(c,fog){
+    c.save();c.globalAlpha=.52;
+    if(fog){
+      const mist=c.createRadialGradient(0,0,4,0,0,48);
+      mist.addColorStop(0,'rgba(225,231,211,.30)');mist.addColorStop(1,'rgba(225,231,211,0)');
+      c.fillStyle=mist;c.fillRect(-52,-52,104,104);
+    }
+    for(const [x,y,w] of [[-31,-15,46],[-26,0,54],[-32,15,42]]){
+      c.beginPath();c.moveTo(x,y);
+      c.bezierCurveTo(x+w*.3,y+7,x+w*.6,y-7,x+w,y);
+      c.strokeStyle='rgba(212,225,210,.72)';c.lineWidth=2.4;c.stroke();
+      c.strokeStyle='rgba(39,76,77,.45)';c.lineWidth=1.2;c.stroke();
+    }
+    c.restore();
+  }
+  // 石拱、城砖、檐角与窄朱门都保持正立，避免竖路上的关楼倒置。
+  function gateway(c,fort){
+    c.save();c.globalAlpha=.78;
+    c.lineCap='round';c.lineJoin='round';
+    // 一笔石门和小朱印，缩在路面中央，不盖住周围棋盘。
+    c.strokeStyle='rgba(48,48,43,.62)';c.lineWidth=4;
+    c.beginPath();c.moveTo(-27,24);c.lineTo(-27,-4);c.quadraticCurveTo(0,-29,27,-4);c.lineTo(27,24);c.stroke();
+    c.strokeStyle='rgba(224,207,166,.48)';c.lineWidth=1.5;c.stroke();
+    c.fillStyle=fort?'rgba(164,54,35,.68)':'rgba(113,64,41,.55)';
+    c.fillRect(-17,11,34,14);
+    c.strokeStyle='rgba(241,216,166,.7)';c.lineWidth=2;c.strokeRect(-17,11,34,14);
+    c.fillStyle='rgba(244,222,170,.72)';c.font='15px '+FONT;c.textAlign='center';c.textBaseline='middle';c.fillText(fort?'关':'隘',0,18);
+    c.strokeStyle='rgba(47,45,39,.42)';c.lineWidth=2;
+    c.beginPath();c.moveTo(-35,-8);c.lineTo(0,-34);c.lineTo(35,-8);c.stroke();
+    c.restore();
+  }
+  function trestle(c,angle){
+    c.save();c.rotate(angle);c.globalAlpha=.62;c.lineCap='round';
+    for(let x=-35;x<40;x+=18){
+      c.strokeStyle='rgba(70,57,45,.58)';c.lineWidth=4;c.beginPath();c.moveTo(x-6,-29);c.lineTo(x+6,29);c.stroke();
+      c.strokeStyle='rgba(219,190,136,.42)';c.lineWidth=1.3;c.stroke();
+    }
+    c.strokeStyle='rgba(112,76,49,.55)';c.lineWidth=3;
+    for(const y of [-19,0,19]){c.beginPath();c.moveTo(-40,y);c.lineTo(40,y);c.stroke();}
+    c.restore();
+  }
+  function hay(c){
+    c.save();c.globalAlpha=.62;c.lineCap='round';
+    for(const side of [-1,1])for(let k=0;k<3;k++){
+      c.strokeStyle=k===1?'rgba(190,122,61,.60)':'rgba(95,55,35,.54)';c.lineWidth=2.5;
+      c.beginPath();c.moveTo(-side*8,23);c.quadraticCurveTo(side*(13+k*4),8-k*5,side*(27+k*3),-5-k*6);c.stroke();
+    }
+    // 小片火痕代替高饱和火苗，保留官渡火攻语义。
+    c.strokeStyle='rgba(173,65,34,.65)';c.lineWidth=3;c.beginPath();c.moveTo(-16,-16);c.quadraticCurveTo(-4,-29,2,-12);c.quadraticCurveTo(10,-26,18,-12);c.stroke();
+    c.fillStyle='rgba(223,156,75,.68)';c.fillRect(-10,18,20,3);
+    c.restore();
+  }
+  function landforms(c,g,path,at,T){
+    const forms=g.s.landform;
+    if(!forms)return;
+    for(let j=1;j<path.length-1;j++){
+      const kind=forms[path[j]];
+      if(!kind)continue;
+      if(wash[kind]&&forms[path[j-1]]!==kind){
+        let end=j+1;
+        while(forms[path[end]]===kind)end++;
+        segmentWash(c,path,at,j,end,kind);
+      }
+      const p=at(path[j]),next=at(path[j+1]);
+      c.save();c.translate(p.x,p.y);
+      if(kind==='shoal')landformRipples(c,T.key==='bagua');
+      if(kind==='gate')gateway(c,T.key==='hulao');
+      if(kind==='slope')trestle(c,Math.atan2(next.y-p.y,next.x-p.x));
+      if(kind==='oil')hay(c);
+      c.restore();
+    }
   }
 
   function mistBand(c,y,h,x0,x1,a) {
@@ -382,6 +475,7 @@
     landscape(c,T,rnd);
     ruling(c,T);
     road(c,path,at,T,rnd);
+    landforms(c,g,path,at,T);
     marks(c,g,path,at);
     still(c,T,rnd,g);
   };

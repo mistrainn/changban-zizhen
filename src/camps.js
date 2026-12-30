@@ -9,12 +9,20 @@
     high:{mark:'高',title:'高台',desc:'在这里的兵将射程增加 0.65 格。武将有一字落在这里即可。'},
     focus:{mark:'灵',title:'聚灵',desc:'攻击速度提高 35%，技能充能速度提高 20%。八卦阵中攻击速度改为翻倍。'},
     rock:{mark:'山',title:'山石',desc:'无法开挖或布阵，也会挡住绊马索。'},
-    chest:{mark:'宝',title:'藏宝格',desc:'开挖后获得当前换牌价格一半的桃子，并减少 8 秒战法冷却。此后可正常布阵。'}
+    chest:{mark:'宝',title:'藏宝格',desc:'开挖后获得当前换牌价格一半的桃子，并减少 8 秒战法冷却。此后可正常布阵。'},
+    inkwell:{mark:'墨',title:'墨池',desc:'两名不同武将共用此字时，觉醒少需 1 星。达标后整支连营的攻击再提高 8%。'},
+    camp:{mark:'营',title:'残营',desc:'一铲开营，再免费打开至多两个相邻阵位。避开山石、藏宝和道路。'}
+  };
+  const landforms={
+    shoal:{title:'浅滩',speed:.7,desc:'连续水纹路段，敌军涉水减速 30%。范围伤害更容易覆盖这里。'},
+    gate:{title:'关津',damage:1.25,desc:'石阶隘口，经过此格的敌军受到 25% 额外伤害。'},
+    slope:{title:'急坡',speed:1.25,desc:'斜石栈道，敌军顺坡加速 25%，适合用骑兵、绊马索或伏兵截停。'},
+    oil:{title:'火油段',fire:1.2,desc:'粮道草料遇火即燃。此处的灼烧、流血与火攻伤害提高 20%。'}
   };
   const battlefields={
-    官渡:{name:'火攻',cd:42,passive:'每击破 10 名敌军，再得 2 个桃子。',effect:'点燃整条路线，在 4 秒内烧掉普通敌人最大生命的 75%，敌将为 14%。'},
-    八卦阵:{name:'定军',cd:39,passive:'聚灵格上的兵将攻速翻倍。',effect:'解除封冻、打断所有敌将读条，并使全体敌人停步 3 秒。'},
-    虎牢关:{name:'落石',cd:45,passive:'兵将对敌将造成的伤害提高 25%。',effect:'击溃最靠前的 7 名普通敌人，另对场上每位敌将造成 18% 最大生命的伤害。'}
+    官渡:{name:'火攻',hint:'双段火油，宜借火攻',terrain:'长粮道有两段火油，双藏宝和残营助你早成阵。',cd:42,passive:'每击破 10 名敌军，再得 2 个桃子。',effect:'点燃整条路线，在 4 秒内烧掉普通敌人最大生命的 75%，敌将为 14%。'},
+    八卦阵:{name:'定军',hint:'墨池易觉醒，宜连营',terrain:'腹地留有整块阵地，双聚灵、墨池与迷雾浅滩利于连营。',cd:39,passive:'聚灵格上的兵将攻速翻倍。',effect:'解除封冻、打断所有敌将读条，并使全体敌人停步 3 秒。'},
+    虎牢关:{name:'落石',hint:'雄关易伤，宜高台集火',terrain:'山石夹道，借关前高台集火，在虎牢雄关斩将。',cd:45,passive:'兵将对敌将造成的伤害提高 25%。',effect:'击溃最靠前的 7 名普通敌人，另对场上每位敌将造成 18% 最大生命的伤害。'}
   };
   const bonds=[
     ['蜀汉双雄','赵云','张飞','两人攻速提高 25%',t=>t.cd/=1.25],
@@ -50,31 +58,119 @@
     项羽:['西楚霸王','对路线后半程的敌人狂怒增伤 40%。掀飞忽略一半韧性。','overlord']
   };
   const awakening=t=>awakenings[t.k];
-  function generate(map,random) {
-    const {open,path}=map,{land,gold,edge}=mapStats(path);
-    const ground=Array(FIELD).fill('');
-    function place(type,preferred) {
-      const free=i=>!open[i]&&!ground[i];
-      let pool=preferred.filter(free);
-      if(!pool.length&&type==='rock'){
-        const pair=map.starts?.slice(0,2)||[];
-        pool=land.filter(i=>free(i)&&!gold.includes(i)&&!near[i].some(j=>open[j]));
-        if(!pool.length)pool=land.filter(i=>free(i)&&!gold.includes(i)&&!near[i].some(j=>pair.includes(j)));
-      }else if(!pool.length)pool=land.filter(free);
-      const i=pick(pool,random);
-      // 从旧局升级时可能已挖完所有空地。
-      if(i!==undefined)ground[i]=type;
-    }
-    // 不占用开局格，不让山石吃掉黄金格。两处战斗增益都能贴路布阵。
-    place('focus',gold);
-    place('high',edge.filter(i=>!gold.includes(i)&&near[i].some(j=>!path.includes(j))));
-    place('rock',land.filter(i=>!gold.includes(i)&&!near[i].some(j=>open[j])&&!edge.includes(i)));
-    place('chest',edge.filter(i=>!gold.includes(i)));
-    return {ground,field:pick(Object.keys(battlefields),random),tactic:16};
+  function roadTitle(s,i){
+    const k=s.landform?.[i];
+    if(k==='gate'&&s.field==='虎牢关')return '虎牢雄关';
+    if(k==='shoal'&&s.field==='八卦阵')return '迷雾浅滩';
+    return landforms[k]?.title||'';
   }
-  function components(towers,byCell,slots,hubStar) {
+  // 每段在自己的行程区间内选址。避开入口、城门、城防印和其他节点，保留可读的间隔。
+  function roadSegments({path,open},field,edge,random){
+    const landform=Array(FIELD).fill(''),last=path.length-1,guard=Math.ceil(last*.75);
+    const heights=i=>edge.filter(j=>!open[j]&&dist2(point(i),point(j))<=5);
+    const bend=k=>path[k]-path[k-1]!==path[k+1]-path[k];
+    function segment(type,from,to,len=1){
+      let best=-1,score=-1;
+      for(let k=Math.ceil(last*from);k<=Math.floor(last*to)&&k+len<=last-2;k++){
+        if(k<=guard&&guard<k+len||path.slice(k-2,k+len+2).some(i=>landform[i]))continue;
+        // 关前留足高台。水面偏好回弯，栈纹尽量顺着直道。
+        let value=random()*2;
+        if(type==='gate')value+=heights(path[k]).length+(bend(k)?0:1);
+        if(type==='shoal'&&bend(k+1))value+=1;
+        if(type==='slope'&&!bend(k)&&!bend(k+len-1))value+=3;
+        if(value>score){best=k;score=value;}
+      }
+      if(best>=0)for(let j=0;j<len;j++)landform[path[best+j]]=type;
+      return path[best];
+    }
+    let gate;
+    if(field==='官渡'){
+      segment('oil',.28,.38,2);
+      segment('oil',.54,.65,2);
+      const extra=random();
+      if(extra<.32)segment('shoal',.09,.18,random()<.5?2:3);
+      else if(extra<.54)gate=segment('gate',.11,.22);
+      else if(extra<.78)segment('slope',.79,.9,random()<.5?1:2);
+    }else{
+      gate=segment('gate',.54,.71);
+      segment('shoal',.16,.38,field==='八卦阵'||random()<.5?3:2);
+      if(random()<.38)segment('slope',.79,.9,random()<.5?1:2);
+    }
+    return {landform,gate};
+  }
+  function generate(map,random,field=map.field||pick(Object.keys(battlefields),random),legacy=false) {
+    const {open,path,starts=[]}=map,{land,gold,edge,road}=mapStats(path);
+    const ground=Array(FIELD).fill(''),free=i=>i>=0&&!open[i]&&!ground[i];
+    const safe=new Set(starts.slice(0,2).flatMap(i=>near[i]));
+    const center=field==='八卦阵'?F.interior(road):[];
+    const {landform,gate}=legacy?{}:roadSegments(map,field,edge,random);
+    function place(type,...pools) {
+      for(const pool of pools){
+        const options=pool.filter(free);
+        if(!options.length)continue;
+        const i=pick(options,random);ground[i]=type;return i;
+      }
+    }
+    if(!legacy&&field==='八卦阵'){
+      // 用短射程武将的攻击圆估算各个拼字方向。兼顾接敌、横竖延伸和阵心留白。
+      let best=-1,score=-1;
+      for(const i of center.filter(free)){
+        const exits=near[i].filter(j=>!road.has(j)),a=point(i);
+        const useful=exits.filter(j=>{
+          const b=point(j),mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+          return path.some(k=>dist2(mid,point(k))<=1.9**2);
+        });
+        const value=useful.length*4+exits.length+random();
+        if(value>score){best=i;score=value;}
+      }
+      place('inkwell',[best],land.filter(i=>near[i].filter(n=>!road.has(n)).length>=3));
+    }
+    const ordinary=edge.filter(i=>!gold.includes(i));
+    // 关前高台先占位，避免被聚灵或山石挤走。第三座高台与第三块山石二选一。
+    const fort=field==='虎牢关'&&!legacy,extra=fort?random():1;
+    if(fort){
+      const close=edge.filter(i=>dist2(point(gate),point(i))<=5);
+      for(let n=0;n<(extra<.35?3:2);n++)place('high',close,edge);
+    }else place('high',ordinary.filter(i=>near[i].some(j=>!road.has(j))),edge,land);
+    place('focus',gold,edge,land);
+    if(!legacy&&field==='八卦阵')place('focus',gold,edge);
+    // 不让山石封住开局字对的另一出口，也不吃掉黄金格和阵心。
+    const rocks=land.filter(i=>!gold.includes(i)&&!safe.has(i)&&!center.includes(i)&&!near[i].some(n=>ground[n]==='inkwell'));
+    const away=rocks.filter(i=>!near[i].some(j=>open[j]));
+    const rockCount=fort?2+Number(extra>=.7):1;
+    for(let n=0;n<rockCount;n++)place('rock',away.filter(i=>!edge.includes(i)),away,rocks);
+    place('chest',ordinary,edge,land);
+    if(!legacy&&field==='官渡'){
+      place('chest',ordinary,edge);
+      const camps=land.filter(i=>campNeighbors({ground,open,path},i).length===2);
+      place('camp',camps.filter(i=>edge.includes(i)),camps);
+    }
+    // v4 升级只补当时的四种陆地，已挖开的格子和在途敌军不变化。
+    return legacy?{ground,field:pick(Object.keys(battlefields),random),tactic:16}:{ground,landform,field,tactic:16};
+  }
+  function campNeighbors({open,ground,path},i){
+    return near[i].filter(j=>!open[j]&&!path.includes(j)&&!['rock','chest','camp'].includes(ground[j]))
+      .sort((a,b)=>Number(!!ground[b])-Number(!!ground[a])||a-b).slice(0,2);
+  }
+  function landformAt(s,m){
+    return s.landform?.[s.path[Math.round(m.d)]]||'';
+  }
+  function hubThreshold(state,terms,i){
+    return Math.max(1,(terms.hubStar||HUB_STAR)-Number(state.ground?.[i]==='inkwell'));
+  }
+  function components(towers,byCell,slots,state,terms) {
     let longest=0;
     const seen=new Set(),groups=[];
+    // 先按有效星级判定共享与觉醒。失联只切断连营和羁绊，不停用原来的技能。
+    for(const t of towers)if(t.hero&&!t.disabled){
+      const ends=[t.left,t.right];
+      t.hubs=ends.filter(i=>new Set(byCell[i].filter(u=>u.hero&&!u.disabled).map(u=>u.k)).size>=2);
+      t.litHubs=t.hubs.filter(i=>slots[i].lv>=hubThreshold(state,terms,i));
+      if(t.litHubs.length||ends.every(i=>slots[i].lv===MAX_STAR)){
+        t.awake=awakening(t);
+        t.skillCd*=.8;
+      }
+    }
     for(const t of towers) {
       if(!t.hero||t.disabled||t.isolated||seen.has(t))continue;
       const team=[t];seen.add(t);
@@ -84,20 +180,13 @@
           if(u.hero&&!u.disabled&&!u.isolated&&!seen.has(u)){seen.add(u);team.push(u);}
         }
       }
-      const mult=1.28**(team.length-1);
+      const ink=team.some(t=>t.litHubs.some(i=>state.ground?.[i]==='inkwell'&&
+        byCell[i].some(u=>u.hero&&!u.disabled&&!u.isolated&&u.k!==t.k)));
+      const mult=1.28**(team.length-1)*(ink?1.08:1);
       groups.push(team);
       longest=Math.max(longest,team.length);
       for(const v of team){
-        v.camp=team.length;v.mult=mult;v.damage*=mult;
-      }
-    }
-    // 失联只切断倍率和羁绊，武将仍在原地攻击；压星按当前有效星级判定觉醒。
-    for(const v of towers)if(v.hero&&!v.disabled){
-      const ends=[v.left,v.right];
-      v.hubs=ends.filter(i=>new Set(byCell[i].filter(u=>u.hero&&!u.disabled).map(u=>u.k)).size>=2);
-      if(v.hubs.some(i=>slots[i].lv>=hubStar)||ends.every(i=>slots[i].lv===MAX_STAR)){
-        v.awake=awakening(v);
-        v.skillCd*=.8;
+        v.camp=team.length;v.inkBonus=ink;v.mult=mult;v.damage*=mult;
       }
     }
     return {groups,longest};
@@ -135,7 +224,7 @@
       t.bonds=[];t.hubs=[];t.camp=1;t.mult=1;t.vsBoss=field==='虎牢关'?1.25:1;
       t.ground=[...new Set([ground[t.left],ground[t.right]].filter(Boolean))];
       if(terms.join&&t.ground.some(k=>k==='high'||k==='focus')){
-        t.ground=['high','focus'];t.royal='榫卯';
+        t.ground=[...new Set([...t.ground,'high','focus'])];t.royal='榫卯';
       }
       if(t.ground.includes('high'))t.range+=.65;
       if(t.ground.includes('focus')){t.cd/=field==='八卦阵'?2:1.35;t.skillCd/=1.2;}
@@ -143,7 +232,7 @@
       if(t.hero&&!t.isolated)live.add(t.k);
       if(t.def.style==='advisor')advisors.push(t);
     }
-    const camps=components(towers,byCell,slots,terms.hubStar||HUB_STAR);
+    const camps=components(towers,byCell,slots,state,terms);
     for(const bond of bonds){
       if(!live.has(bond.a)||!live.has(bond.b))continue;
       const half=towers.filter(t=>!t.disabled&&!t.isolated&&(t.k===bond.a||t.k===bond.b));
@@ -272,7 +361,7 @@
     }
     game.emit('tactic',{targets,name:def.name,field:s.field});return true;
   }
-  const camps={HUB_STAR,terrain,battlefields,generate,evaluate,attackRate,furyBonus,bonuses,hexDefs,effectiveLevel,isFrost,thaw,targetCells,atRisk,disrupt,useTactic,bonds,awakening};
+  const camps={HUB_STAR,terrain,landforms,battlefields,generate,landformAt,roadTitle,campNeighbors,hubThreshold,evaluate,attackRate,furyBonus,bonuses,hexDefs,effectiveLevel,isFrost,thaw,targetCells,atRisk,disrupt,useTactic,bonds,awakening};
   if(common)module.exports=camps;
   else Object.assign(root.Changban,camps);
 })(globalThis);

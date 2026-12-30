@@ -11,7 +11,7 @@ function arena(id,lv,field='虎牢关'){
   const s=C.fresh(907565,profile);
   s.path=[0,1,2,3,4,5,6,7,8,9,19,29,39,49,59,69,79,89,88,87,86,85,84,83,82,81,80];
   s.open=Array.from({length:FIELD},(_,i)=>!s.path.includes(i));
-  s.slots.fill(null);s.ground.fill('');s.phase='fight';
+  s.slots.fill(null);s.ground.fill('');s.landform.fill('');s.phase='fight';
   assert.ok(C.validate(s));
   const g=new Game(1,()=>{},s);
   const place=(i,text,lv=1)=>{
@@ -192,7 +192,7 @@ module.exports=test=>{
     }
   });
   test('点将只统计付费兵营的真实命中，留牌、搬动、消耗和读档均不增记',()=>{
-    const p=B.makeProfile('picks'),g=new Game(105,()=>{},null,p),s=g.s;
+    const p=B.makeProfile('picks'),g=new Game(1136,()=>{},null,p),s=g.s;
     assert.equal(s.run.hits||0,0);assert.equal(g.recruit(),'');
     assert.deepEqual(s.slots.slice(FIELD,STASH).map(u=>u.writ||''),['','','','李','白']);
     assert.equal(s.run.hits,2);assert.equal(g.put(93,STASH).type,'move');
@@ -209,7 +209,7 @@ module.exports=test=>{
     const wrong=clone(s);wrong.slots[STASH].writ='兵';assert.ok(!C.validate(wrong));
   });
   test('线索在换牌后保留，结算前不写入军府，跨局只露半个姓名且不加会心',()=>{
-    const p=B.makeProfile('picks'),g=new Game(105,()=>{},null,p),s=g.s;
+    const p=B.makeProfile('picks'),g=new Game(1136,()=>{},null,p),s=g.s;
     g.recruit();s.food=500;g.recruit();
     const known=C.seenGlyphs(p,s);
     assert.equal(C.clue('李白',known),'李·□');

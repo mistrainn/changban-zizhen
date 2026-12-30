@@ -97,7 +97,9 @@
     C.plaque.mount($('mounts'),plan);
     for(const [i,b] of slots.entries()){
       const field=i<FIELD,u=s.slots[i],ts=game.byCell[i]||[],road=game.road.has(i);
-      b.hidden=b.disabled=road;
+      const roadName=road&&C.roadTitle(s,i);
+      b.hidden=b.disabled=road&&!roadName;
+      b.classList.toggle('road-node',!!roadName);
       b.classList.toggle('locked',field&&!road&&!s.open[i]);
       b.classList.toggle('opened',field&&s.open[i]);
       b.classList.toggle('voided',!u&&!field);
@@ -113,11 +115,14 @@
       b.classList.toggle('supported',ts.some(t=>t.advice));
       b.classList.toggle('frozen',s.hexes[i]?.skill==='sima');
       b.classList.toggle('conduit',ts.some(t=>t.hubs.includes(i)));
+      const nearAwake=ts.some(t=>!t.awake&&!t.isolated&&t.hubs.includes(i)&&
+        C.effectiveLevel(u,s.hexes[i])===game.hubThreshold(i)-1);
+      b.classList.toggle('hub-near',nearAwake);
       const name=ts.filter(t=>t.hero).map(t=>t.k).join('、');
       const ink=C.seal(Math.max(0,...ts.filter(t=>t.hero).map(t=>C.rank(profile.book.heroes[t.k]))));
-      const label=road?'道路':u?u.k===TOOL?'铲子':u.k+u.lv+'星 '+(name||(!soldiers[u.k]?'未激活':'')):s.open[i]?'空位':field?'未开地块':'空位';
+      const label=road?roadName||'道路':u?u.k===TOOL?'铲子':u.k+u.lv+'星 '+(name||(!soldiers[u.k]?'未激活':'')):s.open[i]?'空位':field?'未开地块':'空位';
       const marked=!field&&!!u?.writ;
-      const badge=(u?.stele?'古碑，固定阵位，':'')+(ink?ink+'印，':'');
+      const badge=(nearAwake?'枢纽还差一星觉醒，':'')+(u?.stele?'古碑，固定阵位，':'')+(ink?ink+'印，':'');
       const cardKey=badge+label+(ground?.mark||'')+ts.length+(marked?'钦':'');
       if(b.dataset.card===cardKey)continue;
       b.dataset.card=cardKey;
@@ -129,9 +134,10 @@
       b.innerHTML=road?'':u?face(u,ts):!field?'':s.open[i]?'<span class="pad"></span>':'<span class="earth"></span>'+icon('shovel','dig');
       if(ink)b.querySelector('.piece').insertAdjacentHTML('beforeend','<i class="seal-corners" aria-hidden="true"></i>');
       if(marked)b.querySelector('.piece').insertAdjacentHTML('beforeend','<i class="writ-mark" aria-hidden="true">钦</i>');
-      if(ground&&s.open[i]&&(s.ground[i]==='high'||s.ground[i]==='focus')){
+      if(ground&&s.open[i]&&['high','focus','inkwell'].includes(s.ground[i])){
         b.insertAdjacentHTML('afterbegin',`<span aria-hidden="true" class="terrain-base ${s.ground[i]}"></span>`);
-      }else if(ground)b.insertAdjacentHTML('beforeend',`<span class="landmark">${icon(s.ground[i])}<b>${ground.mark}</b></span>`);
+        if(u&&s.ground[i]==='inkwell')b.querySelector('.piece').insertAdjacentHTML('beforeend','<i class="ink-mark" aria-hidden="true">墨</i>');
+      }else if(ground)b.insertAdjacentHTML('beforeend',`<span class="landmark">${icon(s.ground[i]==='camp'?'ruins':s.ground[i])}<b>${ground.mark}</b></span>`);
     }
     waveHUD.board(s,slots);
     emblems.board(game);
@@ -183,58 +189,46 @@
     const info=C.statusLine(game.byCell[selected]||[]);
     const hub=game.byCell[selected]?.some(t=>t.hubs.includes(selected));
     const level=u&&C.effectiveLevel(u,game.s.hexes[selected]);
-    const action=hub?(level>=game.terms.hubStar?'枢纽已觉醒':'枢纽还差 '+(game.terms.hubStar-level)+' 星'):
+    const threshold=game.hubThreshold(selected);
+    const camp=u?.k===TOOL?game.s.ground.indexOf('camp'):-1;
+    const digHint=camp>=0&&C.campNeighbors(game.s,camp).length?'挖残营，绿框一并开启':'点选未开地格';
+    const action=hub?(level>=threshold?'枢纽已觉醒':'枢纽还差 '+(threshold-level)+' 星'):
       u?.k===SHADOW?'选择同星牌复制':u?.k===TOOL?
-        (game.buildsLeft?'普通地筑台 · 剩 '+game.buildsLeft+' 次':'点选未开地格'):u?.k+' · '+u?.lv+' 星';
+        (game.buildsLeft?'普通地筑台 · 剩 '+game.buildsLeft+' 次':digHint):u?.k+' · '+u?.lv+' 星';
     const hint=game.threatened(selected)?'青角可换位 · 红圈留在原格':
-      hub&&level<game.terms.hubStar?[action,info.split(' · ')[0]].filter(Boolean).join(' · '):info||action;
+      hub&&level<threshold?[action,info.split(' · ')[0]].filter(Boolean).join(' · '):info||action;
     $('hint').classList.toggle('writ-live',!u&&!!game.s.run.picks.length);
     set('hint',u?hint:campHint());
   }
   const placeName=i=>i<FIELD?(C.row(i)+1)+'行'+(C.col(i)+1)+'列':i===STASH?'留牌位':'兵营 '+(i-FIELD+1);
-  function quickChoice(actions,escapes,digs){
-    const s=game.s;
-    if(actions.length){
-      const action=actions[0];
-      return {...action,verb:'合星'};
-    }
-    if(digs.length){
-      const to=digs[0],kind=s.ground[to];
-      return {to,verb:({chest:'开宝箱',high:'开高台',focus:'开聚灵'})[kind]||(game.buildsLeft?'筑台':'开地')};
-    }
-    const to=escapes.find(i=>i<FIELD)??escapes.find(i=>i!==STASH&&game.checkMove(selected,i).type!=='merge');
-    if(to!==undefined)return {to,verb:s.slots[to]?'换位':'撤回'};
-    const field=game.deployTarget(selected);
-    if(field>=0)return {to:field,verb:'上阵'};
-    return null;
-  }
-  function showQuick(choice,visible){
-    const bar=$('quick'),s=game.s;
-    bar.hidden=!visible;
-    $('lineup').classList.toggle('selecting',visible);
-    if(!visible)return;
-    const go=$('quickGo'),keep=$('quickSave');
+  const visiblePreview=towers=>towers?.filter(t=>!t.hero||game.knownHero(t.k,profile.book.heroes)||game.towers.some(x=>x.k===t.k));
+  function showQuick(choice){
+    const go=$('quickGo');
+    $('quick').hidden=!choice;
+    $('lineup').classList.toggle('selecting',!!choice);
     go.hidden=!choice;
-    if(choice){
-      const {from,to,verb}=choice,at=verb==='合星'&&from!==selected?placeName(from):placeName(to);
-      go.classList.toggle('absorb',verb==='合星'&&from!==selected);
-      go.dataset.to=to;
-      go.dataset.from=from??selected;
-      set('quickVerb',verb);set('quickPlace',at);
-      const detail=verb==='合星'&&from!==selected?s.slots[from]:s.slots[to];
-      go.setAttribute('aria-label',verb+(verb==='合星'&&from!==selected?'吸入':'到')+at+(detail?'，'+detail.k+' '+detail.lv+' 星':''));
+    if(!choice){
+      delete go.dataset.to;delete go.dataset.from;
+      go.classList.remove('absorb');
+      go.removeAttribute('aria-label');set('quickVerb','');set('quickPlace','');
+      return;
     }
-    const fixed=s.slots[selected].stele;
-    keep.disabled=!!fixed||!!s.slots[STASH];
-    set('quickSave',fixed?'古碑固定':selected===STASH?'已留牌':keep.disabled?'留位满':'存留牌');
+    const {from,to}=choice,absorb=from!==selected,other=absorb?from:to;
+    const at=placeName(other),detail=game.s.slots[other];
+    go.classList.toggle('absorb',absorb);
+    go.dataset.to=to;go.dataset.from=from;
+    set('quickVerb','合星');set('quickPlace',at);
+    go.setAttribute('aria-label',(absorb?'合星吸入':'合星到')+at+'，'+detail.k+' '+detail.lv+' 星');
   }
   function drawMarks() {
     const s=game.s,u=s.slots[selected],step=currentTask();
     warnedCells=game.telegraph?.cells;
     const actions=game.mergeActions(selected),targets=actions.map(a=>a.from===selected?a.to:a.from),escapes=game.escapeTargets(selected);
-    const quick=!!u&&!step&&!drag?.moved&&game.active;
-    const choice=quick?quickChoice(actions,escapes,game.digTargets(selected)):null;
-    showQuick(choice,quick);
+    const camp=!step&&u?.k===TOOL?s.ground.indexOf('camp'):-1;
+    const extras=camp<0?[]:game.checkMove(selected,camp).extra||[];
+    const quick=!!u&&!step&&!drag?.moved&&game.active&&actions.length>0;
+    const choice=quick?actions[0]:null;
+    showQuick(choice);
     for(const [i,b] of slots.entries()){
       b.classList.toggle('picked',i===selected);
       b.classList.toggle('held',i===selected&&!!drag?.moved);
@@ -248,7 +242,10 @@
       if(pair||match||escape)b.setAttribute('aria-description',pair?'有同字同星牌':match?'可合星':
         C.mergeable(u,s.slots[i])?'撤回兵营并合星':
         s.slots[i]?'可换位，红圈仍留在原格':'可移出红圈');
+      else if(i===camp)b.setAttribute('aria-description','挖残营，共开 '+(extras.length+1)+' 格');
+      else if(extras.includes(i))b.setAttribute('aria-description','开残营时一并打开');
       else if(!s.hexes[i])b.removeAttribute('aria-description');
+      b.classList.toggle('camp-extra',extras.includes(i));
       b.classList.toggle('diggable',highlight&&u?.k===TOOL&&!s.open[i]&&game.onLand(i));
       b.setAttribute('aria-pressed',String(i===selected));
     }
@@ -295,15 +292,15 @@
         r.style.transform=`translate(${C.col(destination)*100}%,${C.row(destination)*100}%)`;
       }
       verb=valid?({swap:'换出「'+to?.k+'」',move:i===STASH?'保留此牌':'放置',
-        merge:'升至 '+(u.lv+1)+' 星',dig:result.built?'筑高台':'开'+(C.terrain[game.s.ground[i]]?.title||'地'),copy:'复制「'+to?.k+'」'})[result.type]:
+        merge:'升至 '+(u.lv+1)+' 星',dig:result.extra?'开营 '+(1+result.extra.length)+' 格':result.built?'筑高台':'开'+(C.terrain[game.s.ground[i]]?.title||'地'),copy:'复制「'+to?.k+'」'})[result.type]:
         offTarget?'移到亮格':to?.stele?'古碑固定':game.road.has(i)?'道路禁放':game.s.ground[i]==='rock'?'山石禁放':i<FIELD&&!game.s.open[i]?'需要铲子':'不可放置';
       // 未发现的姓名不会在试探时泄露。
-      const next=result.after?.byCell[dest]?.filter(t=>!t.hero||game.towers.some(x=>x.k===t.k));
+      const next=result.after?.byCell[dest];
       if(result.type==='merge'){
         if(dest===selected)verb='吸入升至 '+(u.lv+1)+' 星';
         else if(dest>=FIELD&&selected<FIELD)verb='撤回合星';
       }
-      scene.preview(next,result.after);
+      scene.preview(visiblePreview(next),result.after);
     }else scene.preview(game.byCell[selected]);
     if(drag?.moved){
       $('ghost').classList.toggle('bad',!valid);
@@ -494,7 +491,8 @@
     changed=true;select(-1);drawGrid(r);updateHUD();save();
     $('notice').hidden=true;
     if(r.type==='dig'){
-      if(r.treasure)notice(`藏宝 · 桃子 +${r.treasure}，战法冷却 −8 秒`);
+      if(r.extra)notice('残营 · 一铲开 '+(1+r.extra.length)+' 格',1300);
+      else if(r.treasure)notice(`藏宝 · 桃子 +${r.treasure}，战法冷却 −8 秒`);
       else if(r.built)notice('筑台 · 新高台 '+game.s.run.built+'/2'+(game.terms.join?' · 兼得聚灵':''),1700);
       else if(game.s.ground[b])notice(C.terrain[game.s.ground[b]].title+' 已开启',900);
       return;
@@ -517,7 +515,9 @@
     if(selected>=0){select(-1);return;}
     if(game.s.phase!=='prep')return;
     if(!undo.length)return;
-    game=new Game(1,notify,undo.pop());scene.reset(game);foodPrev=-1;
+    const previous=undo.pop();
+    if(game.s.awoke)previous.awoke=true; // 撤销阵位时不重复播放本局首次觉醒题字。
+    game=new Game(1,notify,previous);scene.reset(game);foodPrev=-1;
     select(-1);drawGrid();updateHUD();save();notice('已撤销布阵',600);
   }
   function buy(){
@@ -571,6 +571,11 @@
   }
   function clickSlot(i){
     if(!targetAllowed(i))return;
+    if(game.road.has(i)){
+      if(selected<0&&game.s.landform?.[i])details(i);
+      else select(-1);
+      return;
+    }
     const u=game.s.slots[i];
     if(selected===i){select(-1);return;}
     if(selected>=0){
@@ -681,8 +686,7 @@
       const action=game.cardAction(d.i,i);
       move(action.from,action.to);
     }else if(i===d.i||Math.hypot(e.clientX-d.x,e.clientY-d.y)<d.threshold){
-      if(game.road.has(d.i))select(-1);
-      else clickSlot(d.i);
+      clickSlot(d.i);
     }
   }
   function bindSlots(){
@@ -824,7 +828,7 @@
   const planChanged=()=>C.planChanged(game.s,profile);
   const untouched=()=>game.s.phase==='prep'&&!C.inProgress(game.s)&&!changed;
   function applyToEmptyBoard(){
-    // 尚未布过牌才可在同一张地图重建开局。此时一并保存编成和棋盘，关闭网页也不会不同步。
+    // 尚未布牌时，按当前种子和新编成重新生成开局。
     const seed=game.s.seed;
     game=new Game(seed,notify,null,profile);
     lastBest=best();foodPrev=hpPrev=-1;
@@ -848,7 +852,7 @@
     if(s.phase==='ended'){reset();return;}
     if(!planChanged()){back();return;}
     if(!untouched()){requestReset();return;}
-    // 未动过的开局只换规则，保留玩家看到的同一条路线。
+    // 换战场会改路线和地形，同种子的兵营手牌不变。
     applyToEmptyBoard();save();closeModal();
     notice('已按军府编成布阵');
   }
@@ -976,7 +980,8 @@
     }
     if(t.camp>1)sources.push(['camp',t.camp+' 将连营 ×'+t.mult.toFixed(2)]);
     if(t.advice)sources.push(['aid',t.advice+' 星谋士']);
-    for(const g of t.ground)if(!t.def.support||g==='high')sources.push(['land',C.terrain[g].title]);
+    if(t.inkBonus)sources.push(['land','墨池 +8%']);
+    for(const g of t.ground)if(g!=='inkwell'&&(!t.def.support||g==='high'))sources.push(['land',C.terrain[g].title]);
     for(const bond of t.bonds){
       sources.push(['kin',bond.name]);
       notes.push(bond.a+'与'+bond.b+' · '+bond.desc);
@@ -984,7 +989,7 @@
     if(t.awake)sources.push(['awake','觉醒 · '+t.awake[0]]);
     const chips=sources.map(([type,label])=>`<span class="${type}">${label}</span>`).join('');
     if(!t.awake&&t.hubs.length)notes.push(t.hubs.map(i=>{
-      const u=game.s.slots[i];return `共享字「${u.k}」当前 ${C.effectiveLevel(u,game.s.hexes[i])} 星，达到 ${game.terms.hubStar} 星可觉醒`;
+      const u=game.s.slots[i];return `共享字「${u.k}」当前 ${C.effectiveLevel(u,game.s.hexes[i])} 星，达到 ${game.hubThreshold(i)} 星可觉醒`;
     }).join('　'));
     if(t.awake)notes.push(`觉醒 · ${t.awake[0]}　${t.awake[1]}`);
     if(t.def.style==='rope')notes.push(`已架索 ${game.ropes.filter(r=>r.start===t.left||r.end===t.left).length} 条`);
@@ -1038,14 +1043,14 @@
     if(breath&&!currentTask()){startWave();return;}
     waveInfo();
   }
-  function bossInfo(m,d=game.bossDef(m),note=''){
+  function bossInfo(m,d=game.bossDef(m),note='',title=''){
     const id=bosses.indexOf(d);
     const stats=m?`生命 ${shorten(m.hp)} / ${shorten(m.max)}　护盾 ${shorten(m.shield)}`:'本波敌将尚未入场';
     const image='<canvas class="boss-portrait" width="288" height="240" aria-hidden="true"></canvas>';
     const header=folio(image,d.name,d.tag,[['护甲',m?(m.armorBreak||m.chaos?0:m.armor):d.armor],
       ['预警',d.wind+'秒'],['冷却',+game.bossDelay(d).toFixed(2)+'秒'],
       [m?.prep?'蓄力':'下次施放',m?(m.prep||m.bossCd).toFixed(1)+'秒':'未至']]);
-    detailModal(note?'本波军情':'敌将战令',note+`<div class="spec unit-spec">${header}<small>${stats}</small><p>${d.desc}</p></div>`+(m?statusNotes(m):''));
+    detailModal(title||(note?'本波军情':'敌将战令'),note+`<div class="spec unit-spec">${header}<small>${stats}</small><p>${d.desc}</p></div>`+(m?statusNotes(m):''));
     C.bossPortrait($('sheet').querySelector('.boss-portrait'),id);
   }
   function detailModal(title,body){
@@ -1057,15 +1062,23 @@
     let title='',html='';
     if(i===s.path.at(-1)){courtInfo();return;}
     if(game.road.has(i)){
+      const landform=C.landforms[s.landform?.[i]],roadName=C.roadTitle(s,i);
+      const effect=landform?'<p class="copy">'+landform.desc+'</p>':'';
       const m=s.mobs.filter(m=>C.dist2(C.point(i),m)<.68).sort((a,b)=>C.dist2(C.point(i),a)-C.dist2(C.point(i),b))[0];
-      if(m?.k==='将'){bossInfo(m);return;}
-      title=m?foes[m.k].name:'行军路线';
+      if(m?.k==='将'){bossInfo(m,game.bossDef(m),effect,roadName);return;}
+      title=roadName||(m?foes[m.k].name:'行军路线');
       html=m?`<p class="subtitle">生命 ${Math.ceil(m.hp)} / ${m.max}　护盾 ${Math.ceil(m.shield)}　当前护甲 ${m.armorBreak?0:m.armor}</p>`+enemy(m.k)+statusNotes(m):
         `<p class="copy">从「敌」进攻${game.ruler.name}的王城。此处是第 ${s.path.indexOf(i)+1} / ${s.path.length} 格，道路不能开挖或布阵。</p>`;
+      html=effect+html;
     }else if(!u&&s.ground[i]){
       const ground=C.terrain[s.ground[i]];
       title=ground.title;
-      html=`<p class="copy">${ground.desc}</p><p class="small">${s.ground[i]==='rock'?'不可用':s.open[i]?'已开通，可放牌':'需用铲子开启'}</p>`;
+      html=`<p class="copy">${ground.desc}</p>`;
+      if(s.ground[i]==='camp'){
+        const extras=C.campNeighbors(s,i);
+        html+='<p class="small">'+(extras.length?'落铲时一并打开 '+extras.map(placeName).join('、'):'相邻阵位都已开通或不可挖')+'</p>';
+      }
+      html+=`<p class="small">${s.ground[i]==='rock'?'不可用':s.open[i]?'已开通，可放牌':'需用铲子开启'}</p>`;
     }else if(!u&&i===STASH){
       title='留牌位';html='<p class="copy">选牌后点「存留牌」，也能直接拖到这里。换五张时，这个位置会保留。</p>';
     }else if(!u){
@@ -1074,7 +1087,7 @@
     }else if(u.k===SHADOW){
       title='影 · '+u.lv+' 星';html='<p class="copy">先选影，再选同星的兵牌或将字。「影」在原地变为目标的副本，目标不变。两张同星影可合并。</p>';
     }else if(u.k===TOOL){
-      title='铲子';html='<p class="copy">点快捷条可开挖金框里的推荐格，优先藏宝和特殊地形。也可直接点未开放的土地。一把铲子只能开一格。</p>';
+      title='铲子';html='<p class="copy">选中铲子，再点未开放的土地。挖残营还能顺带打开绿框里的相邻阵位，最多两格。</p>';
     }else{
       title=`${u.k} · ${u.lv} 星`;
       if(ts.length)html=ts.map(t=>spec(t,i)).join('');
@@ -1140,10 +1153,10 @@
       const hubs=[...new Set(team.flatMap(t=>t.hubs))];
       const why=hubs.map(i=>{
         const u=s.slots[i];
-        const lv=C.effectiveLevel(u,s.hexes[i]);
-        return `${u.k} ${lv} 星 · ${lv<game.terms.hubStar?'还差 '+(game.terms.hubStar-lv)+' 星':'已觉醒'}`;
+        const lv=C.effectiveLevel(u,s.hexes[i]),threshold=game.hubThreshold(i);
+        return `${u.k} ${lv} 星 · ${lv<threshold?'还差 '+(threshold-lv)+' 星':s.ground[i]==='inkwell'?'墨池觉醒':'已觉醒'}`;
       });
-      const title=linked?`${team.length} 将连营 · 伤害 ×${team[0].mult.toFixed(2)}`:'独立出战';
+      const title=linked?`${team.length} 将连营 · 伤害 ×${team[0].mult.toFixed(2)}${team[0].inkBonus?'（含墨池）':''}`:'独立出战';
       return `<div class="unit-row"><h3>${title}</h3><div>${units}</div>${why.length?'<small>'+why.join('　')+'</small>':''}</div>`;
     }).join('');
     const bonds=game.buffs.map(({bond:b})=>`<p class="pair"><b>${icon('knot')} ${b.name}</b> ${b.a}、${b.b} · ${b.desc}</p>`).join('');
@@ -1153,13 +1166,13 @@
       <p class="subtitle">${s.open.filter((v,i)=>v&&!s.slots[i]).length} 空位　${game.buffs.length} 羁绊　${awake} 将觉醒</p>
       ${info}${bonds}
       <p class="small">${icon('knot')} 红结表示羁绊，点牌查看相连武将。牌底金焰表示攻速强化。字环上的「诗」代表诗韵，「醉」代表醉剑。长按牌面查看层数。</p>
-      <p class="copy"><b>共享字觉醒</b>两位不同武将共用一张 ${game.terms.hubStar} 星或更高的字牌，即可一起觉醒。断开后重新判定。双 7 星的武将也能独立觉醒。</p>
+      <p class="copy"><b>共享字觉醒</b>两位不同武将共用一张 ${game.terms.hubStar} 星或更高的字牌，即可一起觉醒。墨池少需 1 星，差 1 星时星标微亮。断开后重新判定。双 7 星的武将也能独立觉醒。</p>
     </div>${warPanel(s)}`);
     $('sheet').classList.add('final-report','army-report');
   }
   function inspectTactic(){
     const s=game.s,t=game.terms.tactic;
-    detailModal(s.field+' · '+s.run.fieldLevel+' 级',`<p class="copy">${t.passive}</p><div class="spec"><h3>${t.name} · 冷却 ${t.cd} 秒</h3>
+    detailModal(s.field+' · '+s.run.fieldLevel+' 级',`${s.landform?`<p class="copy"><b>地利</b>${t.terrain}点路上的标记可看详情。</p>`:''}<p class="copy">${t.passive}</p><div class="spec"><h3>${t.name} · 冷却 ${t.cd} 秒</h3>
       <p>${t.effect}</p>${game.terms.edict?`<p>急诏 · 冷却已缩短 25%，施法后余敌易伤 6 秒。${game.terms.order?'敕令 · 出战将技能立即就绪，下一次出招免冷却。':''}</p>`:''}<small>${s.tactic?'还有 '+Math.ceil(s.tactic)+' 秒':'已经就绪'}，有敌人时点按战法释放。</small></div>`);
   }
   function activate(){
@@ -1177,16 +1190,17 @@
       <p class="copy"><b>古碑</b>有时会在贴近弯道的阵位发现「碑」字标记。碑上已有一枚固定的二星字牌。向旁边开格就能拼将，同字同星可以往碑上合。</p>
       <p class="copy"><b>战功榜</b>点「当前阵势」或查看战报，可看本局每位名将和各兵种的实际伤害、击破与会心。离阵后的战功也会保留。</p>
       <p class="copy"><b>军功</b>每破一波 +${C.waveMerit}，击退敌将 +4，最长连营从第 2 将起每将 +4，每位不同名将觉醒 +8。首次入谱的名将 +8、羁绊 +12、觉醒 +15、敌将 +6。失守自动结算，破 ${C.retireWaves} 波或坚守满 ${C.retireAt} 秒即可收兵。</p>
-      <p class="copy"><b>摆牌</b>点选一张牌再点目标，也能拖放。首波点「开战」。破波后休整 4 秒，敌将波后 6 秒，点顶部军情可速开。选牌或拖牌会暂停倒计时，操作结束后留 1.5 秒。迎敌时拖牌进入 0.25 倍缓时。异牌换位，同字同星合并升星，最高 7 星。「合」表示场上或兵营有匹配牌，选中后虚线圈出可合位置。</p>
-      <p class="copy"><b>快捷操作</b>选牌后，兵营上方可合星、存留牌或看详情。金框标出推荐的另一张牌。向左的箭头表示吸入，向右表示移到目标。古碑固定，场上牌优先吸收兵营牌。普通作战兵可一键上阵，铲子优先推荐藏宝和特殊地形。也能长按牌、敌人或地块查看详情。</p>
-      <p class="copy"><b>成将</b>兵牌单独出战。将字须在战场横向从左到右或纵向从上到下紧邻成名，才能出战。同一字可以参与多个姓名。「将」字环显示技能充能。</p>
-      <p class="copy"><b>整批征兵</b>每次用桃子换五张，剩下的牌会被替换。价格逐批上涨，刘恒前十批不涨价。钦点牌在对应牌池权重 ×${C.weight}，命中显示「钦」印。击破主将后未入场的护卫撤退。破波时领取整笔军粮，击破和守城仍有额外补给。铲子随机出现，只能开一格。</p>
+      <p class="copy"><b>摆牌</b>点选一张牌再点目标，也能拖放。首波整备不限时，点「开战」迎敌。破波后休整 4 秒，敌将波后 6 秒，点顶部军情可速开。选牌或拖牌会暂停倒计时，操作结束后留 1.5 秒。迎敌时拖牌进入 0.25 倍缓时。异牌换位，同字同星合并升星，最高 7 星。「合」表示场上或兵营有匹配牌，选中后虚线圈出可合位置。</p>
+      <p class="copy"><b>快捷操作</b>选中有同字同星目标的牌时，兵营上方出现「合星」按钮。金框标出升级方向，场上主力优先吸收兵营牌。上阵、留牌和开地可点选或拖放。选中铲子后，绿框标出挖残营时一并开启的地块。也能长按牌、敌人或地块查看详情。</p>
+      <p class="copy"><b>成将</b>兵牌单独出战。将字须在战场横向从左到右或纵向从上到下紧邻成名，才能出战。同一字可以参与多个姓名。字阵完成后会直接按规则出战，不提前揭示姓名。「将」字环显示技能充能。</p>
+      <p class="copy"><b>整批征兵</b>每次用桃子换五张，剩下的牌会被替换。价格逐批上涨，刘恒前十批不涨价。钦点牌在对应牌池权重 ×${C.weight}，命中显示「钦」印。击破主将后未入场的护卫撤退。破波时领取整笔军粮，击破和守城仍有额外补给。铲子随机出现，挖残营能额外开相邻两格。</p>
       <p class="copy"><b>留牌与影</b>最右的「留」格不会刷新。「影」能在原位复制同星的兵牌或将字。</p>
       <p class="copy"><b>连营与羁绊</b>共享字相连的武将每多一位，整支连营伤害再乘 1.28。断开后按剩余连通情况重算。有渊源的武将同场会触发羁绊，出现红色绳结。点牌看连线，牌底金焰表示攻速强化，长按看实际加成。</p>
-      <p class="copy"><b>觉醒</b>两字都达到 7 星，或一个 ${game.terms.hubStar} 星及以上的共享字同时连出不同武将时，技能冷却缩短 20% 并解锁专属能力。</p>
-      <p class="copy"><b>中后期</b>第 4 波起，已出战武将的相关字更易抽到。第 6 波起有机会直接抽到 2 星字牌。第 24 至 43 波，敌军逐渐抵抗控制和按生命上限计算的战法伤害。</p>
-      <p class="copy"><b>战场</b>随机或在军府自选，点战场说明可看战法详情，迎敌时点主按钮释放。危急时战法会亮起红金色提示。高台加射程，聚灵加速，山石无法开挖，藏宝格可取补给。</p>
-      <p class="copy"><b>红圈闪避</b>敌将读条时自动缓至 0.75 倍。点被锁牌可闪到最近的安全空格。满格时可点虚线格合星，或点青色角标换位、撤回兵营。主动点兵营同星牌会撤回合星。红圈锁定原格，换进去的牌也可能受影响。</p>
+      <p class="copy"><b>觉醒</b>两字都达到 7 星，或一个 ${game.terms.hubStar} 星及以上的共享字同时连出不同武将时，技能冷却缩短 20% 并解锁专属能力。差 1 星时星标微亮，墨池少需 1 星，达标后整营伤害再提高 8%。</p>
+      <p class="copy"><b>中后期</b>第 4 波起，已出战武将的相关字更易抽到。第 6 波起有机会直接抽到 2 星字牌。第 24 至 43 波，敌军逐渐抵抗控制和按生命上限计算的战法伤害。第 47 波起，控制抗性进一步提高。</p>
+      <p class="copy"><b>战场</b>随机或在军府自选，整备时点战法查看详情，迎敌时点主按钮释放。危急时战法会亮起红金色提示。高台加射程，聚灵加速，山石无法开挖，藏宝格可取补给。</p>
+      <p class="copy"><b>路段</b>敌军涉水减速 30%，过隘口多受 25% 伤害，下急坡加速 25%。火油段使灼烧、流血与火攻伤害提高 20%。点路上的标记可看说明。</p>
+      <p class="copy"><b>红圈闪避</b>敌将读条时自动缓至 0.75 倍。点被锁牌可闪到最近的安全空格。满格时可点虚线格合星，或点青色角标换位、撤回兵营。红圈锁定原格，换进去的牌也可能受影响。</p>
       <h3>兵牌</h3>${basics.map(troop).join('')}
       <h3>敌军</h3>${Object.keys(foes).map(enemy).join('')}
       <div class="dialog-actions">${button('back','返回','green')}</div>`,true);
@@ -1242,19 +1256,10 @@
     if(!button||!started||overlay||drag||$('quick').hidden||button.hidden||button.disabled||
       !game.active||currentTask()||!selectedId||game.s.slots[selected]?.id!==selectedId)return null;
     const {slots}=game.s;
-    let to=-1;
-    if(button.id==='quickGo'){
-      const choice=quickChoice(game.mergeActions(selected),game.escapeTargets(selected),game.digTargets(selected));
-      if(!choice||choice.to!==Number(button.dataset.to)||Number(button.dataset.from)!==(choice.from??selected)||choice.verb!==$('quickVerb').textContent)return null;
-      to=choice.to;
-    }else if(button.id==='quickSave'){
-      if(slots[STASH])return null;
-      to=STASH;
-    }
-    const from=button.id==='quickGo'?Number(button.dataset.from):selected;
-    const type=to<0?'info':game.checkMove(from,to).type;
-    if(!type)return null;
-    return {from,to,key:[button.id,selected,selectedId,from,slots[from]?.id,to,slots[to]?.id,type].join('/')};
+    const choice=game.mergeActions(selected)[0];
+    if(!choice||choice.to!==Number(button.dataset.to)||choice.from!==Number(button.dataset.from))return null;
+    const {from,to}=choice;
+    return {from,to,key:[button.id,selected,selectedId,from,slots[from].id,to,slots[to].id].join('/')};
   }
   function bind(){
     $('quick').addEventListener('pointerdown',e=>{
@@ -1266,8 +1271,7 @@
       quickPress=null;
       if(!intent)return;
       if(e.detail&&pressed?.key!==intent.key){notice('目标已变，请重新确认');return;}
-      if(intent.to<0)details(selected);
-      else move(intent.from,intent.to);
+      move(intent.from,intent.to);
     });
     let tacticTimer;
     $('tactic').addEventListener('pointerdown',()=>{
@@ -1406,7 +1410,7 @@
     changed=restore;
     if(restore&&saved.phase==='prep'&&!C.inProgress(saved)&&!saved.draws&&!saved.dug&&!saved.merges){
       const initial=C.fresh(saved.seed,saved.run.pure?null:profile);
-      if(['slots','path','open','ground'].every(k=>JSON.stringify(saved[k])===JSON.stringify(initial[k]))){
+      if(['slots','path','open','ground','landform'].every(k=>JSON.stringify(saved[k])===JSON.stringify(initial[k]))){
         changed=false;
         if(legacySetup){
           game=new Game(saved.seed,notify,null,profile);lastBest=best();

@@ -22,9 +22,13 @@ function summary(rows){
     assert.ok(Number.isSafeInteger(r.merit)&&r.merit>=0&&Number.isSafeInteger(r.seed)&&r.seed>0);
     assert.ok(Number.isSafeInteger(r.frames)&&r.frames>0&&Number.isSafeInteger(r.cleared)&&r.cleared>=0);
     byGroup.set(series,r);groups.set(key,byGroup);
-    const paired=pairs.get(unit)||new Map(),route=[r.seed,r.pathLength,r.turns].join('/');
-    if(paired.has(series))assert.equal(paired.get(series),route,'同组种子或路线不匹配');
-    paired.set(series,route);pairs.set(unit,paired);
+    // 战场决定地貌。不同战场配对同一颗种子，同一战场的各打法和档案还要核对路线。
+    const paired=pairs.get(unit)||new Map(),route=[r.pathLength,r.turns].join('/');
+    const entry=paired.get(series)||{seed:r.seed,routes:new Map()};
+    assert.equal(entry.seed,r.seed,'同组种子不匹配');
+    if(entry.routes.has(r.field))assert.equal(entry.routes.get(r.field),route,'同战场路线不匹配');
+    entry.routes.set(r.field,route);
+    paired.set(series,entry);pairs.set(unit,paired);
   }
   assert.ok(groups.size,'没有可汇总的战报');
   const result=[];

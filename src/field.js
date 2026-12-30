@@ -93,34 +93,54 @@
     }
     return result;
   }
-  function validConstraints(path) {
-    if(path.length<35||path.length>43||!connected(path)||!border(path[0])||!border(path.at(-1)))return false;
+  function validConstraints(path,layout={}) {
+    const {min=35,max=43,turns:minTurns=10,maxTurns=Infinity,minBlocks=1,maxBlocks=Infinity}=layout;
+    if(path.length<min||path.length>max||!connected(path)||!border(path[0])||!border(path.at(-1)))return false;
     const stats=mapStats(path),{edge,gold,turns,b22,b23}=stats;
-    return turns>=10&&edge.length>=32&&edge.length<=49&&gold.length>=12&&gold.length<=24&&
-      b22>=3&&b23>=1&&openingPairs(path,stats).length>0;
+    return turns>=minTurns&&turns<=maxTurns&&edge.length>=32&&edge.length<=49&&gold.length>=12&&gold.length<=24&&
+      b22>=3&&b23>=minBlocks&&b23<=maxBlocks&&openingPairs(path,stats).length>0;
   }
-  // 有界搜索，允许贴边绕行，禁止自交、捷径和死循环。保底路线也遵守同一套约束。
-  const fallback=[50,51,61,71,72,82,83,84,85,75,65,66,56,57,58,48,38,39,29,19,18,17,7,6,5,15,14,24,34,44,43,42,32,22,21,20,10,0,1,2];
-  function route(random) {
-    for(let attempt=0;attempt<16;attempt++){
+  // 三地共用单线、黄金格与开局连位约束。搜索失败时按战场翻转保底图。
+  const landscapes={
+    官渡:{min:40,max:43,turns:15,
+      fallback:[8,18,28,27,26,16,6,5,4,3,13,12,11,10,20,30,40,41,51,52,62,72,73,74,84,85,86,87,77,67,66,65,55,45,46,47,48,58,59,69,79]},
+    八卦阵:{min:35,max:41,turns:10,minBlocks:19,
+      fallback:[81,71,70,60,50,51,52,62,63,64,54,55,56,57,67,68,69,59,49,48,38,28,29,19,9,8,7,6,5,4,3,2,12,22,32,31,30,20,10]},
+    虎牢关:{min:35,max:38,turns:10,maxTurns:14,maxBlocks:20,
+      fallback:[81,71,61,62,63,64,65,66,67,68,58,59,49,39,29,28,18,8,7,6,5,4,3,2,1,0,10,20,21,22,23,24,34,44,43,42,41,40]}
+  };
+  // 每次换一个腹地留白。阵心至少有 3×3 整片可拼，山石也要避开。
+  function interior(road) {
+    for(let y=2;y<=4;y++)for(let x=2;x<=5;x++){
+      const cells=[0,1,2,10,11,12,20,21,22].map(d=>cell(x,y)+d);
+      if(cells.every(i=>!road.has(i)))return cells;
+    }
+    return [];
+  }
+  function route(random,field=pick(Object.keys(landscapes),random)) {
+    const layout=landscapes[field],maxTurns=layout.maxTurns??Infinity,fort=field==='虎牢关',array=field==='八卦阵';
+    for(let attempt=0;attempt<24;attempt++){
       const vertical=random()<.5,side=random()<.5;
       const start=vertical?cell(1+Math.floor(random()*(COLS-2)),side?0:ROWS-1):
         cell(side?0:COLS-1,1+Math.floor(random()*(ROWS-2)));
       const head=near[start].find(i=>!border(i));
       const path=[start,head],seen=new Set(path);
-      const target=35+Math.floor(random()*8);
+      const target=layout.min+Math.floor(random()*(layout.max-layout.min));
+      const x=2+Math.floor(random()*4),y=2+Math.floor(random()*3);
+      const reserved=i=>array&&col(i)>=x&&col(i)<x+3&&row(i)>=y&&row(i)<y+3;
       let steps=550;
       function walk(turns) {
-        if(--steps<0)return false;
+        if(--steps<0||turns>maxTurns)return false;
         const i=path.at(-1),prev=path.at(-2);
-        if(path.length>=target&&turns>=10&&border(i)&&
-          Math.abs(row(start)-row(i))+Math.abs(col(start)-col(i))>=5&&validConstraints(path))return true;
-        if(path.length>=43)return false;
+        if(path.length>=target&&turns>=layout.turns&&border(i)&&
+          Math.abs(row(start)-row(i))+Math.abs(col(start)-col(i))>=5&&validConstraints(path,layout))return true;
+        if(path.length>=layout.max)return false;
         const choices=shuffle([...near[i]],random);
         if(path.length>=target-2)choices.sort((a,b)=>Number(border(b))-Number(border(a)));
+        else if(fort&&random()<.55)choices.sort((a,b)=>Number(b-i===i-prev)-Number(a-i===i-prev));
         for(const j of choices) {
           if(steps<=0)break;
-          if(seen.has(j)||near[j].some(k=>k!==i&&seen.has(k)))continue;
+          if(reserved(j)||seen.has(j)||near[j].some(k=>k!==i&&seen.has(k)))continue;
           seen.add(j);path.push(j);
           if(walk(turns+Number(j-i!==i-prev)))return true;
           seen.delete(j);path.pop();
@@ -130,12 +150,21 @@
       if(walk(0))return path;
     }
     const flipX=random()<.5,flipY=random()<.5;
-    const path=fallback.map(i=>cell(flipX?COLS-1-col(i):col(i),flipY?ROWS-1-row(i):row(i)));
+    const path=layout.fallback.map(i=>cell(flipX?COLS-1-col(i):col(i),flipY?ROWS-1-row(i):row(i)));
     return random()<.5?path.reverse():path;
   }
   const forward=i=>near[i].filter(j=>j>i);
-  function newMap(random) {
-    const path=route(random),stats=mapStats(path),{edge,road}=stats,open=Array(FIELD).fill(false);
+  // 首战脚本以旧版种子的盘面和开牌前的随机数为起点，之后照常发牌、换牌。
+  const firstBattle={seed:392508,field:'虎牢关',drawRng:3133487841,starts:[15,16,52,44,81,65],
+    path:[69,68,58,48,49,39,29,19,9,8,7,17,27,37,36,35,45,55,54,64,63,62,72,71,70,60,50,40,41,42,43,33,23,24,14,4,3,2,1,0]};
+  function newMap(random,field=pick(Object.keys(landscapes),random),training=false) {
+    const open=Array(FIELD).fill(false);
+    if(training){
+      const {starts,path}=firstBattle;
+      starts.forEach(i=>open[i]=true);
+      return {field,path:path.slice(),open,starts:starts.slice()};
+    }
+    const path=route(random,field),stats=mapStats(path),{edge,road}=stats;
     const starts=pick(openingPairs(path,stats),random).slice();
     const available=i=>!starts.includes(i)&&!near[i].some(j=>starts.includes(j));
     const first=shuffle(edge.filter(i=>near[i].some(j=>road.has(j)&&path.indexOf(j)<path.length*.58)),random);
@@ -145,11 +174,11 @@
       if(available(i))starts.push(i);
     }
     starts.forEach(i=>open[i]=true);
-    return {path,open,starts};
+    return {field,path,open,starts};
   }
 
   const field={STASH,SHADOW,COLS,ROWS,FIELD,PACK,BENCH,SIZE,STEP,VERSION,LIFE,TOOL,MAX_STAR,row,col,cell,point,near,forward,
-    dist2,adjacent,has,pick,clone,shuffle,stepRandom,pathAt,connected,mapStats,validConstraints,route,newMap};
+    dist2,adjacent,has,pick,clone,shuffle,stepRandom,pathAt,connected,mapStats,validConstraints,route,interior,firstBattle,newMap};
   if(typeof module!=='undefined'&&module.exports)module.exports=field;
   else root.Changban=field;
 })(globalThis);

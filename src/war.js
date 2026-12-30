@@ -27,11 +27,11 @@
   function placeStele(s){
     // 独立的种子流。首战的固定地图专注教学，不额外出现古碑。
     const rng={v:Math.imul(s.seed^0x91a22adc,0x9e3779b1)>>>0},random=()=>stepRandom(rng,'v');
-    if(s.seed===392508||random()>=steleChance)return;
+    if(s.seed===C.firstBattle.seed||random()>=steleChance)return;
     const {gold,road}=mapStats(s.path);
     const options=[];
     for(const i of gold){
-      if(s.open[i]||s.ground[i]||near[i].some(j=>s.open[j]))continue;
+      if(s.open[i]||s.ground[i]||near[i].some(j=>s.open[j]||s.ground[j]==='camp'))continue;
       const land=near[i].filter(j=>!road.has(j)&&s.ground[j]!=='rock');
       const before=land.filter(j=>j<i).length,after=land.length-before;
       const letters=[];

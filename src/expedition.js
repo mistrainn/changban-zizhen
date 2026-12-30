@@ -1,4 +1,4 @@
-/* 开局规则与战场加成。分开抽牌、出兵、会心三套随机数；纯净局沿用旧版的每一次抽取。 */
+/* 开局规则与战场加成。分开抽牌、出兵、会心三套随机数；纯净局沿用基础局的每一次抽取。 */
 (function(root){
   'use strict';
   const common=typeof module!=='undefined'&&module.exports;
@@ -28,13 +28,15 @@
       crit:r&&!r.pure?C.critAt(r.points):{rate:0,mult:1,points:0},
       get tactic(){return tacticFor(s.field,r?.fieldLevel||1,powers.edict);}};
   }
-  // 地形使用独立随机流，在既有开局和四种基础地形之外加格。险道避开黄金格和开局枢纽。
+  // 地形使用独立随机流，在战场专属地形之外加格。险道避开黄金格和开局枢纽。
   function extraTerrain(s){
     const {land,gold,edge}=C.mapStats(s.path);
     const rng={v:s.seed^0x62f15538},random=()=>stepRandom(rng,'v');
     const free=i=>!s.open[i]&&!s.ground[i];
     if(s.run.trials.includes('rock')){
-      const safe=land.filter(i=>free(i)&&!gold.includes(i)&&!C.near[i].some(j=>s.slots[j]?.stele));
+      const center=s.field==='八卦阵'?C.interior(new Set(s.path)):[];
+      const safe=land.filter(i=>free(i)&&!gold.includes(i)&&!center.includes(i)&&
+        !C.near[i].some(j=>s.slots[j]?.stele||['camp','inkwell'].includes(s.ground[j])||s.open[j]&&C.near[j].some(k=>s.open[k])));
       const away=safe.filter(i=>!C.near[i].some(j=>s.open[j]));
       const pool=away.length?away:safe;
       const far=pool.filter(i=>!edge.includes(i));

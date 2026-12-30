@@ -93,7 +93,7 @@
         return `<article class="rank-row ${p.plan.field===id?'chosen':''}">
           <span class="field-tile ${fieldIcon[id]}">${icon(fieldIcon[id])}</span>
           <div class="rank-body"><h3>${id} <small>${d.name} · ${d.cd} 秒</small></h3>
-          <p>${d.passive}${d.effect}</p><div class="rank-note">${stars(lv)} ${lv?lv+' 级':'解锁后可自选'}</div></div>
+          <p>${d.terrain}</p><p>${d.passive}${d.effect}</p><div class="rank-note">${stars(lv)} ${lv?lv+' 级':'解锁后可自选'}</div></div>
           <div class="rank-actions">${lv?pickBtn(p,'field',id):''}${buyBtn(p,'fields',id)}</div></article>`;
       }).join('')}</div>`;
   }
@@ -132,7 +132,7 @@
     const open=key=>`<button data-h="section" data-id="${key}" aria-pressed="${section===key}">${C.titles[key]} <small>${count(book[key])}/${C.volumes[key].length}</small></button>`;
     const seen=C.seenGlyphs(p,s);
     const known=n=>!!book.heroes[n]||extra?.heroes.includes(n);
-    const clues={heroes:'见过的字会留下半名线索。按顺序横排或竖排成将，结算后入谱。',bonds:'找出另一位有渊源的名将，同时出战点亮羁绊。',awake:'双七星或三星共享字可觉醒。五级李煜只需二星共享字。',bosses:'击破敌将才能入谱，虎贲驱退不计击破。'};
+    const clues={heroes:'见过的字会留下半名线索。按顺序横排或竖排成将，结算后入谱。',bonds:'找出另一位有渊源的名将，同时出战点亮羁绊。',awake:'双七星或三星共享字可觉醒。五级李煜只需二星，墨池再降一星。',bosses:'击破敌将才能入谱，虎贲驱退不计击破。'};
     function trace(n,i){
       if(section==='heroes'){
         const hint=C.clue(n,seen);
