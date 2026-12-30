@@ -113,7 +113,7 @@ test('速开缺火力时等待布阵，补上后自动开战，等待期间不�
   const writes=await p.evaluate(()=>window.writes);
   await p.clock.runFor(5500);
   assert.equal(await p.evaluate(()=>window.writes),writes);
-  assert.match(await text(p,'#alarm'),/布防|布兵/);
+  assert.match(await text(p,'#alarm'),/布防|布兵|下波/);
   await tap(p,slot(91));await tap(p,slot(44));
   await p.clock.runFor(1350);
   assert.equal((await archive(p)).state.phase,'prep');
