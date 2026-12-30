@@ -68,6 +68,7 @@ function fakeTower(k, style, color, x, y) {
 }
 function build(field) {
   stop();
+  scene?.destroy();
   game = new Game(572291, () => {});
   // 演示镜头与牌位固定，不随正式局的战场选路变化。
   const path = [

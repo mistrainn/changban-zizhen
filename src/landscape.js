@@ -1,6 +1,7 @@
 /* 案头宣纸沙盘 · 金石笔墨。棋盘底图只在开局与缩放时画一次，战时天气每帧极轻。
-   纯 Canvas 2D 程序化绘制，零贴图；只用自带的定值随机序列，不触碰游戏随机数。 */
+   纯 Canvas 2D 动态绘制，静态底图可选；只用自带的定值随机序列，不触碰游戏随机数。 */
 import { COLS, ROWS, point } from './field.js';
+import { getArt } from './art.js';
 
 const P = 96,
   W = COLS * P,
@@ -86,6 +87,12 @@ function circle(c, x, y, r, fill, stroke, width) {
     c.strokeStyle = stroke;
     c.stroke();
   }
+}
+function artStamp(c, name, size) {
+  const image = getArt(name);
+  if (!image) return false;
+  c.drawImage(image, -size / 2, -size / 2, size, size);
+  return true;
 }
 function rr(c, x, y, w, h, r, fill, stroke, width) {
   c.beginPath();
@@ -523,7 +530,12 @@ function patHulao(x, path, at, rnd) {
       span = 17 + rnd() * 17;
     x.beginPath();
     x.moveTo(mx - nx * span, my - ny * span);
-    x.quadraticCurveTo(mx + ux * (rnd() - 0.5) * 10, my + uy * (rnd() - 0.5) * 10, mx + nx * span, my + ny * span);
+    x.quadraticCurveTo(
+      mx + ux * (rnd() - 0.5) * 10,
+      my + uy * (rnd() - 0.5) * 10,
+      mx + nx * span,
+      my + ny * span
+    );
     x.strokeStyle = 'rgba(30,39,38,.34)';
     x.lineWidth = 1.2 + rnd() * 1.2;
     x.stroke();
@@ -643,6 +655,19 @@ function road(c, path, at, T, rnd) {
   trace(x, path, at, -1.5, -1.5);
   x.stroke();
   x.globalCompositeOperation = 'source-atop';
+  const roadTexture = getArt('road');
+  if (roadTexture) {
+    const pattern = x.createPattern(roadTexture, 'repeat');
+    if (pattern) {
+      x.save();
+      x.globalAlpha = 0.16;
+      x.strokeStyle = pattern;
+      x.lineWidth = RW * 0.9;
+      trace(x, path, at);
+      x.stroke();
+      x.restore();
+    }
+  }
   PAT[T.key](x, path, at, rnd, T);
   x.globalCompositeOperation = 'source-over';
   c.drawImage(L.cv, 0, 0, W, H);
@@ -666,7 +691,12 @@ function road(c, path, at, T, rnd) {
       span = 10 + rnd() * 16;
     c.beginPath();
     c.moveTo(mx - dx * (span / len), my - dy * (span / len));
-    c.quadraticCurveTo(mx + (rnd() - 0.5) * 5, my + (rnd() - 0.5) * 5, mx + dx * (span / len), my + dy * (span / len));
+    c.quadraticCurveTo(
+      mx + (rnd() - 0.5) * 5,
+      my + (rnd() - 0.5) * 5,
+      mx + dx * (span / len),
+      my + dy * (span / len)
+    );
     c.strokeStyle = T.bank;
     c.globalAlpha = 0.18 + rnd() * 0.13;
     c.lineWidth = 0.7 + rnd() * 1.2;
@@ -824,6 +854,10 @@ function gateway(c, fort) {
   c.save();
   c.lineCap = 'round';
   c.lineJoin = 'round';
+  if (artStamp(c, 'road-gate', fort ? 118 : 106)) {
+    c.restore();
+    return;
+  }
   // 路面石阶与影
   rr(c, -36, -24, 72, 48, 6, 'rgba(36,34,30,.32)');
   for (const y of [-14, 0, 14]) {
@@ -922,6 +956,10 @@ function hay(c) {
   c.save();
   c.lineCap = 'round';
   c.lineJoin = 'round';
+  if (artStamp(c, 'road-oil', 112)) {
+    c.restore();
+    return;
+  }
   // 黑亮焦油面与琥珀反光
   c.beginPath();
   c.ellipse(0, 4, 34, 24, -0.15, 0, tau);
@@ -1202,9 +1240,27 @@ function boardArt(c, g) {
   c.clearRect(0, 0, W, H);
   c.lineCap = 'round';
   c.lineJoin = 'round';
-  paperBase(c, T, rnd);
-  paperDress(c, T, rnd);
-  landscape(c, T, rnd);
+  const background = getArt(T.key);
+  if (background) {
+    c.drawImage(background, 0, 0, W, H);
+    // 轻覆一层本项目的纸色，压低生成图的高光，给字牌和路线留出对比度。
+    c.fillStyle = T.key === 'guandu' ? 'rgba(232,219,184,.08)' : 'rgba(232,240,224,.06)';
+    c.fillRect(0, 0, W, H);
+    const paperTexture = getArt('paper');
+    if (paperTexture) {
+      const pattern = c.createPattern(paperTexture, 'repeat');
+      if (pattern) {
+        c.globalAlpha = 0.08;
+        c.fillStyle = pattern;
+        c.fillRect(0, 0, W, H);
+        c.globalAlpha = 1;
+      }
+    }
+  } else {
+    paperBase(c, T, rnd);
+    paperDress(c, T, rnd);
+    landscape(c, T, rnd);
+  }
   ruling(c, T);
   road(c, path, at, T, rnd);
   roadShoulders(c, g, path, at, T, rnd);

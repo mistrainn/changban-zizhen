@@ -2,6 +2,8 @@
  * 单位像素，一格 96；每个函数独立 save/restore，继承传入 globalAlpha 只做相对衰减。
  * 颜色参数请用色板十六进制。 */
 
+import { getArt } from './art.js';
+
 var INK = '#1d2824',
   PAPER = '#e8dbb8',
   CINNABAR = '#b43322',
@@ -40,6 +42,45 @@ function h(s, k) {
 } // 种子伪随机，代替 Math.random
 function clamp(u) {
   return u < 0 ? 0 : u > 1 ? 1 : u;
+}
+
+var VFX_SIZE = 256,
+  artTintCache = new WeakMap();
+function stampArt(c, image, x, y, size, color, alpha, angle) {
+  var doc = c.canvas && c.canvas.ownerDocument,
+    source = image.currentSrc || image.src,
+    tints,
+    tinted,
+    q;
+  if (!doc || !doc.createElement) return false;
+  tints = artTintCache.get(doc);
+  if (!tints) {
+    tints = new Map();
+    artTintCache.set(doc, tints);
+  }
+  tinted = tints.get(source + '|' + color);
+  if (!tinted) {
+    tinted = doc.createElement('canvas');
+    tinted.width = tinted.height = VFX_SIZE;
+    q = tinted.getContext('2d');
+    if (!q) return false;
+    q.drawImage(image, 0, 0, VFX_SIZE, VFX_SIZE);
+    q.globalCompositeOperation = 'source-in';
+    q.fillStyle = color;
+    q.fillRect(0, 0, VFX_SIZE, VFX_SIZE);
+    tints.set(source + '|' + color, tinted);
+  }
+  c.save();
+  c.globalAlpha *= alpha;
+  c.translate(x, y);
+  if (angle) c.rotate(angle);
+  c.drawImage(tinted, -size / 2, -size / 2, size, size);
+  c.restore();
+  return true;
+}
+function stamp(c, name, x, y, size, color, alpha = 1, angle = 0) {
+  const image = getArt(name);
+  return !!image && stampArt(c, image, x, y, size, color, alpha, angle);
 }
 
 // 折线 P=[x,y,t] 按半宽函数 hw(t) 沿法线偏移，返回左右两缘
@@ -176,6 +217,7 @@ function ring(c, x, y, r, width, color) {
     P,
     E,
     w = Math.max(1, width);
+  if (r >= 18 && stamp(c, 'ring', x, y, r * 2.15, color, Math.min(1, A * 1.15))) return;
   c.save();
   c.lineCap = 'round';
   c.fillStyle = color;
@@ -199,6 +241,10 @@ function ring(c, x, y, r, width, color) {
     c.stroke();
   }
   c.restore();
+}
+
+function slash(c, r, color, u) {
+  return stamp(c, 'pierce', 0, 0, r * 2.15, color, 0.72 + 0.28 * clamp(u));
 }
 
 // 3 粒子：已平移到位，u∈[0,1]，p={kind,r,color,vx,vy,seed}
@@ -297,6 +343,10 @@ function stain(c, kind, seed, u) {
   c.save();
   c.globalCompositeOperation = 'multiply';
   c.lineCap = c.lineJoin = 'round';
+  if (kind === 'scorch' && stamp(c, 'splash', 0, 0, S * 1.55, BROWN, 0.48 * (1 - u * u))) {
+    c.restore();
+    return;
+  }
   if (kind === 'crack') {
     // 龟裂：放射主裂 + 横向裂纹
     c.strokeStyle = INK;
@@ -553,4 +603,4 @@ function inscription(c, text, seal, color, u, quiet) {
   c.restore();
 }
 
-export { brush, ring, particle, stain, glyph, inscription };
+export { brush, ring, slash, stamp, particle, stain, glyph, inscription };

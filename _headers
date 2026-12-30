@@ -7,3 +7,6 @@
 
 /src/*.js
   Cache-Control: public, max-age=0, must-revalidate
+
+/assets/art/*.webp
+  Cache-Control: public, max-age=0, must-revalidate

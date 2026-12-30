@@ -1,6 +1,7 @@
 /* 字阵显示层。地图只在开局和缩放时绘制，战斗坐标始终以格为单位。 */
 import * as ink from './ink.js';
 import * as plaque from './plaque.js';
+import { onArtReady, STATIC_ART } from './art.js';
 import { COLS, ROWS, FIELD, point, pathAt, dist2, row } from './field.js';
 import { boardArt, drawWeather } from './landscape.js';
 import { drawEnemy, drawRemains, drawWarnings } from './pieces.js';
@@ -170,6 +171,10 @@ class Scene {
     this.aim = el('aim').getContext('2d');
     this.fg = el('battle').getContext('2d');
     this._reduced = reduced ?? doc.defaultView.matchMedia('(prefers-reduced-motion:reduce)').matches;
+    this._stopArtReady = onArtReady((name) => {
+      const field = { 官渡: 'guandu', 八卦阵: 'bagua', 虎牢关: 'hulao' }[this.game?.s.field];
+      if (this.game && (name === field || STATIC_ART.includes(name))) boardArt(this.map, this.game);
+    });
     this.shake = 0;
     this.reset(game);
   }
@@ -213,6 +218,10 @@ class Scene {
     boardArt(this.map, this.game);
     this.preview(this.range);
     this.draw(0);
+  }
+  destroy() {
+    this._stopArtReady?.();
+    this._stopArtReady = null;
   }
   preview(input, plan = this.game) {
     this.range = input;
@@ -592,7 +601,7 @@ class Scene {
     } else if (ev === 'heal') {
       this.add('ring', xy(p.m), 0.6, { color: green, span: P * 2 });
     } else if (ev === 'warning') {
-      this.add('ring', xy(p.boss), 0.55, { color: vermilion, span: P });
+      this.add('warning', xy(p.boss), 0.55, { color: vermilion, span: P });
     } else if (ev === 'bossSkill') {
       const b = p.boss,
         pt = xy(b);
@@ -826,18 +835,19 @@ class Scene {
       const r = special ? 70 : 46;
       c.translate(len, 0);
       c.rotate(q * 2.2 - 1.1);
-      ink.brush(
-        c,
-        [
-          { x: -r * 0.44, y: -r },
-          { x: r * 0.18, y: -r * 0.55 },
-          { x: r * 0.46, y: 0 },
-          { x: r * 0.18, y: r * 0.55 },
-          { x: -r * 0.4, y: r },
-        ],
-        special ? 22 : 14,
-        color
-      );
+      if (!ink.slash(c, r, color, q))
+        ink.brush(
+          c,
+          [
+            { x: -r * 0.44, y: -r },
+            { x: r * 0.18, y: -r * 0.55 },
+            { x: r * 0.46, y: 0 },
+            { x: r * 0.18, y: r * 0.55 },
+            { x: -r * 0.4, y: r },
+          ],
+          special ? 22 : 14,
+          color
+        );
     } else if (f.type === 'arrow') {
       ink.brush(
         c,
@@ -978,6 +988,8 @@ class Scene {
         const k = r * 1.9 - i / f.pts.length;
         if (k < 0 || k > 1) continue;
         const h = 42 * Math.sin(k * Math.PI);
+        if (ink.stamp(c, 'flame', p.x, p.y + 8, 116 * Math.max(0.55, Math.sin(k * Math.PI)), vermilion, 0.72))
+          continue;
         c.save();
         c.translate(p.x, p.y + 14);
         c.beginPath();
@@ -1045,7 +1057,12 @@ class Scene {
         black,
         'Georgia'
       );
-    else if (f.type === 'ring') ink.ring(c, x, y, 6 + f.span * (1 - (1 - r) ** 2), 8 * (1 - r) + 1, f.color);
+    else if (f.type === 'warning') {
+      const radius = 6 + f.span * (1 - (1 - r) ** 2);
+      if (!ink.stamp(c, 'warning', x, y, radius * 2.15, f.color, 1 - r * 0.7, r * 0.25))
+        ink.ring(c, x, y, radius, 8 * (1 - r) + 1, f.color);
+    } else if (f.type === 'ring')
+      ink.ring(c, x, y, 6 + f.span * (1 - (1 - r) ** 2), 8 * (1 - r) + 1, f.color);
     else if (f.type === 'sunArrow') {
       const head = f.pose,
         trail = [];
@@ -1085,6 +1102,10 @@ class Scene {
             y: a.y + ((b.y - a.y) * j) / 5 + (j % 2 ? -9 : 9),
           });
         points.push(b);
+        if (ink.stamp(c, 'lightning', b.x, b.y - 78, 176, i === n - 1 ? gold : purple, 0.82)) {
+          circle(c, b.x, b.y, 10 + age * 9, null, purple, 4);
+          continue;
+        }
         ink.brush(c, points, 12 + i * 0.75, i === n - 1 ? gold : purple);
         circle(c, b.x, b.y, 10 + age * 9, null, purple, 4);
       }

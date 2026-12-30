@@ -290,7 +290,7 @@ function inkShieldman(c, r, face, k, armor) {
   c.fillStyle = INK;
   c.fill();
   c.save();
-  c.scale(.88, .9);
+  c.scale(0.88, 0.9);
   c.translate(r * 0.02, r * 0.01);
   c.fillStyle = face;
   c.fill();

@@ -1,0 +1,67 @@
+/* 静态美术资源。资源加载失败时由绘制模块继续使用程序化后备方案。 */
+const FIELD_ART = Object.freeze({
+  guandu: 'assets/art/field-guandu.webp',
+  bagua: 'assets/art/field-bagua.webp',
+  hulao: 'assets/art/field-hulao.webp',
+});
+const TEXTURE_ART = Object.freeze({
+  jade: 'assets/art/tex-jade.webp',
+  paper: 'assets/art/tex-paper.webp',
+  road: 'assets/art/tex-road.webp',
+});
+const LANDMARK_ART = Object.freeze({
+  'road-gate': 'assets/art/road-gate.webp',
+  'road-oil': 'assets/art/road-oil.webp',
+});
+const VFX_ART = Object.freeze({
+  ring: 'assets/art/vfx-ring.webp',
+  slash: 'assets/art/vfx-slash.webp',
+  splash: 'assets/art/vfx-splash.webp',
+  pierce: 'assets/art/vfx-pierce.webp',
+  lightning: 'assets/art/vfx-lightning.webp',
+  flame: 'assets/art/vfx-flame.webp',
+  warning: 'assets/art/vfx-warning.webp',
+});
+const STATIC_ART = Object.freeze(['paper', 'road', 'road-gate', 'road-oil']);
+
+const cache = new Map();
+const readyListeners = new Set();
+
+function notifyReady(name) {
+  for (const listener of readyListeners) listener(name);
+}
+
+function getArt(name) {
+  const src = FIELD_ART[name] || TEXTURE_ART[name] || LANDMARK_ART[name] || VFX_ART[name];
+  if (typeof Image === 'undefined' || !src) return null;
+  let entry = cache.get(src);
+  if (!entry) {
+    const image = new Image();
+    entry = { image, ready: false };
+    image.decoding = 'async';
+    image.onload = () => {
+      entry.ready = true;
+      notifyReady(name);
+    };
+    image.onerror = () => {
+      entry.ready = false;
+    };
+    image.src = src;
+    cache.set(src, entry);
+  }
+  return entry.ready ? entry.image : null;
+}
+
+function onArtReady(listener) {
+  if (typeof Image === 'undefined') return () => {};
+  readyListeners.add(listener);
+  return () => readyListeners.delete(listener);
+}
+
+function preloadArt(names = [...Object.keys(VFX_ART), ...STATIC_ART]) {
+  for (const name of names) getArt(name);
+}
+
+preloadArt();
+
+export { FIELD_ART, TEXTURE_ART, LANDMARK_ART, VFX_ART, STATIC_ART, getArt, onArtReady, preloadArt };
