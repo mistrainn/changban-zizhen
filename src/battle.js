@@ -58,6 +58,10 @@
         dps:stronger?dps:prev.dps,trueFire:stronger?trueFire:prev.trueFire};
       return !prev;
     }
+    // 每跳以受击者的位置为准，离开火油段或传火时不继承上一格的加成。
+    firePower(m){
+      return C.landforms[C.landformAt(this.s,m)]?.fire||1;
+    }
     spread(m,death=false){
       const f=m.flame;
       if(!f)return;
@@ -66,14 +70,14 @@
       for(const v of friends)if(!v.flame&&this.ignite(v,f.left,f.dps,f.trueFire))passed.push(v);
       if(passed.length)tally(this.s,'杜牧').feat+=passed.length;
       if(death||passed.length)this.emit('spread',{m,death,targets:passed});
-      if(death)for(const v of friends)this.damageMob(v,f.dps*(f.trueFire?2:1),null,f.trueFire,1,false,'杜牧');
+      if(death)for(const v of friends)this.damageMob(v,f.dps*(f.trueFire?2:1),null,f.trueFire,this.firePower(v),false,'杜牧');
     }
     flames(m,dt){
       const f=m.flame;
       if(!f)return;
       const step=Math.min(dt,f.left);
       f.left=Math.max(0,f.left-step);f.tick-=step;
-      this.damageMob(m,f.dps*step,null,f.trueFire,1,false,'杜牧');
+      this.damageMob(m,f.dps*step,null,f.trueFire,this.firePower(m),false,'杜牧');
       if(!alive(m))return;
       if(f.left<1e-8)delete m.flame;
       else if(f.tick<1e-8){f.tick+=1;this.spread(m);}
@@ -106,6 +110,7 @@
       if(m.aura==='ward')amount*=.7;
       // 兼容旧档中尚未结束的伏击区域。
       if(this.s.zones.some(z=>z.style==='ambush'&&inside(m,z,z.r)))amount*=1.25;
+      amount*=C.landforms[C.landformAt(this.s,m)]?.damage||1;
       if(shieldMult>1&&m.shield)amount+=Math.min(amount*(shieldMult-1),m.shield*(1-1/shieldMult));
       if(execute)amount=m.hp+m.shield;
       return this.applyDamage(m,amount,t,bonus,t?.k||owner||'战法',crit,execute);
@@ -114,6 +119,7 @@
       if(!alive(m))return false;
       // 战法在持久战中逐渐衰减。名将的破敌与天罚按各自固定比例扣除。
       if(owner==='战法')amount*=(m.aura==='ward'?.7:1)*(1-.5*C.veteran(this.s.wave));
+      amount*=C.landforms[C.landformAt(this.s,m)]?.damage||1;
       return this.applyDamage(m,amount,null,1,owner);
     }
     applyDamage(m,amount,t=null,bonus=1,owner='',crit=false,execute=false){

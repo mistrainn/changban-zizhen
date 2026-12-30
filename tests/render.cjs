@@ -217,3 +217,45 @@ console.log('通过 · 兵棋纵深与同排敌将、击飞单次绘制、抛射
   }
 }
 console.log('通过 · 沙盘 0°~22° 透视逆投影命中精度');
+
+// 题字按真实帧时间收束，倍速和精简模式不缩短时长。连营与首次觉醒同帧用一枚合印。
+for(const quiet of [false,true])for(const rate of [1,2,3]){
+  const game=new C.Game(9),s=game.s;
+  s.slots.fill(null);s.ground.fill('');
+  const put=(i,k,lv=1)=>s.slots[i]=C.token(k,++s.id,lv);
+  for(const [i,k,lv] of [[13,'张'],[23,'飞'],[22,'岳',3],[32,'云'],[31,'赵']])put(i,k,lv);
+  game.rebuild();
+  const scene=new C.Scene(game,quiet);
+  scene.tempo=rate;
+  const check=(title,seal)=>{
+    const before=JSON.stringify(s);
+    const tags=()=>scene.fx.filter(f=>f.type==='inscription');
+    assert.equal(tags().length,1);
+    assert.equal(tags()[0].text,title);assert.equal(tags()[0].seal,seal);
+    assert.equal(tags()[0].d,.5);
+    scene.draw(.2);scene.draw(.29);assert.equal(tags().length,1);
+    scene.draw(.011);assert.equal(tags().length,0);
+    scene.draw(.6);
+    assert.equal(JSON.stringify(s),before);
+    assert.ok(ctxs.every(c=>c.depth()===0));
+    if(quiet)assert.equal(scene.particles.length,0);
+  };
+  const group=game.groups[0],awakened=game.towers.filter(t=>t.awake);
+  scene.event('formation',{group:group.slice(0,3),awakened:[],newBonds:[]});
+  check('三将连营','合');
+  scene.event('formation',{group,awakened,newBonds:[],firstAwakening:true});
+  check('四将连营','觉醒');
+  scene.event('formation',{awakened,newBonds:[],firstAwakening:true});
+  check('觉醒','初');
+  scene.event('formation',{awakened,newBonds:[],firstAwakening:false});
+  assert.ok(!scene.fx.some(f=>f.type==='inscription'));
+  scene.draw(1);
+  game.emit=(ev,p)=>scene.event(ev,p,true);
+  const m=game.spawn(false,'卒',2);
+  game.damageMob(m,0,null,true,1,true);
+  assert.ok(!scene.fx.some(f=>f.type==='inscription'));
+  const boss=game.spawn(true);
+  game.damageMob(boss,0,null,true,1,true);
+  check('斩将','捷');
+}
+console.log('通过 · 三将、四将、觉醒与斩将题字，正常及精简特效在 1/2/3 倍速下均显示半秒');

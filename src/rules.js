@@ -5,7 +5,7 @@
   const C=common?{...require('./field.js'),...require('./units.js'),...require('./camps.js'),...require('./waves.js'),...require('./court.js'),
     ...require('./progress.js'),...require('./expedition.js'),...require('./war.js'),...require('./battle.js')}:root.Changban;
   const {FIELD,SIZE,PACK,STASH,SHADOW,STEP,VERSION,LIFE,TOOL,MAX_STAR,point,forward,dist2,has,pick,shuffle,stepRandom,
-    pathAt,connected,newMap,soldiers,heroes,frontline,glyphs,partners,foes,bosses}=C;
+    pathAt,connected,newMap,soldiers,heroes,frontline,glyphs,partners,foes,bosses,battlefields}=C;
   const kind=k=>k===TOOL?'tool':k===SHADOW?'shadow':has(soldiers,k)?'soldier':has(partners,k)?'glyph':'';
   // 前十批沿用原价，后续平均每批涨 1.7。五张里兵、字、工具的总体比例不随时间变。
   const levelCost=n=>20+2*n+Math.floor(n/5)-Math.floor(Math.max(0,n-10)/2);
@@ -20,8 +20,14 @@
     seed=seed>>>0||1;
     const bag={v:seed},random=()=>stepRandom(bag,'v');
     for(let i=0;i<6;i++)random();
-    const map=newMap(random),{path,open,starts}=map;
-    const battlefield=C.generate(map,random);
+    // 路线与地形单独取随机数。相同种子切换战场不会重抽兵营。
+    const plan=profile?.plan,fixed=!plan?.pure&&has(battlefields,plan?.field)?plan.field:'';
+    const rolled=pick(Object.keys(battlefields),random);
+    const training=seed===C.firstBattle.seed,field=fixed||(training?C.firstBattle.field:rolled);
+    if(training)bag.v=C.firstBattle.drawRng;
+    const terrain={v:Math.imul(seed^0x715be392,0x9e3779b1)},layout=()=>stepRandom(terrain,'v');
+    const map=newMap(layout,field,training&&field===C.firstBattle.field),{path,open,starts}=map;
+    const battlefield=C.generate(map,layout);
     const slots=Array(SIZE).fill(null);
     let id=0;
     const give=(i,k)=>{slots[i]=token(k,++id);};
@@ -80,6 +86,7 @@
     const uint=x=>Number.isSafeInteger(x)&&x>=0;
     const nums=(o,keys)=>o&&keys.every(k=>Number.isFinite(o[k])&&o[k]>=0&&o[k]<1e90);
     if(!['seed','drawRng','enemyRng','id','food','draws','dry','dug','merges','life','kills','defeated','nextId','bossId'].every(k=>uint(s[k])))return false;
+    if(s.awoke!==undefined&&typeof s.awoke!=='boolean')return false;
     if([s.peakCamp,s.peakAwake].some(v=>v!==undefined&&(!uint(v)||v>FIELD*2)))return false;
     if(!s.seed||s.seed>0xffffffff||s.life>LIFE||(s.life===0)!==(s.phase==='ended')||s.bossId>=bosses.length)return false;
     if(!nums(s,['time'])||!connected(s.path)||s.path.length<20)return false;
@@ -89,7 +96,9 @@
     if(!array(s.open,FIELD)||!s.open.every(v=>typeof v==='boolean')||s.path.some(i=>s.open[i]))return false;
     if(!has(C.battlefields,s.field)||typeof s.field!=='string'||!nums(s,['tactic']))return false;
     if(!array(s.ground,FIELD)||!s.ground.every((v,i)=>typeof v==='string'&&(!v||
-      has(C.terrain,v)&&!s.path.includes(i)&&(!s.open[i]||!['rock','chest'].includes(v)))))return false;
+      has(C.terrain,v)&&!s.path.includes(i)&&(!s.open[i]||!['rock','chest','camp'].includes(v)))))return false;
+    if(s.landform!==undefined&&(!array(s.landform,FIELD)||!s.landform.every((v,i)=>typeof v==='string'&&(!v||
+      has(C.landforms,v)&&s.path.includes(i)&&i!==s.path[0]&&i!==s.path.at(-1)))))return false;
     if(!array(s.hexes,FIELD)||!s.hexes.every((h,i)=>h===null||s.open[i]&&h&&typeof h.skill==='string'&&
       has(C.hexDefs,h.skill)&&Number.isFinite(h.left)&&h.left>0&&h.left<=C.hexDefs[h.skill].seconds))return false;
     if(!array(s.slots,SIZE)||!s.clocks||typeof s.clocks!=='object')return false;
@@ -137,7 +146,7 @@
     if(!validate(next))return null;
     if(s.ver===4){
       const rng={v:s.seed};
-      Object.assign(next,C.generate(next,()=>stepRandom(rng,'v')));
+      Object.assign(next,C.generate(next,()=>stepRandom(rng,'v'),next.field,true));
     }
     return next;
   }
@@ -177,8 +186,17 @@
       this.awakeCount=this.towers.filter(t=>t.awake).length;
       this.locked=s.open.filter((v,i)=>!v&&this.onLand(i)).length;
     }
+    // 题字按本局首次触发，独立于只在战斗帧记录的军功峰值。
+    reportFormation(awakened,group,newBonds=[]){
+      const s=this.s,firstAwakening=!!awakened.length&&!s.awoke&&!s.peakAwake;
+      if(firstAwakening)s.awoke=true;
+      this.emit('formation',{newBonds,awakened,group,firstAwakening});
+    }
     refreshField(){
+      const before=this.awakeCount;
       this.rebuild();
+      if(!before&&this.awakeCount&&!this.s.awoke&&!this.s.peakAwake)
+        this.reportFormation(this.towers.filter(t=>t.awake));
       this.emit('fieldChanged',{});
     }
     get telegraph(){
@@ -201,6 +219,7 @@
       return n<10?20:Math.min(price,20+4*(n-9));
     }
     bossDelay(def){return def.cd*this.terms.bossRate;}
+    hubThreshold(i){return C.hubThreshold(this.s,this.terms,i);}
     get active(){return this.s.phase!=='ended';}
     get boss(){return this.s.mobs.find(m=>m.k==='将'&&alive(m));}
     get remaining(){return this.wave.events.length-this.cursor+this.s.mobs.length;}
@@ -225,7 +244,7 @@
         for(const t of this.towers)if(t.hero&&!t.disabled){
           for(const i of [t.left,t.right]){
             const u=s.slots[i];
-            if(t.hubs.includes(i)&&u.lv<this.terms.hubStar)choices.push(u.k,u.k,u.k);
+            if(t.hubs.includes(i)&&u.lv<this.hubThreshold(i))choices.push(u.k,u.k,u.k);
             else for(const name of partners[u.k])if(name!==t.k)choices.push(name.replace(u.k,''));
           }
         }
@@ -279,6 +298,7 @@
         if(s.open[b])return {error:'这个阵位已经开放'};
         // 预览和实际落铲用同一个判定。划过普通地时不消耗筑台次数。
         const dig={type:'dig',a,b};
+        if(s.ground[b]==='camp')dig.extra=C.campNeighbors(s,b);
         if(this.buildsLeft&&!s.ground[b])dig.built=true;
         return dig;
       }
@@ -323,6 +343,10 @@
         if(s.ground[b]==='chest'){
           r.treasure=Math.floor(this.cost/2);s.food+=r.treasure;
           s.tactic=Math.max(0,s.tactic-8);s.ground[b]='';
+        }else if(s.ground[b]==='camp'){
+          for(const n of r.extra)s.open[n]=true;
+          s.dug+=r.extra.length;
+          s.ground[b]='';
         }
       }else{
         s.slots=r.slots;
@@ -350,8 +374,9 @@
       const newBonds=this.buffs.filter(p=>!previous.bonds.includes(p.bond.name));
       const awakened=this.towers.filter(t=>t.awake&&!previous.awake.includes(t.key));
       // 新连成的小队也有自己的反馈，不能总是把特效画在全场最大的一队上。
-      const group=this.groups.find(team=>team.length>1&&team.some(t=>(previous.camps.get(t.key)||1)<team.length));
-      if(group||newBonds.length||awakened.length)this.emit('formation',{newBonds,awakened,group});
+      const group=this.groups.filter(team=>team.length>1&&team.some(t=>(previous.camps.get(t.key)||1)<team.length))
+        .sort((a,b)=>b.length-a.length)[0];
+      if(group||newBonds.length||awakened.length)this.reportFormation(awakened,group,newBonds);
       return r;
     }
     threatened(i){
@@ -397,7 +422,41 @@
       }
       return choices.sort((a,b)=>b.score-a.score||a.j-b.j).map(c=>c.j);
     }
-    // 只为能独立攻击的兵牌推荐空阵位。字牌和辅助兵交给玩家布阵，避免泄露未发现的组合。
+    // 只查空位周围的四个方向。未发现的姓名不进入预览结果，零击破也算出战过。
+    knownHero(k,book={}){
+      return has(book,k)||has(this.s.run?.log?.heroes||{},k);
+    }
+    heroTargets(i,book={}){
+      const {slots,open,hexes}=this.s,u=slots[i],locked=this.telegraph?.cells;
+      if(!this.active||!this.available(i)||!u||u.stele||!has(partners,u.k)||hexes[i])return [];
+      const result=[];
+      for(let j=0;j<FIELD;j++){
+        if(!open[j]||slots[j]||hexes[j]||locked?.includes(j))continue;
+        const names=new Set();
+        let spark=false;
+        for(const n of C.near[j]){
+          if(n===i||!slots[n]||hexes[n]||locked?.includes(n))continue;
+          const k=n<j?slots[n].k+u.k:u.k+slots[n].k;
+          if(!has(heroes,k))continue;
+          if(this.knownHero(k,book))names.add(k);
+          else spark=true;
+        }
+        if(!names.size&&!spark)continue;
+        const item={to:j,names:[...names],spark,score:0};
+        // 只为已知组合评估覆盖和连营，不代玩家拆将或搬入预警格。
+        if(names.size&&!locked?.includes(i)){
+          const move=this.probe(i,j);
+          if(!move.error&&!move.lost.length){
+            for(const t of move.after.byCell[j])if(names.has(t.k)&&!t.disabled){
+              item.score+=1+t.coverage.length+4*(t.camp-1)+8*Number(!!t.awake);
+            }
+          }
+        }
+        result.push(item);
+      }
+      return result.sort((a,b)=>b.score-a.score||a.to-b.to);
+    }
+    // 只为能独立攻击的兵牌推荐空阵位。
     deployTarget(i){
       const {slots,open,hexes}=this.s,def=soldiers[slots[i]?.k];
       if(i<FIELD||!def||def.support||!this.active)return -1;
@@ -533,11 +592,11 @@
       for(const m of s.mobs) {
         if(!alive(m))continue;
         if(m.fireLeft>0){
-          this.damageByLife(m,m.fireRate*Math.min(dt,m.fireLeft));
+          this.damageByLife(m,m.fireRate*Math.min(dt,m.fireLeft)*this.firePower(m));
           m.fireLeft=Math.max(0,m.fireLeft-dt);
         }
         if(m.burn>0){
-          this.damageMob(m,m.burnDps*Math.min(dt,m.burn),null,false,1,false,m.burnOwner||'刀');
+          this.damageMob(m,m.burnDps*Math.min(dt,m.burn),null,false,this.firePower(m),false,m.burnOwner||'刀');
           m.burn=Math.max(0,m.burn-dt);
           if(!m.burn){m.burnDps=0;delete m.burnOwner;}
         }

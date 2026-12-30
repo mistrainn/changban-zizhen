@@ -229,5 +229,42 @@
     c.restore();
   }
 
-  C.ink = { brush: brush, ring: ring, particle: particle, stain: stain, glyph: glyph };
+  // 飞白横批与朱印。与落点错开一格，精简模式只保留静态题字。
+  function inscription(c, text, seal, color, u, quiet) {
+    const width=text.length*56, left=-width/2-18, right=width/2+18;
+    const press=quiet?0:Math.max(0,1-u*5)**3;
+    c.save();
+    c.rotate(quiet?0:-.065);
+    c.scale(1+press*.18,1+press*.32);
+    c.globalAlpha*=quiet?.9:1-press*.55;
+    if(quiet){
+      c.fillStyle=color;c.beginPath();c.roundRect(left-8,-34,width+52,68,8);c.fill();
+    }else{
+      // 锋头与收笔处留出飞白，笔迹固定，逐帧只改变落印尺度。
+      c.fillStyle=color;
+      c.beginPath();c.moveTo(left-24,-28);c.lineTo(left-5,-38);
+      c.quadraticCurveTo(0,-48,right+30,-32);c.lineTo(right+6,-18);
+      c.lineTo(right+32,-12);c.lineTo(right+12,26);
+      c.quadraticCurveTo(3,43,left-20,30);c.lineTo(left-6,21);
+      c.lineTo(left-38,17);c.lineTo(left-15,1);c.closePath();c.fill();
+      brush(c,[{x:left-43,y:24},{x:left-4,y:34},{x:right+40,y:29}],7,color,false);
+      brush(c,[{x:left-20,y:-34},{x:-10,y:-45},{x:right+20,y:-34}],5,color,false);
+      for(let i=0;i<7;i++){
+        const sign=i%2?-1:1;
+        c.beginPath();c.arc(sign*(right+19+26*h(.71,i)),-31+63*h(.43,i),2+4*h(.14,i),0,TAU);c.fill();
+      }
+    }
+    c.textAlign='center';c.textBaseline='middle';
+    c.font='57px Zhen, STKaiti, KaiTi, serif';c.fillStyle='#fff4cf';
+    for(let i=0;i<text.length;i++)c.fillText(text[i],left+28+i*56,quiet?1:i%2?3:0);
+    c.translate(right+4,-4);c.rotate(quiet?0:.12);
+    const height=seal.length*24+8;
+    c.beginPath();c.roundRect(-16,-height/2,32,height,4);c.fillStyle='#ad3423';c.fill();
+    c.lineWidth=2;c.strokeStyle='#f8d497';c.stroke();
+    c.font='23px Zhen, STKaiti, KaiTi, serif';c.fillStyle='#fff0c2';
+    for(let i=0;i<seal.length;i++)c.fillText(seal[i],0,24*i-12*(seal.length-1)+1);
+    c.restore();
+  }
+
+  C.ink = { brush: brush, ring: ring, particle: particle, stain: stain, glyph: glyph, inscription };
 })(window.Changban);

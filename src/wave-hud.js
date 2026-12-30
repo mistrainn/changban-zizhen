@@ -93,7 +93,8 @@
         breathing?Math.ceil(breathLeft)+' 秒后自动迎敌':prep?'':forecast?'敌将将至':s.dispersedAt!==undefined?'援军溃散':'');
       const order=locked.includes(selected)?'点亮格撤离':locked.some(i=>!s.slots[i]?.stele)?'点牌闪避':'古碑被锁';
       text('order',aimed?locked.length?order:'已避开':'');
-      const label=[$('leader').textContent,$('trait').textContent,prep?w.kinds.map(k=>C.foes[k].name).join('、'):'',
+      const label=[$('leader').textContent,$('trait').textContent,$('geoHint').textContent,
+        prep?w.kinds.map(k=>C.foes[k].name).join('、'):'',
         $('eta').textContent,$('order').textContent].filter(Boolean).join('，');
       if(alarm.getAttribute('aria-label')!==label)alarm.setAttribute('aria-label',label);
     }
@@ -143,6 +144,12 @@
       const slow=fight&&rate<speed;
       $('speed').classList.toggle('caution',slow);
       text('tempo',breathLeft>0?(selected>=0||breathBusy?'布阵中':breathLeft.toFixed(1)+' 秒'):slow?rate+'×':'倍速');
+      this.geography(game,startedOnce);
+    }
+    geography(game,startedOnce){
+      const s=game.s,terrain=s.phase==='prep'&&s.wave===1&&s.landform&&!startedOnce;
+      $('alarm').classList.toggle('geography',!!terrain);
+      text('geoHint',terrain?s.field+' · '+game.terms.tactic.hint:'');
     }
   }
   C.WaveHUD=WaveHUD;

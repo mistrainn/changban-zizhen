@@ -3,7 +3,7 @@
   'use strict';
   const common=typeof module!=='undefined'&&module.exports;
   const C=common?require('./rules.js'):root.Changban;
-  const seed=392508;
+  const seed=C.firstBattle.seed;
   // 这张虎牢关的起手有「白」和铲，首次征兵自然抽到「起」，无需改牌或加钱。
   const moves=[
     {from:93,to:65,card:'枪',title:'沿路布兵',aim:'弯道边的空格',why:'兵牌能独自出战，守在弯道能多打几次。'},

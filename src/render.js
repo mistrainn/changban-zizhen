@@ -8,7 +8,7 @@
     李牧:green,李信:gold,李靖:blue,韩信:green,杜牧:vermilion,杜甫:blue,关羽:green,项羽:vermilion};
   const pigment=t=>pigments[t.k]||green;
   const glyphs={白起:'杀',张飞:'吼',李白:'醉',韩信:'伏',张角:'雷'};
-  const messages=new Set(['skillTag','tag','damage','money','critical']);
+  const messages=new Set(['skillTag','tag','damage','money','critical','inscription']);
   const el=id=>document.getElementById(id);
   const P=96, W=COLS*P, H=ROWS*P, tau=2*Math.PI;
   const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
@@ -187,6 +187,11 @@
       else if(this.fx.some(f=>f.type==='glyph'&&(f.text===char||f.t<.3)))return;
       this.add('glyph',p,.72,{text:char,color});
     }
+    inscription(p,text,seal,color,below=p.y<P*1.9){
+      const pad=text.length*28+68;
+      const x=clamp(p.x,pad,W-pad),y=clamp(p.y+(below?1.2:-1.2)*P,.73*P,H-.73*P);
+      this.add('inscription',{x,y},.5,{text,seal,color});
+    }
     lift(t){
       return this.plaques.cells.get(t.left)?.group.lift??(this.game.s.ground[t.left]==='high'&&C.row(t.left)>0?14:0);
     }
@@ -210,7 +215,7 @@
       if(type==='damage'&&this.fx.filter(f=>f.type==='damage').length>=(busy?4:9))return;
       if(!message&&type!=='glyph'&&type!=='join'&&type!=='remains'&&this.fx.length>=(busy?35:68))return;
       if(this.fx.length>=80)this.fx.shift();
-      const duration=type==='remains'?d:message?(busy?d*.74:d):d/Math.sqrt(this.tempo);
+      const duration=type==='remains'||type==='inscription'?d:message?(busy?d*.74:d):d/Math.sqrt(this.tempo);
       this.fx.push({type,...p,d:duration,t:-(props.lag||0),...props});
     }
     event(ev,p,numbers) {
@@ -228,15 +233,20 @@
         }
         for(const t of awakened){
           this.join(t);
-          this.add('pillar',xy(t),.61,{});
+          if(!p.firstAwakening&&group.length<3)this.add('pillar',xy(t),.61,{});
           this.add('ring',xy(t),.88,{color:purple,span:120});
           this.bursts(xy(t),18,purple);
         }
-        if(awakened.length){
-          const anchor=awakened[0];
-          const focus=anchor.hubs.find(i=>this.game.s.slots[i].lv>=C.HUB_STAR);
-          const spot=focus===undefined?xy(anchor):at(focus);
-          this.calligraphy(spot,'觉',purple,true);
+        if(group.length>=3){
+          const n='〇一二三四五六七八九'[group.length]||group.length;
+          const rows=group.flatMap(t=>[C.row(t.left),C.row(t.right)]);
+          const top=Math.min(...rows),bottom=Math.max(...rows);
+          const x=group.reduce((sum,t)=>sum+t.x,0)/group.length;
+          const y=top>=2?top+.5:bottom+.5;
+          this.inscription(xy({x,y}),n+'将连营',p.firstAwakening?'觉醒':'合','#193f37',top<2);
+        }else if(p.firstAwakening){
+          const anchor=awakened[0],focus=anchor.litHubs?.[0];
+          this.inscription(focus===undefined?xy(anchor):at(focus),'觉醒','初','#4b3157');
         }else if(group.length>1&&!newBonds.length){
           this.add('skillTag',xy(group[0]),1,{text:group.length+' 将连营',color:green});
         }
@@ -431,19 +441,19 @@
       } else if(ev==='kill') {
         const pt=xy(p.m);
         const boss=p.m.k==='将';
-        if(boss&&!this.reduced)this.impact=.06;
         const cut=p.cut||p.source==='岳飞';
         if(p.source==='白起'||p.source==='岳飞')this.stain(pt,'blood');
-        if(p.source==='白起'&&p.cut)this.calligraphy(pt,'杀',vermilion);
+        if(!boss&&p.source==='白起'&&p.cut)this.calligraphy(pt,'杀',vermilion);
         this.add('remains',pt,.28,{m:p.m,cut});
         this.bursts(pt,boss?18:6,cut?vermilion:black,'ink');
-        if(boss)this.bursts(pt,6,black,'mist');
+        if(boss){this.bursts(pt,6,black,'mist');this.inscription(pt,'斩将','捷','#612416');}
         if(numbers&&this.fx.length<34)this.add('money',pt,.75,{amount:p.gain});
       } else if(ev==='dig'||ev==='merge'||ev==='move'||ev==='swap') {
         if(p.b<FIELD) {
           const pt=at(p.b),strong=ev==='merge'||ev==='dig';
           pt.y-=this.lift({left:p.b});
           this.bursts(pt,strong?18:5,gold);
+          for(const i of p.extra||[])this.add('ring',at(i),.4,{color:gold,span:50,lag:.08});
           if(strong)this.add('ring',pt,.44,{color:gold,span:66,lag:ev==='merge'?.14:0});
         }
         if(p.formed)for (const f of p.formed) {
@@ -559,6 +569,9 @@
       const {x,y}=f;
       if(f.type==='remains'){
         C.drawRemains(c,{...f,scene:this},r);
+      }else if(f.type==='inscription'){
+        c.translate(x,y);
+        ink.inscription(c,f.text,f.seal,f.color,r,this.reduced);
       }else if(f.type==='glyph'){
         c.translate(clamp(x,P,W-P),clamp(y,P,H-P));
         ink.glyph(c,f.text,f.color,r);
@@ -747,7 +760,7 @@
       // 技能名和觉醒印最后绘制，雷光、剑气和击破数字不会把名字挡住。
       for(let pass=0;pass<2;pass++)for(const f of this.fx){
         if(f.type==='toss')continue;
-        const label=f.type==='skillTag'||f.type==='glyph';
+        const label=f.type==='skillTag'||f.type==='glyph'||f.type==='inscription';
         if(label!==(pass===1))continue;
         if(f.t<0){f.t+=dt;continue;}
         const r=Math.min(1,f.t/f.d);

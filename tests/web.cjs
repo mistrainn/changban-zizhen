@@ -339,6 +339,8 @@ test('破波呼吸选牌暂停，取消后 1.5 秒自动迎敌',async b=>{
   assert.equal((await archive(p)).state.phase,'fight');
 });
 
+require('./terrain-web.cjs')({test,open,setup,slot,tap,text,archive});
+
 (async()=>{
   const browser=process.env.WEBKIT?await webkit.launch():await chromium.launch({channel:process.env.CHROME_CHANNEL||'chrome'});
   try{

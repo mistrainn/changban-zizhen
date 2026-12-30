@@ -336,6 +336,7 @@
       const th=Math.atan2(n.y-p.y,n.x-p.x);
       const turn=path[j+1]-path[j]!==path[j]-path[j-1];
       if(j===gs){stamp(c,p,'守',GREEN);continue;}
+      if(g.s.landform?.[path[j]])continue;
       let run=1;
       while(j+run<path.length-1&&path[j+run+1]-path[j+run]===path[j+1]-path[j])run++;
       const key=turn||j===1||j===path.length-2;
@@ -352,6 +353,108 @@
     circle(c,e.x,e.y,44,'#ffecb2','#986335',3);
     c.restore();
     circle(c,e.x,e.y,36,null,'rgba(212,154,56,.6)',1.4);
+  }
+  // 节点从前一格的中线铺到后一格的中线，与行军判定一致。转角只描一次底色。
+  const wash={
+    shoal:['#194e5799','#3a9097d1','#a5d4c661'],
+    oil:['#7a3018ad','#b45926ca','#df952b6b'],
+    slope:['#473328d9','#8d6944df','#d0a87177']
+  };
+  function segmentWash(c,path,at,first,end,kind){
+    const a=at(path[first-1]),b=at(path[first]),d=at(path[end-1]),e=at(path[end]);
+    c.save();c.lineCap='butt';c.lineJoin='round';
+    c.beginPath();c.moveTo((a.x+b.x)/2,(a.y+b.y)/2);
+    for(let j=first;j<end;j++){const p=at(path[j]);c.lineTo(p.x,p.y);}
+    c.lineTo((d.x+e.x)/2,(d.y+e.y)/2);
+    wash[kind].forEach((ink,i)=>{
+      c.lineWidth=[80,73,54][i];c.strokeStyle=ink;c.stroke();
+    });
+    c.restore();
+  }
+  function ripples(c,fog){
+    if(fog){
+      const mist=c.createRadialGradient(0,-10,3,0,-8,46);
+      mist.addColorStop(0,'#ebfff5a6');mist.addColorStop(1,'#e9fff500');
+      c.fillStyle=mist;c.fillRect(-45,-45,90,90);
+    }
+    for(const [x,y,w] of [[-29,-16,44],[-22,-2,53],[-30,13,44]]){
+      c.beginPath();c.moveTo(x,y);
+      c.bezierCurveTo(x+w*.3,y+11,x+w*.6,y-10,x+w,y);
+      c.strokeStyle='#145667c4';c.lineWidth=6;c.stroke();
+      c.strokeStyle='#e3ffefde';c.lineWidth=3.3;c.stroke();
+    }
+    circle(c,23,15,4,'#245461');circle(c,22,13,2.6,'#e0eacc');
+    circle(c,27,-18,2.8,'#fff8e2');
+  }
+  // 石拱、城砖、檐角与窄朱门都保持正立，避免竖路上的关楼倒置。
+  function gateway(c,fort){
+    rr(c,-40,23,80,10,3,'#554b3f');
+    for(let k=0;k<3;k++)rr(c,-22-k*5,21+k*6,44+k*10,5,1,'#e5d5b0','#554636',2);
+    rr(c,-34,-10,68,35,3,'#b8aa8e','#382f27',3);
+    c.strokeStyle='#726144';c.lineWidth=2;
+    for(const y of [1,12]){
+      c.beginPath();c.moveTo(-32,y);c.lineTo(32,y);
+      for(const side of [-1,1]){c.moveTo((y===1?26:20)*side,y);c.lineTo((y===1?26:20)*side,y-10);}
+      c.stroke();
+    }
+    c.beginPath();c.moveTo(-13,24);c.lineTo(-13,9);c.arc(0,9,13,Math.PI,tau);c.lineTo(13,24);c.closePath();
+    c.fillStyle='#352725';c.fill();c.lineWidth=3;c.strokeStyle='#f3ddaa';c.stroke();
+    rr(c,-27,-25,54,16,1,fort?'#a33621':'#864322','#442722',3);
+    for(const x of [-19,-10,10,19])rr(c,x-2,-23,4,11,1,'#f1bf6d');
+    c.beginPath();c.moveTo(-42,-32);c.quadraticCurveTo(-18,-26,-9,-40);
+    c.lineTo(9,-40);c.quadraticCurveTo(18,-26,42,-32);c.lineTo(33,-21);c.lineTo(-33,-21);c.closePath();
+    c.fillStyle='#2a3632';c.fill();c.strokeStyle='#f5d9a1';c.lineWidth=2.5;c.stroke();
+    if(fort){
+      rr(c,-8,-25,16,15,1,'#f3c464','#502a1d',2);
+      rr(c,-3,-22,6,9,1,CINNABAR);
+    }
+  }
+  function trestle(c,angle){
+    c.rotate(angle);
+    for(let x=-39;x<44;x+=16){
+      c.beginPath();c.moveTo(x-7,-33);c.lineTo(x+7,33);
+      c.strokeStyle='#422e24cb';c.lineWidth=6;c.stroke();
+      c.strokeStyle='#efcf97b0';c.lineWidth=2.2;c.stroke();
+    }
+    for(const x of [-15,9]){
+      c.beginPath();c.moveTo(x-6,-17);c.lineTo(x+9,0);c.lineTo(x-6,17);
+      c.strokeStyle='#6a301b';c.lineWidth=12;c.stroke();
+      c.strokeStyle='#ffe6a1';c.lineWidth=6;c.stroke();
+    }
+  }
+  function hay(c){
+    // 草梗在火苗后交叠，橙红外焰与浅金焰心在黄纸上仍有明暗差。
+    for(const side of [-1,1])for(let k=0;k<3;k++){
+      c.beginPath();c.moveTo(-side*9,23);c.lineTo(side*(25+k*4),6-k*8);
+      c.strokeStyle='#7a371e';c.lineWidth=5;c.stroke();
+      c.strokeStyle='#f0bd60';c.lineWidth=2;c.stroke();
+    }
+    c.beginPath();c.moveTo(-1,-31);c.quadraticCurveTo(16,-19,11,-5);
+    c.lineTo(19,-12);c.bezierCurveTo(36,30,-19,34,-21,7);
+    c.quadraticCurveTo(-22,0,-17,-9);c.lineTo(-12,-2);c.quadraticCurveTo(0,-13,-1,-31);
+    c.fillStyle='#a3311e';c.fill();c.strokeStyle='#ffdaa2';c.lineWidth=3;c.stroke();
+    c.beginPath();c.moveTo(1,-9);c.bezierCurveTo(29,24,-24,28,-7,4);c.closePath();
+    c.fillStyle='#ffd267';c.fill();
+  }
+  function landforms(c,g,path,at,T){
+    const forms=g.s.landform;
+    if(!forms)return;
+    for(let j=1;j<path.length-1;j++){
+      const kind=forms[path[j]];
+      if(!kind)continue;
+      if(wash[kind]&&forms[path[j-1]]!==kind){
+        let end=j+1;
+        while(forms[path[end]]===kind)end++;
+        segmentWash(c,path,at,j,end,kind);
+      }
+      const p=at(path[j]),next=at(path[j+1]);
+      c.save();c.translate(p.x,p.y);
+      if(kind==='shoal')ripples(c,T.key==='bagua');
+      if(kind==='gate')gateway(c,T.key==='hulao');
+      if(kind==='slope')trestle(c,Math.atan2(next.y-p.y,next.x-p.x));
+      if(kind==='oil')hay(c);
+      c.restore();
+    }
   }
 
   function mistBand(c,y,h,x0,x1,a) {
@@ -382,6 +485,7 @@
     landscape(c,T,rnd);
     ruling(c,T);
     road(c,path,at,T,rnd);
+    landforms(c,g,path,at,T);
     marks(c,g,path,at);
     still(c,T,rnd,g);
   };

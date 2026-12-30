@@ -2,7 +2,7 @@
 (function(root){
   'use strict';
   const common=typeof module!=='undefined'&&module.exports;
-  const {has,foes,bosses,atRisk,dist2}=common?
+  const {has,foes,bosses,atRisk,dist2,landforms,landformAt}=common?
     {...require('./field.js'),...require('./units.js'),...require('./camps.js')}:root.Changban;
   // 五个内部键沿用旧档的购买、出战与价格记录。显示名称和能力以此处为准。
   const rulers={
@@ -88,9 +88,10 @@
   }
 
   // 预估到城时间与实际行军使用同一套移速，包括绊马索、伏兵和敌将加速。
-  function marchSpeed(s,m){
+  function marchSpeed(s,m,road=true){
     const skill=bosses[m.boss]?.skill;
     let speed=m.speed;
+    if(road)speed*=landforms[landformAt(s,m)]?.speed||1;
     if(!m.blocked&&skill==='lubu'&&m.hp<=m.max*.5)speed*=1.35;
     if(!m.blocked&&skill==='dongzhuo'&&m.shield)speed*=1.3;
     if(m.haste&&!m.blocked&&!m.chaos)speed*=m.k==='疾'?1.45:1.4;
@@ -99,6 +100,16 @@
       speed*=1-Math.max(m.ropeSlow,trap?.6:0,m.exposed?.65:m.slow||m.dread?.45:m.chill?.2:0)*(1-m.tenacity);
     }
     return speed;
+  }
+  // 格界在两格中心的中点。只把尚未走过的水面、急坡折算为等效路程。
+  function remainingRoad(s,start){
+    const last=s.path.length-1;
+    let left=Math.max(0,last-start);
+    if(s.landform)for(let k=Math.round(start);k<last;k++){
+      const speed=landforms[s.landform[s.path[k]]]?.speed;
+      if(speed)left+=(k+.5-Math.max(start,k-.5))*(1/speed-1);
+    }
+    return left;
   }
   function tacticHint(game,approaching=false){
     const s=game.s;
@@ -111,10 +122,10 @@
       // 定军可以直接打断。撤空预警地格后不再为一次空招催促玩家。
       if(hold&&m.prep&&atRisk(s.slots,skill,m.cells).length)return '打断敌将';
       const lane=Math.min(m.d,m.returnLane??m.d);
-      if(last-lane>seconds*m.speed*2+3.3)continue;
+      if(last-lane>seconds*m.speed*2.5+3.3)continue;
       const jump=skill==='lubu'&&m.prep&&!m.blocked?3.3:0;
-      const left=Math.max(0,last-lane-jump),wait=m.stun+m.prep;
-      const speed=marchSpeed(s,m);
+      const left=remainingRoad(s,lane+jump),wait=m.stun+m.prep;
+      const speed=marchSpeed(s,m,false);
       // 加速只能持续到增益结束。避免把转瞬即逝的冲刺当作全程疾走。
       const base=m.haste&&!m.blocked&&!m.chaos?speed/(m.k==='疾'?1.45:1.4):speed;
       const fast=Math.max(0,m.haste-wait),sprint=Math.min(fast,left/speed);

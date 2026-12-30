@@ -12,7 +12,7 @@ const repeat=(count,fn)=>{for(let i=0;i<count;i++)fn(i);};
 // 不改兵将的属性或技能函数。敌人默认无护甲、无韧性，排除无关的减伤。
 function field(name,awake=false,profile=null,nearLane=0){
   const events=[],s=C.fresh(2907,profile);
-  s.field='官渡';s.slots.fill(null);s.ground.fill('');
+  s.field='官渡';s.slots.fill(null);s.ground.fill('');s.landform.fill('');
   s.path=[0,1,2,3,4,5,6,7,8,9,19,29,39,49,59,69,79,89,88,87,86,85,84,83,82,81,80];
   if(nearLane===2)s.path=[20,21,22,23,24,25,26,27,28,29,39,49,59,69,79,89,88,87,86,85,84,83,82,81,80];
   s.open=Array.from({length:FIELD},(_,i)=>!s.path.includes(i));
@@ -434,7 +434,7 @@ module.exports=test=>{
     assert.ok(!C.fresh(392508).slots.some(u=>u?.stele));
   });
   test('古碑可连营、合星、拓印与冻结。换位、火笼、失联和压星均不能带走古碑',()=>{
-    const g=new Game(1),s=g.s,i=s.slots.findIndex(u=>u?.stele);
+    const g=new Game(46),s=g.s,i=s.slots.findIndex(u=>u?.stele);
     assert.ok(i>=0);const {id,k}=s.slots[i];
     const give=(key,lv=1)=>s.slots[FIELD]=token(key,++s.id,lv);
     for(const [j,name] of [[i+1,'张飞'],[i+10,'张良']]){
