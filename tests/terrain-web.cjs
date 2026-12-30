@@ -9,61 +9,15 @@ function fieldGame(field,seed=41){
   return {profile,state:C.fresh(seed,profile)};
 }
 module.exports=({test,open,setup,slot,tap,text,archive})=>{
-  test('未发现的组合只给灵光。入谱后横竖屏可点成将，快捷栏、棋盘、保存与撤销同步',async b=>{
-    for(const [w,h,known] of [[320,568,false],[390,844,true],[667,375,true]]){
-      const f=setup();
-      if(known){
-        f.profile.history=[89];
-        f.profile.book.heroes.李白={first:1,games:1,kills:0};
-      }
-      const p=await open(b,f,w,h);
-      await tap(p,slot(94));
-      const target=p.locator(slot(16)),tip=target.locator('.hero-tip');
-      assert.ok(await tip.isVisible());
-      if(!known){
-        assert.ok(await tip.evaluate(n=>n.classList.contains('spark')));
-        assert.equal(await tip.textContent(),'');
-        assert.doesNotMatch(await target.getAttribute('aria-description'),/李白/);
-        assert.ok(await p.locator('#quickGo').isHidden());
-        assert.doesNotMatch(await p.locator('#quick').innerHTML(),/李白/);
-        await tap(p,slot(16));
-      }else{
-        assert.equal(await tip.textContent(),'李白');
-        assert.match(await target.getAttribute('aria-description'),/李白/);
-        assert.equal(await text(p,'#quickVerb'),'成将');assert.equal(await text(p,'#quickPlace'),'李白');
-        assert.equal(await p.locator('#quickGo').getAttribute('data-to'),'16');
-        await tap(p,'#quickGo');
-      }
-      assert.equal((await archive(p)).state.slots[16].k,'白');
-      assert.equal(await p.locator('.hero-tip').count(),0);
-      await tap(p,'#undo');
-      const undone=(await archive(p)).state;
-      assert.equal(undone.slots[16],null);assert.equal(undone.slots[94].k,'白');
-      await p.context().close();
-    }
-  });
-  test('一格成双将时同时预览两名，混合新发现只显示入谱者，最小横屏快捷栏不溢出',async b=>{
-    for(const full of [false,true]){
-      const f=fieldGame('八卦阵',17),s=f.state,i=s.ground.indexOf('inkwell');
-      f.profile.history=[99];
-      f.profile.book.heroes.岳云={first:1,games:1,kills:0};
-      if(full)f.profile.book.heroes.岳飞={first:1,games:1,kills:5};
-      s.open[i]=s.open[i+1]=s.open[i+10]=true;
-      s.slots[i+1]=C.token('飞',++s.id,2);
-      s.slots[i+10]=C.token('云',++s.id);
-      s.slots[90]=C.token('岳',++s.id,2);
-      const p=await open(b,f,568,320);
-      await tap(p,slot(90));
-      const tip=p.locator(slot(i)+' .hero-tip');
-      assert.ok((await tip.textContent()).includes('岳云'));
-      assert.equal((await tip.textContent()).includes('岳飞'),full);
-      assert.equal(await tip.evaluate(el=>el.classList.contains('spark')),!full);
-      const go=p.locator('#quickGo');
-      assert.equal((await go.innerHTML()).includes('岳飞'),full);
-      assert.ok(await go.evaluate(el=>el.clientWidth>=el.scrollWidth-1));
-      await tap(p,'#quickGo');assert.equal((await archive(p)).state.slots[i].k,'岳');
-      await p.context().close();
-    }
+  test('成将不提前提示。快捷栏只在可升级时出现',async b=>{
+    const f=setup(),p=await open(b,f,390,844);
+    await tap(p,slot(94));
+    assert.equal(await p.locator('.hero-tip').count(),0);
+    assert.ok(await p.locator('#quick').isHidden());
+    assert.doesNotMatch(await p.locator('#land').innerHTML(),/李白|岳飞|hero-preview/);
+    assert.equal(await p.locator('#quickSave').count(),0);
+    assert.equal(await p.locator('#quickInfo').count(),0);
+    await p.context().close();
   });
   test('开局地利不截断，四种路格轻点看说明，选牌时点路仍能取消',async b=>{
     const kinds=new Set();
@@ -133,13 +87,13 @@ module.exports=({test,open,setup,slot,tap,text,archive})=>{
     const p=await open(b,f,390,844,{quietFX:false});
     assert.ok(await p.locator(slot(i)+'.hub-near').isVisible());
     await tap(p,slot(i));assert.match(await text(p,'#hint'),/还差 1 星/);
-    await tap(p,'#quickInfo');assert.match(await text(p,'#sheet'),/达到 2 星可觉醒/);
-    await tap(p,'#sheet .close');await tap(p,'#quickGo');
+    assert.ok(await p.locator('#quickGo').isVisible());
+    await tap(p,'#quickGo');
     assert.equal((await archive(p)).state.slots[i].lv,2);
     assert.equal(await p.locator('.hub-near').count(),0);
     assert.ok(await p.locator(slot(i)+'.divine').isVisible());
     await p.clock.runFor(130);
-    await tap(p,slot(i));assert.ok(await p.locator('#quick').isVisible());
+    await tap(p,slot(i));assert.ok(await p.locator('#quick').isHidden());
     await tap(p,'#undo');await tap(p,'#undo');
     assert.ok(await p.locator(slot(i)+'.hub-near').isVisible());
     assert.equal((await archive(p)).state.awoke,true);

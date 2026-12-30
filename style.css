@@ -104,19 +104,6 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
   border:max(2px,.048em) solid #69e3d4;border-radius:.12em;box-shadow:inset 0 0 0 1px #18443f;
   clip-path:polygon(0 0,33% 0,33% 17%,17% 17%,17% 33%,0 33%,0 100%,67% 100%,67% 83%,83% 83%,83% 67%,100% 67%,100% 100%,0 100%)}
 .slot.suggested:not(.target){outline:2px solid #ffda73;outline-offset:1px;border-radius:.11em;box-shadow:0 0 0 4px #724d1b}
-/* 预览收在本格内，不遮住相邻牌。同格双将分两行，未入谱只亮一星。 */
-#land .hero-preview .pad:after{opacity:0}
-.hero-tip{position:absolute;inset:9%;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  pointer-events:none;border-radius:.34em;font:normal .358em/1.03 var(--brush);color:#225343;
-  background:radial-gradient(ellipse,#fff6d9f7 29%,#e7e5c5ce 79%,#aec29077);text-shadow:0 1px #fff5db}
-.hero-tip:has(span+span){font-size:.315em}
-#land [data-ground=high] .hero-tip{translate:0 calc(-.17*var(--p))}
-.hero-tip.spark:empty{background:radial-gradient(circle,#fff4bbac,transparent 75%)}
-.hero-tip.spark:after{content:"";position:absolute;right:-6%;top:-6%;width:.85em;height:.95em;
-  clip-path:polygon(50% 0,62% 35%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 35%);
-  background:#ae7525;animation:hero-glimmer 1.85s ease-in-out infinite}
-.hero-tip.spark:empty:after{right:auto;top:auto;width:1.28em;height:1.44em}
-@keyframes hero-glimmer{50%{opacity:.46;scale:.73}}
 .slot.diggable.suggested{background:#f9dc8ec7}
 .slot.diggable.suggested .dig{width:.55em;height:.55em;opacity:1;color:#673b17}
 #bench .slot.target{outline-offset:-.016em}
@@ -270,7 +257,6 @@ button:focus-visible{outline-color:#f6c569}
 #land .slot.opened[data-ground=inkwell]:not(.joined) .piece{inset:6% 9% 13%}
 #land .slot.opened[data-ground=inkwell] .pad:after{content:"墨";width:auto;height:auto;clip-path:none;color:#183e45;background:none;
   font:.42em/1 var(--brush);opacity:.85}
-#land .slot.opened[data-ground=inkwell].hero-preview .pad:after{opacity:0}
 .slot.diggable:has(.landmark) .dig{display:none}
 .slot[data-ground=focus] .landmark b{background:#dbf5ee}
 .slot[data-ground=high] .landmark b{background:#e4f0ca}

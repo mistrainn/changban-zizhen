@@ -355,86 +355,76 @@
     circle(c,e.x,e.y,36,null,'rgba(212,154,56,.6)',1.4);
   }
   // 节点从前一格的中线铺到后一格的中线，与行军判定一致。转角只描一次底色。
+  // 路段沿用棋盘的纸色、墨青与赭石。颜色压低饱和度，避免跳出水墨沙盘。
   const wash={
-    shoal:['#194e5799','#3a9097d1','#a5d4c661'],
-    oil:['#7a3018ad','#b45926ca','#df952b6b'],
-    slope:['#473328d9','#8d6944df','#d0a87177']
+    shoal:['rgba(48,80,82,.20)','rgba(80,111,108,.27)','rgba(213,218,194,.18)'],
+    oil:['rgba(104,57,35,.19)','rgba(145,83,43,.24)','rgba(206,151,82,.16)'],
+    slope:['rgba(61,55,47,.22)','rgba(104,87,67,.25)','rgba(203,180,135,.14)']
   };
   function segmentWash(c,path,at,first,end,kind){
     const a=at(path[first-1]),b=at(path[first]),d=at(path[end-1]),e=at(path[end]);
     c.save();c.lineCap='butt';c.lineJoin='round';
     c.beginPath();c.moveTo((a.x+b.x)/2,(a.y+b.y)/2);
-    for(let j=first;j<end;j++){const p=at(path[j]);c.lineTo(p.x,p.y);}
+    for(let j=first;j<end;j++)c.lineTo(at(path[j]).x,at(path[j]).y);
     c.lineTo((d.x+e.x)/2,(d.y+e.y)/2);
     wash[kind].forEach((ink,i)=>{
-      c.lineWidth=[80,73,54][i];c.strokeStyle=ink;c.stroke();
+      c.lineWidth=[76,66,49][i];c.strokeStyle=ink;c.stroke();
     });
-    c.restore();
+    // 干笔边缘让节点像底图上的一笔，而不是贴图色块。
+    c.lineWidth=1.4;c.strokeStyle=kind==='oil'?'rgba(94,54,35,.28)':'rgba(38,51,45,.22)';
+    c.setLineDash([18,11]);c.stroke();c.restore();
   }
-  function ripples(c,fog){
+  function landformRipples(c,fog){
+    c.save();c.globalAlpha=.52;
     if(fog){
-      const mist=c.createRadialGradient(0,-10,3,0,-8,46);
-      mist.addColorStop(0,'#ebfff5a6');mist.addColorStop(1,'#e9fff500');
-      c.fillStyle=mist;c.fillRect(-45,-45,90,90);
+      const mist=c.createRadialGradient(0,0,4,0,0,48);
+      mist.addColorStop(0,'rgba(225,231,211,.30)');mist.addColorStop(1,'rgba(225,231,211,0)');
+      c.fillStyle=mist;c.fillRect(-52,-52,104,104);
     }
-    for(const [x,y,w] of [[-29,-16,44],[-22,-2,53],[-30,13,44]]){
+    for(const [x,y,w] of [[-31,-15,46],[-26,0,54],[-32,15,42]]){
       c.beginPath();c.moveTo(x,y);
-      c.bezierCurveTo(x+w*.3,y+11,x+w*.6,y-10,x+w,y);
-      c.strokeStyle='#145667c4';c.lineWidth=6;c.stroke();
-      c.strokeStyle='#e3ffefde';c.lineWidth=3.3;c.stroke();
+      c.bezierCurveTo(x+w*.3,y+7,x+w*.6,y-7,x+w,y);
+      c.strokeStyle='rgba(212,225,210,.72)';c.lineWidth=2.4;c.stroke();
+      c.strokeStyle='rgba(39,76,77,.45)';c.lineWidth=1.2;c.stroke();
     }
-    circle(c,23,15,4,'#245461');circle(c,22,13,2.6,'#e0eacc');
-    circle(c,27,-18,2.8,'#fff8e2');
+    c.restore();
   }
   // 石拱、城砖、檐角与窄朱门都保持正立，避免竖路上的关楼倒置。
   function gateway(c,fort){
-    rr(c,-40,23,80,10,3,'#554b3f');
-    for(let k=0;k<3;k++)rr(c,-22-k*5,21+k*6,44+k*10,5,1,'#e5d5b0','#554636',2);
-    rr(c,-34,-10,68,35,3,'#b8aa8e','#382f27',3);
-    c.strokeStyle='#726144';c.lineWidth=2;
-    for(const y of [1,12]){
-      c.beginPath();c.moveTo(-32,y);c.lineTo(32,y);
-      for(const side of [-1,1]){c.moveTo((y===1?26:20)*side,y);c.lineTo((y===1?26:20)*side,y-10);}
-      c.stroke();
-    }
-    c.beginPath();c.moveTo(-13,24);c.lineTo(-13,9);c.arc(0,9,13,Math.PI,tau);c.lineTo(13,24);c.closePath();
-    c.fillStyle='#352725';c.fill();c.lineWidth=3;c.strokeStyle='#f3ddaa';c.stroke();
-    rr(c,-27,-25,54,16,1,fort?'#a33621':'#864322','#442722',3);
-    for(const x of [-19,-10,10,19])rr(c,x-2,-23,4,11,1,'#f1bf6d');
-    c.beginPath();c.moveTo(-42,-32);c.quadraticCurveTo(-18,-26,-9,-40);
-    c.lineTo(9,-40);c.quadraticCurveTo(18,-26,42,-32);c.lineTo(33,-21);c.lineTo(-33,-21);c.closePath();
-    c.fillStyle='#2a3632';c.fill();c.strokeStyle='#f5d9a1';c.lineWidth=2.5;c.stroke();
-    if(fort){
-      rr(c,-8,-25,16,15,1,'#f3c464','#502a1d',2);
-      rr(c,-3,-22,6,9,1,CINNABAR);
-    }
+    c.save();c.globalAlpha=.78;
+    c.lineCap='round';c.lineJoin='round';
+    // 一笔石门和小朱印，缩在路面中央，不盖住周围棋盘。
+    c.strokeStyle='rgba(48,48,43,.62)';c.lineWidth=4;
+    c.beginPath();c.moveTo(-27,24);c.lineTo(-27,-4);c.quadraticCurveTo(0,-29,27,-4);c.lineTo(27,24);c.stroke();
+    c.strokeStyle='rgba(224,207,166,.48)';c.lineWidth=1.5;c.stroke();
+    c.fillStyle=fort?'rgba(164,54,35,.68)':'rgba(113,64,41,.55)';
+    c.fillRect(-17,11,34,14);
+    c.strokeStyle='rgba(241,216,166,.7)';c.lineWidth=2;c.strokeRect(-17,11,34,14);
+    c.fillStyle='rgba(244,222,170,.72)';c.font='15px '+FONT;c.textAlign='center';c.textBaseline='middle';c.fillText(fort?'关':'隘',0,18);
+    c.strokeStyle='rgba(47,45,39,.42)';c.lineWidth=2;
+    c.beginPath();c.moveTo(-35,-8);c.lineTo(0,-34);c.lineTo(35,-8);c.stroke();
+    c.restore();
   }
   function trestle(c,angle){
-    c.rotate(angle);
-    for(let x=-39;x<44;x+=16){
-      c.beginPath();c.moveTo(x-7,-33);c.lineTo(x+7,33);
-      c.strokeStyle='#422e24cb';c.lineWidth=6;c.stroke();
-      c.strokeStyle='#efcf97b0';c.lineWidth=2.2;c.stroke();
+    c.save();c.rotate(angle);c.globalAlpha=.62;c.lineCap='round';
+    for(let x=-35;x<40;x+=18){
+      c.strokeStyle='rgba(70,57,45,.58)';c.lineWidth=4;c.beginPath();c.moveTo(x-6,-29);c.lineTo(x+6,29);c.stroke();
+      c.strokeStyle='rgba(219,190,136,.42)';c.lineWidth=1.3;c.stroke();
     }
-    for(const x of [-15,9]){
-      c.beginPath();c.moveTo(x-6,-17);c.lineTo(x+9,0);c.lineTo(x-6,17);
-      c.strokeStyle='#6a301b';c.lineWidth=12;c.stroke();
-      c.strokeStyle='#ffe6a1';c.lineWidth=6;c.stroke();
-    }
+    c.strokeStyle='rgba(112,76,49,.55)';c.lineWidth=3;
+    for(const y of [-19,0,19]){c.beginPath();c.moveTo(-40,y);c.lineTo(40,y);c.stroke();}
+    c.restore();
   }
   function hay(c){
-    // 草梗在火苗后交叠，橙红外焰与浅金焰心在黄纸上仍有明暗差。
+    c.save();c.globalAlpha=.62;c.lineCap='round';
     for(const side of [-1,1])for(let k=0;k<3;k++){
-      c.beginPath();c.moveTo(-side*9,23);c.lineTo(side*(25+k*4),6-k*8);
-      c.strokeStyle='#7a371e';c.lineWidth=5;c.stroke();
-      c.strokeStyle='#f0bd60';c.lineWidth=2;c.stroke();
+      c.strokeStyle=k===1?'rgba(190,122,61,.60)':'rgba(95,55,35,.54)';c.lineWidth=2.5;
+      c.beginPath();c.moveTo(-side*8,23);c.quadraticCurveTo(side*(13+k*4),8-k*5,side*(27+k*3),-5-k*6);c.stroke();
     }
-    c.beginPath();c.moveTo(-1,-31);c.quadraticCurveTo(16,-19,11,-5);
-    c.lineTo(19,-12);c.bezierCurveTo(36,30,-19,34,-21,7);
-    c.quadraticCurveTo(-22,0,-17,-9);c.lineTo(-12,-2);c.quadraticCurveTo(0,-13,-1,-31);
-    c.fillStyle='#a3311e';c.fill();c.strokeStyle='#ffdaa2';c.lineWidth=3;c.stroke();
-    c.beginPath();c.moveTo(1,-9);c.bezierCurveTo(29,24,-24,28,-7,4);c.closePath();
-    c.fillStyle='#ffd267';c.fill();
+    // 小片火痕代替高饱和火苗，保留官渡火攻语义。
+    c.strokeStyle='rgba(173,65,34,.65)';c.lineWidth=3;c.beginPath();c.moveTo(-16,-16);c.quadraticCurveTo(-4,-29,2,-12);c.quadraticCurveTo(10,-26,18,-12);c.stroke();
+    c.fillStyle='rgba(223,156,75,.68)';c.fillRect(-10,18,20,3);
+    c.restore();
   }
   function landforms(c,g,path,at,T){
     const forms=g.s.landform;
@@ -449,7 +439,7 @@
       }
       const p=at(path[j]),next=at(path[j+1]);
       c.save();c.translate(p.x,p.y);
-      if(kind==='shoal')ripples(c,T.key==='bagua');
+      if(kind==='shoal')landformRipples(c,T.key==='bagua');
       if(kind==='gate')gateway(c,T.key==='hulao');
       if(kind==='slope')trestle(c,Math.atan2(next.y-p.y,next.x-p.x));
       if(kind==='oil')hay(c);

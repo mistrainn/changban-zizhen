@@ -127,7 +127,7 @@ nav button svg{width:53%;height:53%}
   box-shadow:inset 0 0 0 2px #17372c,0 2px 2px #071f1980}
 #quick button:after{content:'';position:absolute;inset:-2px 0 -4px}
 #quick button:disabled{opacity:.56}
-#quick #quickGo{flex:2.25;color:#432e15;background:linear-gradient(#f3dfae,#d9ab5d);
+#quick #quickGo{flex:1;color:#432e15;background:linear-gradient(#f3dfae,#d9ab5d);
   border-color:#f5d597;box-shadow:inset 0 0 0 2px #aa7839,0 2px #604222;gap:.41em}
 #quickVerb{font:normal 1.42em/1 var(--brush)}
 #quickGo svg{width:.74em;height:.9em}

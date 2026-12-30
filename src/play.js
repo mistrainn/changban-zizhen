@@ -201,81 +201,47 @@
     set('hint',u?hint:campHint());
   }
   const placeName=i=>i<FIELD?(C.row(i)+1)+'行'+(C.col(i)+1)+'列':i===STASH?'留牌位':'兵营 '+(i-FIELD+1);
-  const heroChoices=i=>game.heroTargets(i,profile.book.heroes);
   const visiblePreview=towers=>towers?.filter(t=>!t.hero||game.knownHero(t.k,profile.book.heroes)||game.towers.some(x=>x.k===t.k));
-  function quickChoice(actions,escapes,digs,heroes=[]){
-    const s=game.s;
-    if(actions.length){
-      const action=actions[0];
-      return {from:action.from,to:action.to,verb:'合星',source:action.from};
-    }
-    if(digs.length){
-      const to=digs[0],kind=s.ground[to];
-      return {to,verb:({chest:'开宝箱',high:'开高台',focus:'开聚灵',camp:'开残营',inkwell:'开墨池'})[kind]||(game.buildsLeft?'筑台':'开地')};
-    }
-    const to=escapes.find(i=>i!==STASH);
-    if(to!==undefined)return {to,verb:s.slots[to]?'换位':'撤回'};
-    const best=heroes[0];
-    if(best?.score)return {to:best.to,verb:'成将',hero:best.names.join('、')};
-    const field=game.deployTarget(selected);
-    if(field>=0)return {to:field,verb:'上阵'};
-    return null;
+  function quickChoice(actions){
+    if(!actions.length)return null;
+    const action=actions[0];
+    return {from:action.from,to:action.to,verb:'合星',source:action.from};
   }
   function showQuick(choice,visible){
-    const bar=$('quick'),s=game.s;
+    const bar=$('quick'),go=$('quickGo');
     bar.hidden=!visible;
     $('lineup').classList.toggle('selecting',visible);
-    const go=$('quickGo'),keep=$('quickSave');
     go.hidden=!choice;
     if(!choice){
       delete go.dataset.to;delete go.dataset.from;delete go.dataset.hero;
       go.removeAttribute('aria-label');set('quickVerb','');set('quickPlace','');
+      return;
     }
-    if(!visible)return;
-    if(choice){
-      const {from,to,verb}=choice,at=verb==='合星'&&from!==selected?placeName(from):placeName(to);
-      go.dataset.to=to;
-      go.dataset.from=from??selected;
-      go.dataset.hero=choice.hero||'';
-      set('quickVerb',verb);set('quickPlace',choice.hero||at);
-      const detail=verb==='合星'&&from!==selected?s.slots[from]:s.slots[to];
-      go.setAttribute('aria-label',verb+(choice.hero?'，'+choice.hero+'，':'')+(verb==='合星'&&from!==selected?'吸入':'到')+at+(detail?'，'+detail.k+' '+detail.lv+' 星':''));
-    }
-    keep.disabled=!!s.slots[STASH];
-    set('quickSave',selected===STASH?'已留牌':keep.disabled?'留位满':'存留牌');
+    const {from,to,verb}=choice,at=verb==='合星'&&from!==selected?placeName(from):placeName(to);
+    go.dataset.to=to;
+    go.dataset.from=from??selected;
+    go.dataset.hero='';
+    set('quickVerb',verb);set('quickPlace',at);
+    const detail=verb==='合星'&&from!==selected?game.s.slots[from]:game.s.slots[to];
+    go.setAttribute('aria-label',verb+(verb==='合星'&&from!==selected?'吸入':'到')+at+(detail?'，'+detail.k+' '+detail.lv+' 星':''));
   }
-  function decorateHeroMarks(heroTips,camp,extras,choice){
-    const tips=new Map(heroTips.map(h=>[h.to,h]));
+  function decorateCampMarks(camp,extras,choice){
     for(const [i,b] of slots.entries()){
-      b.classList.remove('hero-preview');
-      b.querySelector('.hero-tip')?.remove();
       b.classList.toggle('camp-extra',extras.includes(i));
       if(choice?.to===selected&&choice.from!==selected)
         b.classList.toggle('suggested',choice.from===i);
-      const tip=tips.get(i);
-      if(tip){
-        b.classList.add('hero-preview');
-        const label=document.createElement('span');
-        label.className='hero-tip'+(tip.spark?' spark':'');
-        label.setAttribute('aria-hidden','true');
-        for(const k of tip.names){
-          const name=document.createElement('span');name.textContent=k;label.append(name);
-        }
-        b.append(label);
-        b.setAttribute('aria-description',[tip.names.length?'可成将 '+tip.names.join('、'):'',tip.spark?'有微弱灵光':''].filter(Boolean).join('，'));
-      }else if(i===camp)b.setAttribute('aria-description','挖残营，共开 '+(extras.length+1)+' 格');
+      if(i===camp)b.setAttribute('aria-description','挖残营，共开 '+(extras.length+1)+' 格');
       else if(extras.includes(i))b.setAttribute('aria-description','开残营时一并打开');
     }
   }
   function drawMarks() {
     const s=game.s,u=s.slots[selected],step=currentTask();
     warnedCells=game.telegraph?.cells;
-    const actions=game.mergeActions(selected),targets=actions.map(a=>a.from===selected?a.to:a.from);
-    const heroTips=step?[]:heroChoices(selected),escapes=game.escapeTargets(selected);
+    const actions=game.mergeActions(selected),targets=actions.map(a=>a.from===selected?a.to:a.from),escapes=game.escapeTargets(selected);
     const camp=!step&&u?.k===TOOL?s.ground.indexOf('camp'):-1;
     const extras=camp<0?[]:game.checkMove(selected,camp).extra||[];
-    const quick=!!u&&!step&&!drag?.moved&&game.active;
-    const choice=quick?quickChoice(actions,escapes,game.digTargets(selected),heroTips):null;
+    const quick=!!u&&!step&&!drag?.moved&&game.active&&actions.length>0;
+    const choice=quick?quickChoice(actions):null;
     showQuick(choice,quick);
     for(const [i,b] of slots.entries()){
       b.classList.toggle('picked',i===selected);
@@ -293,7 +259,7 @@
       b.classList.toggle('diggable',highlight&&u?.k===TOOL&&!s.open[i]&&game.onLand(i));
       b.setAttribute('aria-pressed',String(i===selected));
     }
-    decorateHeroMarks(heroTips,camp,extras,choice);
+    decorateCampMarks(camp,extras,choice);
     emblems.focus(game,drag?.moved?-1:selected);
     updateHint();
     const cancel=selected>=0;
@@ -1224,8 +1190,8 @@
       <p class="copy"><b>战功榜</b>点「当前阵势」或查看战报，可看本局每位名将和各兵种的实际伤害、击破与会心。离阵后的战功也会保留。</p>
       <p class="copy"><b>军功</b>每破一波 +${C.waveMerit}，击退敌将 +4，最长连营从第 2 将起每将 +4，每位不同名将觉醒 +8。首次入谱的名将 +8、羁绊 +12、觉醒 +15、敌将 +6。失守自动结算，破 ${C.retireWaves} 波或坚守满 ${C.retireAt} 秒即可收兵。</p>
       <p class="copy"><b>摆牌</b>点选一张牌再点目标，也能拖放。整备拍不限时，可布阵、换牌和撤销。破波后自动迎敌，呼吸期选牌或拖牌会暂停倒计时。迎敌时拖牌进入 0.25 倍缓时。异牌换位，同字同星叠到目标升星，最高 7 星。兵营的「合」表示场上有匹配牌，选中后虚线圈出可合位置。</p>
-      <p class="copy"><b>快捷操作</b>选牌后，兵营上方可合星、存留牌或看详情。金框标出推荐落点，优先合到场上已成将的字或古碑。普通作战兵可一键上阵，铲子优先推荐藏宝和特殊地形。也能长按牌、敌人或地块查看详情。</p>
-      <p class="copy"><b>成将</b>兵牌单独出战。将字须在战场横向从左到右或纵向从上到下紧邻成名，才能出战。同一字可以参与多个姓名。选中字牌，空位会浮现已发现的将名，点「成将」可直接落位。微光处藏着新组合。「将」字环显示技能充能。</p>
+      <p class="copy"><b>快捷升级</b>选中有同字同星目标的牌时，兵营上方才出现「合星」按钮。金框标出升级方向，场上主力优先吸收兵营牌。没有可升级目标时不占用布阵栏。</p>
+      <p class="copy"><b>成将</b>兵牌单独出战。将字须在战场横向从左到右或纵向从上到下紧邻成名，才能出战。同一字可以参与多个姓名。字阵完成后会直接按规则出战，不在棋盘上提前揭示姓名。「将」字环显示技能充能。</p>
       <p class="copy"><b>整批征兵</b>每次用桃子换五张，剩下的牌会被替换。价格逐批上涨，刘恒前十批不涨价。钦点牌在对应牌池权重 ×${C.weight}，命中显示「钦」印。击破主将后未入场的护卫撤退。破波时领取整笔军粮，击破和守城仍有额外补给。铲子随机出现，挖残营能额外开相邻两格。</p>
       <p class="copy"><b>留牌与影</b>最右的「留」格不会刷新。「影」能在原位复制同星的兵牌或将字。</p>
       <p class="copy"><b>连营与羁绊</b>共享字相连的武将每多一位，整支连营伤害再乘 1.28。断开后按剩余连通情况重算。有渊源的武将同场会触发羁绊，出现红色绳结。点牌看连线，牌底金焰表示攻速强化，长按看实际加成。</p>
@@ -1291,18 +1257,15 @@
     const {slots}=game.s;
     let to=-1;
     if(button.id==='quickGo'){
-      const choice=quickChoice(game.mergeActions(selected),game.escapeTargets(selected),game.digTargets(selected),heroChoices(selected));
+      const choice=quickChoice(game.mergeActions(selected));
       if(!choice||choice.to!==Number(button.dataset.to)||Number(button.dataset.from)!==(choice.from??selected)||
-        $('quickVerb').textContent!==choice.verb||button.dataset.hero!==(choice.hero||''))return null;
+        $('quickVerb').textContent!==choice.verb)return null;
       to=choice.to;
-    }else if(button.id==='quickSave'){
-      if(slots[STASH])return null;
-      to=STASH;
     }
-    const from=button.id==='quickGo'?Number(button.dataset.from):selected;
-    const type=to<0?'info':game.checkMove(from,to).type;
+    const from=Number(button.dataset.from);
+    const type=game.checkMove(from,to).type;
     if(!type)return null;
-    return {from,to,key:[button.id,selected,selectedId,from,slots[from]?.id,to,slots[to]?.id,type,button.dataset.hero].join('/')};
+    return {from,to,key:[button.id,selected,selectedId,from,slots[from]?.id,to,slots[to]?.id,type].join('/')};
   }
   function bind(){
     $('quick').addEventListener('pointerdown',e=>{
@@ -1314,8 +1277,7 @@
       quickPress=null;
       if(!intent)return;
       if(e.detail&&pressed?.key!==intent.key){notice('目标已变，请重新确认');return;}
-      if(intent.to<0)details(selected);
-      else move(intent.from,intent.to);
+      move(intent.from,intent.to);
     });
     let tacticTimer;
     $('tactic').addEventListener('pointerdown',()=>{

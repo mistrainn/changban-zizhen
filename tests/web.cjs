@@ -210,47 +210,26 @@ test('首战按 3× 推进，落石就绪不逐帧写入，错过施放也能破
   assert.ok(await p.locator('#coach').isHidden());
 });
 
-test('快捷合星、存留牌和开地共用撤销与存档，详情返回保留选牌',async b=>{
+test('快捷栏只在可升级时显示，自动操作只执行合星',async b=>{
   for(const [w,h] of [[320,568],[390,844],[568,320],[844,390]]){
     const f=setup(),p=await open(b,f,w,h);
     const initial=await archive(p);
-    const position=()=>Promise.all(['#board','#bench','#speed','#lineup'].map(sel=>box(p,sel)));
-    const layout=await position();
     await tap(p,slot(91));
-    assert.deepEqual(await position(),layout);
     assert.equal(await text(p,'#quickVerb'),'合星');
     assert.equal(await text(p,'#quickPlace'),'5行5列');
+    assert.equal(await p.locator('#quickSave').count(),0);
+    assert.equal(await p.locator('#quickInfo').count(),0);
     assert.equal(await p.locator('.suggested.mergeable').getAttribute('data-index'),'44');
-    await tap(p,'#quickInfo');
-    assert.match(await text(p,'#dlgTitle'),/弓/);
-    await tap(p,'#sheet .close');await tap(p,'#quickGo');
+    await tap(p,'#quickGo');
     const merged=await archive(p);
     assert.equal(merged.state.slots[44].lv,2);assert.equal(merged.state.slots[91],null);
     assert.ok(await p.locator('#quick').isHidden());
     await tap(p,'#undo');
     assert.deepEqual((await archive(p)).state,initial.state);
     await tap(p,slot(92));
-    assert.equal(await text(p,'#quickVerb'),'上阵');
-    const place=Number(await p.locator('#quickGo').getAttribute('data-to'));
-    await tap(p,'#quickGo');
-    assert.deepEqual((await archive(p)).state.slots[place],initial.state.slots[92]);
-    await tap(p,'#undo');
-    await tap(p,slot(92));await tap(p,'#quickSave');
-    await tap(p,slot(93));
-    assert.ok(await p.locator('#quickSave').isDisabled());
-    assert.deepEqual((await archive(p)).state.slots[C.STASH],f.state.slots[92]);
-    await tap(p,'#undo');await tap(p,'#undo');
-    assert.deepEqual((await archive(p)).state,initial.state);
+    assert.ok(await p.locator('#quick').isHidden());
     await tap(p,slot(90));
-    const chest=f.state.ground.indexOf('chest');
-    assert.equal(await p.locator('#quickGo').getAttribute('data-to'),String(chest));
-    await tap(p,'#quickGo');
-    const dug=(await archive(p)).state;
-    assert.equal(dug.open[chest],true);assert.equal(dug.slots[90],null);
-    assert.equal(dug.food,f.state.food+Math.floor(f.game.cost/2));
-    await tap(p,'#undo');
-    assert.deepEqual((await archive(p)).state,initial.state);
-    assert.deepEqual(await position(),layout);
+    assert.ok(await p.locator('#quick').isHidden());
     await p.context().close();
   }
 });
@@ -269,7 +248,7 @@ test('点红圈有空位就闪避，满格可换位、合星、撤回，红圈�
       assert.equal(await p.locator(slot(91)+'.mergeable').count(),1);
       assert.equal(await p.locator(slot(90)+'.escape').count(),0);
       assert.deepEqual(await box(p,'#bench'),before);
-      await tap(p,{swap:slot(52),merge:'#quickGo',stash:'#quickSave'}[action]);
+      await tap(p,action==='merge'?'#quickGo':action==='swap'?slot(52):slot(95));
     }
     const a=(await archive(p)).state;
     if(action==='merge'){assert.equal(a.slots[44].lv,2);assert.equal(a.slots[91],null);}
