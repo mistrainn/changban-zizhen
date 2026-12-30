@@ -146,7 +146,8 @@ test('两拍切换棋盘与兵营不动，常规军情、冷却和兵种可见',
     const first = await fill();
     await p.clock.runFor(300);
     assert.notEqual(await fill(), first);
-    assert.ok((await box(p, '#speed')).y < h);
+    const speed = await box(p, '#speed');
+    assert.ok(speed.y + speed.height <= h, `${w}×${h} 应完整显示倍速按钮`);
     await p.context().close();
   }
 });

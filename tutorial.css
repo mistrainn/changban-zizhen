@@ -113,6 +113,11 @@ body:not(.quiet) #coachMarks .mark-now .shimmer{animation:coach-glint .85s ease-
       --rail:min(calc(var(--w) - 12px),calc(11.1*var(--p)))}
     #app.coaching .slot{scroll-margin-top:5px}
   }
+  /* 触屏首战的引导区高于常规军情栏，棋盘和外框一起缩放。 */
+  @media(pointer:coarse){
+    #app.coaching{--p:max(24px,min(calc((var(--w) - 8px)/10),calc((var(--h) - 12px)/19.8)));
+      --rail:calc(10*var(--p) + 8px)}
+  }
 }
 .coach-example{display:none}
 @container teaching (min-height:224px){

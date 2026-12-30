@@ -333,16 +333,17 @@ nav button svg{width:53%;height:53%}
   .folio-info dl div{display:block}
 }
 
-/* 路线 A · 竖屏移动端满幅棋盘：横向十格撑满，纵向格子拉成字牌比例。 */
-@media (pointer:coarse) and (max-aspect-ratio:6/5){
+/* 触屏竖版优先铺满宽度，短屏为兵营和倍速留出空间。 */
+@media (pointer:coarse) and (aspect-ratio < 6/5){
   :root{
-    --p:calc((var(--w) - 8px) / 10);
-    --rail:calc(10*var(--p) + 6px);
+    --p:max(24px,min(calc((var(--w) - 8px)/10),calc((var(--h) - 12px)/18)));
+    --rail:calc(10*var(--p) + 8px);
     --f:clamp(10px,calc(.36*var(--p)),22px);
     --depth:1720px;
   }
   body{overflow-y:auto;align-items:flex-start;background-size:auto 100%,cover}
-  #app{width:var(--rail);gap:calc(.52*var(--u));padding:0;align-self:flex-start}
+  #app{width:var(--rail);max-height:var(--h);gap:calc(.52*var(--u));padding:0;align-self:flex-start}
+  #app>:not(#barracks){flex:none}
   header,#report,#lineup,#barracks{width:100%;padding-inline:3px}
   header{height:calc(9.5*var(--v));padding-inline:7px}
   .brand h1{font-size:calc(.57*var(--p))}
@@ -355,18 +356,17 @@ nav button svg{width:53%;height:53%}
   #report .metrics{display:none}
   #alarm{height:100%;font-size:.84em;padding-inline:.55em}
   #frame{width:var(--rail);padding:3px;margin:0;border-radius:3px;transform:none}
-  /* 竖屏仍保留十行棋盘，但每格必须是方印，避免字牌被拉成瘦长匾。 */
   #board{width:calc(10*var(--p));height:calc(10*var(--p));}
   .tray-lip{height:calc(.6*var(--p))}
-  #lineup{height:calc(11.5*var(--v));grid-template-rows:1fr;gap:0;padding-block:0 .2em;border-radius:4px}
-  #app[data-phase=prep] #lineup #tactic{display:none}
-  #app[data-phase=prep] #lineup #roster{grid-area:1/1}
-  #app[data-phase=fight] #lineup{height:calc(15.5*var(--v));grid-template-rows:calc(6.5*var(--v)) minmax(0,1fr);gap:calc(.55*var(--u))}
+  /* 战法、军情和选牌操作共用第二行，开战时不挪动兵营。 */
+  #lineup{height:calc(15.5*var(--v));grid-template-rows:calc(6.5*var(--v)) minmax(0,1fr);
+    gap:calc(.55*var(--u));padding-block:0 .2em;border-radius:4px}
   #roster{font-size:.78em}
   #tactic{gap:calc(2*var(--u));padding-inline:calc(2.5*var(--u))}
   #tactic b{font-size:1.35em}
   .totem{width:calc(7.5*var(--v))}
-  #barracks{margin-top:calc(-.45*var(--u));height:calc(.6*var(--w) + 95px);grid-template-rows:1fr 2.5fr 2.1fr 1fr;gap:calc(1.2*var(--u));padding-block:calc(1.1*var(--u)) calc(1.25*var(--u));border-radius:4px}
+  #barracks{margin-top:calc(-.45*var(--u));min-height:0;height:calc(.6*var(--w) + 95px);
+    grid-template-rows:1fr 2.5fr 2.1fr 1fr;gap:calc(1.2*var(--u));padding-block:calc(1.1*var(--u)) calc(1.25*var(--u));border-radius:4px}
   .cap h2{font-size:1.15em}
   #hint{font-size:.72em}
   #bench{padding-inline:calc(1.1*var(--u));gap:calc(.7*var(--u))}
