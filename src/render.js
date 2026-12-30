@@ -1,1243 +1,1241 @@
 /* 字阵显示层。地图只在开局和缩放时绘制，战斗坐标始终以格为单位。 */
-(function (C) {
-  'use strict';
-  const { COLS, ROWS, FIELD, point, pathAt, ink } = C;
-  const vermilion = '#b43322',
-    blue = '#1e5f74',
-    gold = '#d49a38',
-    green = '#236b58',
-    purple = '#6c3b7a',
-    moon = '#f7f0d6',
-    paleGold = '#f2d89b',
-    black = '#1d2824';
-  const pigments = {
-    刀: vermilion,
-    枪: blue,
-    弓: gold,
-    骑: purple,
-    赵云: blue,
-    岳云: gold,
-    岳飞: vermilion,
-    张飞: vermilion,
-    张辽: gold,
-    张良: blue,
-    张角: purple,
-    李白: blue,
-    白起: vermilion,
-    李广: gold,
-    李牧: green,
-    李信: gold,
-    李靖: blue,
-    韩信: green,
-    杜牧: vermilion,
-    杜甫: blue,
-    关羽: green,
-    项羽: vermilion,
+import * as ink from './ink.js';
+import * as plaque from './plaque.js';
+import { COLS, ROWS, FIELD, point, pathAt, dist2, row } from './field.js';
+import { boardArt, drawWeather } from './landscape.js';
+import { drawEnemy, drawRemains, drawWarnings } from './pieces.js';
+
+const vermilion = '#b43322',
+  blue = '#1e5f74',
+  gold = '#d49a38',
+  green = '#236b58',
+  purple = '#6c3b7a',
+  moon = '#f7f0d6',
+  paleGold = '#f2d89b',
+  black = '#1d2824';
+const pigments = {
+  刀: vermilion,
+  枪: blue,
+  弓: gold,
+  骑: purple,
+  赵云: blue,
+  岳云: gold,
+  岳飞: vermilion,
+  张飞: vermilion,
+  张辽: gold,
+  张良: blue,
+  张角: purple,
+  李白: blue,
+  白起: vermilion,
+  李广: gold,
+  李牧: green,
+  李信: gold,
+  李靖: blue,
+  韩信: green,
+  杜牧: vermilion,
+  杜甫: blue,
+  关羽: green,
+  项羽: vermilion,
+};
+const pigment = (t) => pigments[t.k] || green;
+const glyphs = { 白起: '杀', 张飞: '吼', 李白: '醉', 韩信: '伏', 张角: '雷' };
+const messages = new Set(['skillTag', 'tag', 'damage', 'money', 'critical', 'inscription']);
+const P = 96,
+  W = COLS * P,
+  H = ROWS * P,
+  tau = 2 * Math.PI;
+const clamp = (v, l, h) => Math.max(l, Math.min(h, v));
+const xy = (q) => ({ x: q.x * P, y: q.y * P });
+const at = (i) => xy(point(i));
+// (x,y) 是地面投影，h 是离地高度。阴影和实体在同一帧使用同一个姿态。
+function arc(a, b, k, peak) {
+  const dx = b.x - a.x,
+    dy = b.y - a.y;
+  return {
+    x: a.x + k * dx,
+    y: a.y + k * dy,
+    h: 4 * peak * k * (1 - k),
+    angle: Math.atan2(dy - 4 * peak * (1 - 2 * k), dx),
   };
-  const pigment = (t) => pigments[t.k] || green;
-  const glyphs = { 白起: '杀', 张飞: '吼', 李白: '醉', 韩信: '伏', 张角: '雷' };
-  const messages = new Set(['skillTag', 'tag', 'damage', 'money', 'critical', 'inscription']);
-  const el = (id) => document.getElementById(id);
-  const P = 96,
-    W = COLS * P,
-    H = ROWS * P,
-    tau = 2 * Math.PI;
-  const clamp = (v, l, h) => Math.max(l, Math.min(h, v));
-  const xy = (q) => ({ x: q.x * P, y: q.y * P });
-  const at = (i) => xy(point(i));
-  // (x,y) 是地面投影，h 是离地高度。阴影和实体在同一帧使用同一个姿态。
-  function arc(a, b, k, peak) {
-    const dx = b.x - a.x,
-      dy = b.y - a.y;
-    return {
-      x: a.x + k * dx,
-      y: a.y + k * dy,
-      h: 4 * peak * k * (1 - k),
-      angle: Math.atan2(dy - 4 * peak * (1 - 2 * k), dx),
-    };
-  }
-  function flight(f, r) {
-    switch (f.type) {
-      case 'arrow':
-        return arc(f, f.q, r, Math.min(54, Math.hypot(f.q.x - f.x, f.q.y - f.y) * 0.2));
-      case 'sunArrow':
-        return arc(f, f.q, Math.min(1, r * 1.6), 68);
-      case 'hammer':
-        return arc(f, f.q, Math.min(1, r * 1.65), 102);
-      case 'stone': {
-        const k = clamp((r - f.delay) / 0.38, 0, 1);
-        if (k > 0 && k < 1) return { x: f.x + 84 * (1 - k), y: f.y, h: 217 * (1 - k * k) };
-      }
+}
+function flight(f, r) {
+  switch (f.type) {
+    case 'arrow':
+      return arc(f, f.q, r, Math.min(54, Math.hypot(f.q.x - f.x, f.q.y - f.y) * 0.2));
+    case 'sunArrow':
+      return arc(f, f.q, Math.min(1, r * 1.6), 68);
+    case 'hammer':
+      return arc(f, f.q, Math.min(1, r * 1.65), 102);
+    case 'stone': {
+      const k = clamp((r - f.delay) / 0.38, 0, 1);
+      if (k > 0 && k < 1) return { x: f.x + 84 * (1 - k), y: f.y, h: 217 * (1 - k * k) };
     }
   }
-  function castShadow(c, p, arrow) {
-    c.save();
-    c.translate(p.x + p.h * 0.16, p.y + p.h * 0.12);
-    c.globalAlpha = 0.34 / (1 + p.h * 0.016);
-    c.fillStyle = black;
-    if (arrow) c.rotate(p.angle);
-    c.beginPath();
-    c.ellipse(arrow ? -21 : 0, 0, arrow ? 23 : 29, arrow ? 4 : 12, 0, 0, tau);
+}
+function castShadow(c, p, arrow) {
+  c.save();
+  c.translate(p.x + p.h * 0.16, p.y + p.h * 0.12);
+  c.globalAlpha = 0.34 / (1 + p.h * 0.016);
+  c.fillStyle = black;
+  if (arrow) c.rotate(p.angle);
+  c.beginPath();
+  c.ellipse(arrow ? -21 : 0, 0, arrow ? 23 : 29, arrow ? 4 : 12, 0, 0, tau);
+  c.fill();
+  c.restore();
+}
+function rect(c, x, y, w, h, r, fill, stroke, width = 1) {
+  c.beginPath();
+  c.roundRect(x, y, w, h, r);
+  if (fill) {
+    c.fillStyle = fill;
     c.fill();
-    c.restore();
   }
-  function rect(c, x, y, w, h, r, fill, stroke, width = 1) {
-    c.beginPath();
-    c.roundRect(x, y, w, h, r);
-    if (fill) {
-      c.fillStyle = fill;
-      c.fill();
-    }
-    if (stroke) {
-      c.lineWidth = width;
-      c.strokeStyle = stroke;
-      c.stroke();
-    }
-  }
-  function circle(c, x, y, r, fill, stroke, width = 1) {
-    c.beginPath();
-    c.arc(x, y, r, 0, tau);
-    if (fill) {
-      c.fillStyle = fill;
-      c.fill();
-    }
-    if (stroke) {
-      c.lineWidth = width;
-      c.strokeStyle = stroke;
-      c.stroke();
-    }
-  }
-  function line(c, x, y, u, v, color, w = 1) {
-    c.lineWidth = w;
-    c.strokeStyle = color;
-    c.beginPath();
-    c.moveTo(x, y);
-    c.lineTo(u, v);
-    c.stroke();
-  }
-  function text(c, x, y, str, size, color, edge = '', font = 'Zhen') {
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    const fam = font === 'Zhen' ? "Zhen, 'STKaiti', 'KaiTi', serif" : font + ', serif';
-    c.font = (font === 'Zhen' ? '' : 'bold ') + size + 'px ' + fam;
-    if (edge) {
-      c.lineWidth = size * 0.135;
-      c.strokeStyle = edge;
-      c.strokeText(str, x, y);
-    }
-    c.fillStyle = color;
-    c.fillText(str, x, y);
-  }
-  function road(c, path, width, color) {
-    c.beginPath();
-    for (const [index, i] of path.entries()) {
-      const a = at(i);
-      if (index === 0) c.moveTo(a.x, a.y);
-      else c.lineTo(a.x, a.y);
-    }
+  if (stroke) {
     c.lineWidth = width;
-    c.strokeStyle = color;
+    c.strokeStyle = stroke;
     c.stroke();
   }
-  function chevron(c, x, y, angle, size, color) {
-    c.save();
-    c.translate(x, y);
-    c.rotate(angle);
-    c.beginPath();
-    c.moveTo(-size * 0.47, -size * 0.72);
-    c.lineTo(size * 0.3, 0);
-    c.lineTo(-size * 0.47, size * 0.72);
-    c.lineWidth = size * 0.32;
-    c.strokeStyle = color;
+}
+function circle(c, x, y, r, fill, stroke, width = 1) {
+  c.beginPath();
+  c.arc(x, y, r, 0, tau);
+  if (fill) {
+    c.fillStyle = fill;
+    c.fill();
+  }
+  if (stroke) {
+    c.lineWidth = width;
+    c.strokeStyle = stroke;
     c.stroke();
-    c.restore();
   }
-  function setCanvas(c, ratio) {
-    c.canvas.width = Math.round(W * ratio);
-    c.canvas.height = Math.round(H * ratio);
-    c.setTransform(c.canvas.width / W, 0, 0, c.canvas.height / H, 0, 0);
-    c.lineCap = 'round';
-    c.lineJoin = 'round';
+}
+function line(c, x, y, u, v, color, w = 1) {
+  c.lineWidth = w;
+  c.strokeStyle = color;
+  c.beginPath();
+  c.moveTo(x, y);
+  c.lineTo(u, v);
+  c.stroke();
+}
+function text(c, x, y, str, size, color, edge = '', font = 'Zhen') {
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  const fam = font === 'Zhen' ? "Zhen, 'STKaiti', 'KaiTi', serif" : font + ', serif';
+  c.font = (font === 'Zhen' ? '' : 'bold ') + size + 'px ' + fam;
+  if (edge) {
+    c.lineWidth = size * 0.135;
+    c.strokeStyle = edge;
+    c.strokeText(str, x, y);
   }
-  class Scene {
-    constructor(game, reduced = matchMedia('(prefers-reduced-motion:reduce)').matches) {
-      this.ground = el('residue').getContext('2d');
-      this.map = el('map').getContext('2d');
-      this.aim = el('aim').getContext('2d');
-      this.fg = el('battle').getContext('2d');
-      this._reduced = reduced;
-      this.shake = 0;
-      this.reset(game);
+  c.fillStyle = color;
+  c.fillText(str, x, y);
+}
+function road(c, path, width, color) {
+  c.beginPath();
+  for (const [index, i] of path.entries()) {
+    const a = at(i);
+    if (index === 0) c.moveTo(a.x, a.y);
+    else c.lineTo(a.x, a.y);
+  }
+  c.lineWidth = width;
+  c.strokeStyle = color;
+  c.stroke();
+}
+function chevron(c, x, y, angle, size, color) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(angle);
+  c.beginPath();
+  c.moveTo(-size * 0.47, -size * 0.72);
+  c.lineTo(size * 0.3, 0);
+  c.lineTo(-size * 0.47, size * 0.72);
+  c.lineWidth = size * 0.32;
+  c.strokeStyle = color;
+  c.stroke();
+  c.restore();
+}
+function setCanvas(c, ratio) {
+  c.canvas.width = Math.round(W * ratio);
+  c.canvas.height = Math.round(H * ratio);
+  c.setTransform(c.canvas.width / W, 0, 0, c.canvas.height / H, 0, 0);
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+}
+class Scene {
+  constructor(game, reduced, doc = document) {
+    const el = (id) => doc.getElementById(id);
+    this.board = el('board');
+    this.ground = el('residue').getContext('2d');
+    this.map = el('map').getContext('2d');
+    this.aim = el('aim').getContext('2d');
+    this.fg = el('battle').getContext('2d');
+    this._reduced = reduced ?? doc.defaultView.matchMedia('(prefers-reduced-motion:reduce)').matches;
+    this.shake = 0;
+    this.reset(game);
+  }
+  get reduced() {
+    return this._reduced;
+  }
+  set reduced(value) {
+    if (value === this._reduced) return;
+    this._reduced = value;
+    if (value) {
+      this.fx = this.fx.filter((f) => messages.has(f.type) && f.type !== 'money');
+      this.particles.length = this.stains.length = 0;
+      this.damaged.clear();
+      this.impact = this.shake = 0;
     }
-    get reduced() {
-      return this._reduced;
-    }
-    set reduced(value) {
-      if (value === this._reduced) return;
-      this._reduced = value;
-      if (value) {
-        this.fx = this.fx.filter((f) => messages.has(f.type) && f.type !== 'money');
-        this.particles.length = this.stains.length = 0;
-        this.damaged.clear();
-        this.impact = this.shake = 0;
-      }
-      // 设置页和整备拍也要刷新已有的天气、战痕与受击帧。
-      this.draw(0);
-    }
-    reset(game) {
-      this.stains = [];
-      this.impact = 0;
-      this.plaques = C.plaque.layout(game);
-      this.game = game;
-      this.tempo = 1;
-      this.needsClear = false;
-      this.fx = [];
-      this.particles = [];
-      this.damaged = new Map();
-      this.t = 0;
-      this.range = null;
-      this.shake = 0;
-      this.resize();
-    }
-    resize() {
-      const board = el('board'),
-        box = board.getBoundingClientRect();
-      this.p = (board.offsetWidth || box.width) / COLS;
-      const scale = Math.min(2.65, (this.p / P) * Math.max(1.5, devicePixelRatio || 1));
-      for (const ctx of [this.map, this.ground, this.aim, this.fg]) setCanvas(ctx, scale);
-      C.boardArt(this.map, this.game);
-      this.preview(this.range);
-      this.draw(0);
-    }
-    preview(input, plan = this.game) {
-      this.range = input;
-      const c = this.aim;
-      c.clearRect(0, 0, W, H);
-      const list = Array.isArray(input) ? input : input ? [input] : [];
-      for (const t of list) {
-        const { x, y } = xy(t),
-          r = t.range * P;
-        c.save();
-        const ok = t.def.support || t.coverage.length > 0;
-        if (t.def.style === 'rope') {
-          for (const rope of plan.ropes)
-            if (rope.start === t.left || rope.end === t.left) {
-              const a = at(rope.start),
-                b = at(rope.end);
-              line(c, a.x, a.y, b.x, b.y, green, 9);
-              for (const j of rope.crossing) {
-                const target = at(this.game.s.path[j]);
-                circle(c, target.x, target.y, 15, moon, green, 5);
-              }
+    // 设置页和整备拍也要刷新已有的天气、战痕与受击帧。
+    this.draw(0);
+  }
+  reset(game) {
+    this.stains = [];
+    this.impact = 0;
+    this.plaques = plaque.layout(game);
+    this.game = game;
+    this.tempo = 1;
+    this.needsClear = false;
+    this.fx = [];
+    this.particles = [];
+    this.damaged = new Map();
+    this.t = 0;
+    this.range = null;
+    this.shake = 0;
+    this.resize();
+  }
+  resize() {
+    const board = this.board,
+      box = board.getBoundingClientRect();
+    this.p = (board.offsetWidth || box.width) / COLS;
+    const ratio = board.ownerDocument.defaultView.devicePixelRatio || 1;
+    const scale = Math.min(2.65, (this.p / P) * Math.max(1.5, ratio));
+    for (const ctx of [this.map, this.ground, this.aim, this.fg]) setCanvas(ctx, scale);
+    boardArt(this.map, this.game);
+    this.preview(this.range);
+    this.draw(0);
+  }
+  preview(input, plan = this.game) {
+    this.range = input;
+    const c = this.aim;
+    c.clearRect(0, 0, W, H);
+    const list = Array.isArray(input) ? input : input ? [input] : [];
+    for (const t of list) {
+      const { x, y } = xy(t),
+        r = t.range * P;
+      c.save();
+      const ok = t.def.support || t.coverage.length > 0;
+      if (t.def.style === 'rope') {
+        for (const rope of plan.ropes)
+          if (rope.start === t.left || rope.end === t.left) {
+            const a = at(rope.start),
+              b = at(rope.end);
+            line(c, a.x, a.y, b.x, b.y, green, 9);
+            for (const j of rope.crossing) {
+              const target = at(this.game.s.path[j]);
+              circle(c, target.x, target.y, 15, moon, green, 5);
             }
-          c.restore();
-          continue;
-        }
-        c.setLineDash([8, 6]);
-        circle(c, x, y, r, ok ? '#236b5821' : '#b4332223', ok ? '#236b58cc' : vermilion, 3.1);
-        c.setLineDash([]);
-        if (t.def.style === 'advisor') {
-          for (const ally of plan.towers)
-            if (!ally.disabled && !ally.def.support && C.dist2(t, ally) <= t.range * t.range) {
-              for (const i of new Set([ally.left, ally.right])) {
-                const p = at(i);
-                rect(c, p.x - 45, p.y - 46, 90, 90, 12, null, purple, 6);
-              }
-            }
-          c.restore();
-          continue;
-        }
-        c.beginPath();
-        c.arc(x, y, r, 0, tau);
-        c.clip();
-        road(c, this.game.s.path, 54, '#236b5855');
-        road(c, this.game.s.path, 5, '#236b58e6');
+          }
         c.restore();
+        continue;
       }
+      c.setLineDash([8, 6]);
+      circle(c, x, y, r, ok ? '#236b5821' : '#b4332223', ok ? '#236b58cc' : vermilion, 3.1);
+      c.setLineDash([]);
+      if (t.def.style === 'advisor') {
+        for (const ally of plan.towers)
+          if (!ally.disabled && !ally.def.support && dist2(t, ally) <= t.range * t.range) {
+            for (const i of new Set([ally.left, ally.right])) {
+              const p = at(i);
+              rect(c, p.x - 45, p.y - 46, 90, 90, 12, null, purple, 6);
+            }
+          }
+        c.restore();
+        continue;
+      }
+      c.beginPath();
+      c.arc(x, y, r, 0, tau);
+      c.clip();
+      road(c, this.game.s.path, 54, '#236b5855');
+      road(c, this.game.s.path, 5, '#236b58e6');
+      c.restore();
     }
-    stain(p, kind, delay = 0) {
-      if (this.reduced) return;
-      if (this.stains.length === 25) this.stains.shift();
-      this.stains.push({ ...p, kind, seed: Math.random(), t: -delay, d: 2 + Math.random() });
+  }
+  stain(p, kind, delay = 0) {
+    if (this.reduced) return;
+    if (this.stains.length === 25) this.stains.shift();
+    this.stains.push({ ...p, kind, seed: Math.random(), t: -delay, d: 2 + Math.random() });
+  }
+  drawGround(dt) {
+    const c = this.ground;
+    c.clearRect(0, 0, W, H);
+    drawWeather(c, this.game, this.t, this.reduced);
+    if (this.reduced) {
+      this.stains.length = 0;
+      return;
     }
-    drawGround(dt) {
-      const c = this.ground;
-      c.clearRect(0, 0, W, H);
-      C.drawWeather(c, this.game, this.t, this.reduced);
-      if (this.reduced) {
-        this.stains.length = 0;
+    for (const f of this.stains) {
+      f.t += dt;
+      if (f.t < 0 || f.t >= f.d) continue;
+      c.save();
+      c.translate(f.x, f.y);
+      ink.stain(c, f.kind, f.seed, f.t / f.d);
+      c.restore();
+    }
+    this.stains = this.stains.filter((f) => f.t < f.d);
+    for (const f of this.fx) {
+      f.pose = flight(f, clamp(f.t / f.d, 0, 1));
+      if (f.pose?.h > 0) castShadow(c, f.pose, f.type === 'arrow' || f.type === 'sunArrow');
+    }
+  }
+  bursts(p, n, color, kind = 'spark') {
+    if (this.reduced) return;
+    const budget = this.tempo >= 3 ? 58 : 128;
+    n = Math.min(Math.ceil(n / Math.sqrt(this.tempo)), budget - this.particles.length);
+    const mist = kind === 'mist';
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * tau,
+        v = (66 + Math.random() * 140) * (mist ? 0.33 : 1);
+      this.particles.push({
+        ...p,
+        kind,
+        seed: Math.random(),
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v - 42,
+        r: (mist ? 18 : kind === 'shard' ? 5 : 2) + Math.random() * (mist ? 15 : 4),
+        ttl: (mist ? 0.55 : 0.23) + Math.random() * 0.23,
+        t: 0,
+        color: kind === 'spark' && i % 3 === 0 ? moon : color,
+      });
+    }
+  }
+  calligraphy(p, char, color, priority = false) {
+    if (this.reduced) {
+      this.add('tag', p, 0.62, { text: char });
+      return;
+    }
+    // 同一击杀链只盖一次印，战法和觉醒优先。
+    if (priority) this.fx = this.fx.filter((f) => f.type !== 'glyph');
+    else if (this.fx.some((f) => f.type === 'glyph' && (f.text === char || f.t < 0.3))) return;
+    this.add('glyph', p, 0.72, { text: char, color });
+  }
+  inscription(p, text, seal, color, below = p.y < P * 1.9) {
+    const pad = text.length * 28 + 68;
+    const x = clamp(p.x, pad, W - pad),
+      y = clamp(p.y + (below ? 1.2 : -1.2) * P, 0.73 * P, H - 0.73 * P);
+    this.add('inscription', { x, y }, 0.5, { text, seal, color });
+  }
+  lift(t) {
+    return this.plaques.cells.get(t.left)?.group.lift || 0;
+  }
+  source(t) {
+    const p = xy(t);
+    p.y -= this.lift(t);
+    return p;
+  }
+  join(t) {
+    if (this.reduced) return;
+    const a = at(t.left),
+      b = at(t.right),
+      lift = this.lift(t);
+    a.y -= lift;
+    b.y -= lift;
+    this.add('join', a, 0.36, { to: b, lag: 0.06 });
+    this.shake = Math.max(this.shake, 0.13);
+  }
+  add(type, p, d, props) {
+    const fast = this.tempo >= 3,
+      busy = fast || this.game.s.mobs.length > 18;
+    const message = messages.has(type);
+    if (this.reduced && !message) return;
+    if (type === 'money' && (busy || this.reduced)) return;
+    if (
+      type === 'skillTag' &&
+      !props.bad &&
+      this.fx.some(
+        (f) => f.type === 'skillTag' && (busy || (Math.abs(f.x - p.x) < 160 && Math.abs(f.y - p.y) < 68))
+      )
+    )
+      return;
+    if (type === 'damage' && this.fx.filter((f) => f.type === 'damage').length >= (busy ? 4 : 9)) return;
+    if (
+      !message &&
+      type !== 'glyph' &&
+      type !== 'join' &&
+      type !== 'remains' &&
+      this.fx.length >= (busy ? 35 : 68)
+    )
+      return;
+    if (this.fx.length >= 80) this.fx.shift();
+    const duration =
+      type === 'remains' || type === 'inscription'
+        ? d
+        : message
+          ? busy
+            ? d * 0.74
+            : d
+          : d / Math.sqrt(this.tempo);
+    this.fx.push({ type, ...p, d: duration, t: -(props.lag || 0), ...props });
+  }
+  event(ev, p, numbers) {
+    this.plaques = plaque.layout(this.game);
+    if (ev === 'formation') {
+      const { group = [], newBonds, awakened } = p;
+      for (const t of group) {
+        if (t.camp >= 2) this.add('ring', xy(t), 0.55, { color: green, span: 59 });
+      }
+      for (const { bond, from, to } of newBonds) {
+        this.add('silk', xy(from), 1.15, { to: xy(to) });
+        for (const t of [from, to]) this.bursts(xy(t), 10, vermilion);
+        const pt = xy({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
+        this.add('skillTag', pt, 1.28, { text: bond.name });
+      }
+      for (const t of awakened) {
+        this.join(t);
+        if (!p.firstAwakening && group.length < 3) this.add('pillar', xy(t), 0.61, {});
+        this.add('ring', xy(t), 0.88, { color: purple, span: 120 });
+        this.bursts(xy(t), 18, purple);
+      }
+      if (group.length >= 3) {
+        const n = '〇一二三四五六七八九'[group.length] || group.length;
+        const rows = group.flatMap((t) => [row(t.left), row(t.right)]);
+        const top = Math.min(...rows),
+          bottom = Math.max(...rows);
+        const x = group.reduce((sum, t) => sum + t.x, 0) / group.length;
+        const y = top >= 2 ? top + 0.5 : bottom + 0.5;
+        this.inscription(xy({ x, y }), n + '将连营', p.firstAwakening ? '觉醒' : '合', '#193f37', top < 2);
+      } else if (p.firstAwakening) {
+        const anchor = awakened[0],
+          focus = anchor.litHubs?.[0];
+        this.inscription(focus === undefined ? xy(anchor) : at(focus), '觉醒', '初', '#4b3157');
+      } else if (group.length > 1 && !newBonds.length) {
+        this.add('skillTag', xy(group[0]), 1, { text: group.length + ' 将连营', color: green });
+      }
+    } else if (ev === 'copy') {
+      if (p.a < FIELD || p.b < FIELD)
+        this.add('ring', at(p.a < FIELD ? p.a : p.b), 0.52, { color: purple, span: 69 });
+    } else if (ev === 'echo') {
+      this.add('dashTrail', xy(p.t), 0.32, { pts: [xy(p.t), ...p.targets.map(xy)], color: purple });
+    } else if (ev === 'guard') {
+      const gate = at(this.game.s.path.at(-1));
+      if (!this.reduced) this.impact = 0.06;
+      this.add('ring', gate, 0.82, { color: gold, span: 148 });
+      this.add('skillTag', gate, 1.38, { text: '虎符 · 虎贲出城', color: gold });
+      this.bursts(gate, 27, gold);
+    } else if (ev === 'rout') {
+      for (const m of p.targets.slice(0, 5)) {
+        this.bursts(xy(m), 6, gold);
+        this.add('ring', xy(m), 0.27, { color: gold, span: 37 });
+      }
+    } else if (ev === 'tactic') {
+      const focus = p.targets.find((m) => m.k === '将') || p.targets[0];
+      this.calligraphy(
+        xy(focus),
+        { 官渡: '焚', 八卦阵: '定', 虎牢关: '崩' }[p.field],
+        p.field === '八卦阵' ? blue : vermilion,
+        true
+      );
+      if (p.field === '虎牢关') {
+        const hit = [
+          ...p.targets.filter((m) => m.k === '将'),
+          ...p.targets.filter((m) => m.k !== '将').slice(0, 7),
+        ];
+        hit.slice(0, 11).forEach((m, i) => this.add('stone', xy(m), 0.69, { delay: i * 0.025 }));
+      } else if (p.field === '八卦阵') {
+        this.add('sigil', xy(focus), 1.13, {});
+        for (const m of p.targets.slice(0, 10)) this.add('ring', xy(m), 0.73, { color: green, span: 48 });
+      } else {
+        for (const m of p.targets.slice(0, 8))
+          this.stain(xy(m), 'scorch', 0.22 + (m.d / this.game.s.path.length) * 0.65);
+        this.add('flames', { x: 0, y: 0 }, 1.46, { pts: this.game.s.path.map(at) });
+      }
+    } else if (ev === 'snare') {
+      this.add('ring', xy(p.m), 0.31, { color: blue, span: 35 });
+    } else if (ev === 'charge') {
+      this.add('skillTag', xy(p.t), 0.85, { text: p.text, color: pigment(p.t) });
+    } else if (ev === 'mine') {
+      const spot = xy(p.z);
+      this.stain(spot, 'sigil');
+      this.bursts(spot, 4, black, 'mist');
+      this.add('quake', spot, 0.38, { r: p.z.r * P });
+      this.add('ring', spot, 0.62, { color: green, span: p.z.r * P });
+      this.bursts(spot, 15, gold);
+    } else if (ev === 'spread') {
+      const spot = xy(p.m);
+      for (const m of p.targets.slice(0, 4))
+        this.add('dashLine', spot, 0.32, { to: xy(m), color: vermilion });
+      if (p.death) {
+        this.stain(spot, 'scorch');
+        this.add('ring', spot, 0.37, { color: vermilion, span: 2 * P });
+        this.bursts(spot, 12, vermilion);
+      }
+    } else if (ev === 'swordWave') {
+      const { t, first, targets } = p;
+      const angle = Math.atan2(first.y - t.y, first.x - t.x);
+      for (let j = -2; j <= 2; j++)
+        this.add('crescent', xy(t), 0.28, {
+          r: (t.range + 0.45 + j * 0.15) * P,
+          angle: angle - 0.5 + j * 0.19,
+          color: blue,
+          fan: true,
+        });
+      if (t.awake)
+        for (const m of targets.slice(0, 6)) this.add('slash', xy(t), 0.26, { q: xy(m), color: blue });
+    } else if (ev === 'attack') {
+      const { t, targets, special } = p;
+      if (this.reduced || this.fx.length >= (this.tempo >= 3 ? 18 : 42)) return;
+      const src = this.source(t),
+        a = t.def.style,
+        cut = ['whirl', 'sweep', 'roar', 'smash'].includes(a);
+      if (a === 'arc') {
+        this.add('dashTrail', src, 0.28, { pts: [src, ...targets.map(xy)], color: pigment(t) });
         return;
       }
-      for (const f of this.stains) {
-        f.t += dt;
-        if (f.t < 0 || f.t >= f.d) continue;
-        c.save();
-        c.translate(f.x, f.y);
-        ink.stain(c, f.kind, f.seed, f.t / f.d);
-        c.restore();
-      }
-      this.stains = this.stains.filter((f) => f.t < f.d);
-      for (const f of this.fx) {
-        f.pose = flight(f, clamp(f.t / f.d, 0, 1));
-        if (f.pose?.h > 0) castShadow(c, f.pose, f.type === 'arrow' || f.type === 'sunArrow');
-      }
-    }
-    bursts(p, n, color, kind = 'spark') {
-      if (this.reduced) return;
-      const budget = this.tempo >= 3 ? 58 : 128;
-      n = Math.min(Math.ceil(n / Math.sqrt(this.tempo)), budget - this.particles.length);
-      const mist = kind === 'mist';
-      for (let i = 0; i < n; i++) {
-        const a = Math.random() * tau,
-          v = (66 + Math.random() * 140) * (mist ? 0.33 : 1);
-        this.particles.push({
-          ...p,
-          kind,
-          seed: Math.random(),
-          vx: Math.cos(a) * v,
-          vy: Math.sin(a) * v - 42,
-          r: (mist ? 18 : kind === 'shard' ? 5 : 2) + Math.random() * (mist ? 15 : 4),
-          ttl: (mist ? 0.55 : 0.23) + Math.random() * 0.23,
-          t: 0,
-          color: kind === 'spark' && i % 3 === 0 ? moon : color,
+      const type = cut ? 'slash' : ['arrow', 'execute', 'hunt'].includes(a) ? 'arrow' : 'stab';
+      for (const m of targets.slice(0, cut ? 1 : special ? 4 : 2)) {
+        const q = xy(m);
+        this.add(type, src, type === 'arrow' ? 0.29 : type === 'slash' ? 0.22 : 0.16, {
+          q,
+          special,
+          color: pigment(t),
         });
       }
-    }
-    calligraphy(p, char, color, priority = false) {
-      if (this.reduced) {
-        this.add('tag', p, 0.62, { text: char });
-        return;
-      }
-      // 同一击杀链只盖一次印，战法和觉醒优先。
-      if (priority) this.fx = this.fx.filter((f) => f.type !== 'glyph');
-      else if (this.fx.some((f) => f.type === 'glyph' && (f.text === char || f.t < 0.3))) return;
-      this.add('glyph', p, 0.72, { text: char, color });
-    }
-    inscription(p, text, seal, color, below = p.y < P * 1.9) {
-      const pad = text.length * 28 + 68;
-      const x = clamp(p.x, pad, W - pad),
-        y = clamp(p.y + (below ? 1.2 : -1.2) * P, 0.73 * P, H - 0.73 * P);
-      this.add('inscription', { x, y }, 0.5, { text, seal, color });
-    }
-    lift(t) {
-      return this.plaques.cells.get(t.left)?.group.lift || 0;
-    }
-    source(t) {
-      const p = xy(t);
-      p.y -= this.lift(t);
-      return p;
-    }
-    join(t) {
-      if (this.reduced) return;
-      const a = at(t.left),
-        b = at(t.right),
-        lift = this.lift(t);
-      a.y -= lift;
-      b.y -= lift;
-      this.add('join', a, 0.36, { to: b, lag: 0.06 });
-      this.shake = Math.max(this.shake, 0.13);
-    }
-    add(type, p, d, props) {
-      const fast = this.tempo >= 3,
-        busy = fast || this.game.s.mobs.length > 18;
-      const message = messages.has(type);
-      if (this.reduced && !message) return;
-      if (type === 'money' && (busy || this.reduced)) return;
-      if (
-        type === 'skillTag' &&
-        !props.bad &&
-        this.fx.some(
-          (f) => f.type === 'skillTag' && (busy || (Math.abs(f.x - p.x) < 160 && Math.abs(f.y - p.y) < 68))
-        )
-      )
-        return;
-      if (type === 'damage' && this.fx.filter((f) => f.type === 'damage').length >= (busy ? 4 : 9)) return;
-      if (
-        !message &&
-        type !== 'glyph' &&
-        type !== 'join' &&
-        type !== 'remains' &&
-        this.fx.length >= (busy ? 35 : 68)
-      )
-        return;
-      if (this.fx.length >= 80) this.fx.shift();
-      const duration =
-        type === 'remains' || type === 'inscription'
-          ? d
-          : message
-            ? busy
-              ? d * 0.74
-              : d
-            : d / Math.sqrt(this.tempo);
-      this.fx.push({ type, ...p, d: duration, t: -(props.lag || 0), ...props });
-    }
-    event(ev, p, numbers) {
-      this.plaques = C.plaque.layout(this.game);
-      if (ev === 'formation') {
-        const { group = [], newBonds, awakened } = p;
-        for (const t of group) {
-          if (t.camp >= 2) this.add('ring', xy(t), 0.55, { color: green, span: 59 });
-        }
-        for (const { bond, from, to } of newBonds) {
-          this.add('silk', xy(from), 1.15, { to: xy(to) });
-          for (const t of [from, to]) this.bursts(xy(t), 10, vermilion);
-          const pt = xy({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
-          this.add('skillTag', pt, 1.28, { text: bond.name });
-        }
-        for (const t of awakened) {
-          this.join(t);
-          if (!p.firstAwakening && group.length < 3) this.add('pillar', xy(t), 0.61, {});
-          this.add('ring', xy(t), 0.88, { color: purple, span: 120 });
-          this.bursts(xy(t), 18, purple);
-        }
-        if (group.length >= 3) {
-          const n = '〇一二三四五六七八九'[group.length] || group.length;
-          const rows = group.flatMap((t) => [C.row(t.left), C.row(t.right)]);
-          const top = Math.min(...rows),
-            bottom = Math.max(...rows);
-          const x = group.reduce((sum, t) => sum + t.x, 0) / group.length;
-          const y = top >= 2 ? top + 0.5 : bottom + 0.5;
-          this.inscription(xy({ x, y }), n + '将连营', p.firstAwakening ? '觉醒' : '合', '#193f37', top < 2);
-        } else if (p.firstAwakening) {
-          const anchor = awakened[0],
-            focus = anchor.litHubs?.[0];
-          this.inscription(focus === undefined ? xy(anchor) : at(focus), '觉醒', '初', '#4b3157');
-        } else if (group.length > 1 && !newBonds.length) {
-          this.add('skillTag', xy(group[0]), 1, { text: group.length + ' 将连营', color: green });
-        }
-      } else if (ev === 'copy') {
-        if (p.a < FIELD || p.b < FIELD)
-          this.add('ring', at(p.a < FIELD ? p.a : p.b), 0.52, { color: purple, span: 69 });
-      } else if (ev === 'echo') {
-        this.add('dashTrail', xy(p.t), 0.32, { pts: [xy(p.t), ...p.targets.map(xy)], color: purple });
-      } else if (ev === 'guard') {
-        const gate = at(this.game.s.path.at(-1));
-        if (!this.reduced) this.impact = 0.06;
-        this.add('ring', gate, 0.82, { color: gold, span: 148 });
-        this.add('skillTag', gate, 1.38, { text: '虎符 · 虎贲出城', color: gold });
-        this.bursts(gate, 27, gold);
-      } else if (ev === 'rout') {
-        for (const m of p.targets.slice(0, 5)) {
-          this.bursts(xy(m), 6, gold);
-          this.add('ring', xy(m), 0.27, { color: gold, span: 37 });
-        }
-      } else if (ev === 'tactic') {
-        const focus = p.targets.find((m) => m.k === '将') || p.targets[0];
-        this.calligraphy(
-          xy(focus),
-          { 官渡: '焚', 八卦阵: '定', 虎牢关: '崩' }[p.field],
-          p.field === '八卦阵' ? blue : vermilion,
-          true
-        );
-        if (p.field === '虎牢关') {
-          const hit = [
-            ...p.targets.filter((m) => m.k === '将'),
-            ...p.targets.filter((m) => m.k !== '将').slice(0, 7),
-          ];
-          hit.slice(0, 11).forEach((m, i) => this.add('stone', xy(m), 0.69, { delay: i * 0.025 }));
-        } else if (p.field === '八卦阵') {
-          this.add('sigil', xy(focus), 1.13, {});
-          for (const m of p.targets.slice(0, 10)) this.add('ring', xy(m), 0.73, { color: green, span: 48 });
-        } else {
-          for (const m of p.targets.slice(0, 8))
-            this.stain(xy(m), 'scorch', 0.22 + (m.d / this.game.s.path.length) * 0.65);
-          this.add('flames', { x: 0, y: 0 }, 1.46, { pts: this.game.s.path.map(at) });
-        }
-      } else if (ev === 'snare') {
-        this.add('ring', xy(p.m), 0.31, { color: blue, span: 35 });
-      } else if (ev === 'charge') {
-        this.add('skillTag', xy(p.t), 0.85, { text: p.text, color: pigment(p.t) });
-      } else if (ev === 'mine') {
-        const spot = xy(p.z);
-        this.stain(spot, 'sigil');
-        this.bursts(spot, 4, black, 'mist');
-        this.add('quake', spot, 0.38, { r: p.z.r * P });
-        this.add('ring', spot, 0.62, { color: green, span: p.z.r * P });
-        this.bursts(spot, 15, gold);
-      } else if (ev === 'spread') {
-        const spot = xy(p.m);
-        for (const m of p.targets.slice(0, 4))
-          this.add('dashLine', spot, 0.32, { to: xy(m), color: vermilion });
-        if (p.death) {
-          this.stain(spot, 'scorch');
-          this.add('ring', spot, 0.37, { color: vermilion, span: 2 * P });
-          this.bursts(spot, 12, vermilion);
-        }
-      } else if (ev === 'swordWave') {
-        const { t, first, targets } = p;
-        const angle = Math.atan2(first.y - t.y, first.x - t.x);
-        for (let j = -2; j <= 2; j++)
-          this.add('crescent', xy(t), 0.28, {
-            r: (t.range + 0.45 + j * 0.15) * P,
-            angle: angle - 0.5 + j * 0.19,
-            color: blue,
-            fan: true,
-          });
-        if (t.awake)
-          for (const m of targets.slice(0, 6)) this.add('slash', xy(t), 0.26, { q: xy(m), color: blue });
-      } else if (ev === 'attack') {
-        const { t, targets, special } = p;
-        if (this.reduced || this.fx.length >= (this.tempo >= 3 ? 18 : 42)) return;
-        const src = this.source(t),
-          a = t.def.style,
-          cut = ['whirl', 'sweep', 'roar', 'smash'].includes(a);
-        if (a === 'arc') {
-          this.add('dashTrail', src, 0.28, { pts: [src, ...targets.map(xy)], color: pigment(t) });
-          return;
-        }
-        const type = cut ? 'slash' : ['arrow', 'execute', 'hunt'].includes(a) ? 'arrow' : 'stab';
-        for (const m of targets.slice(0, cut ? 1 : special ? 4 : 2)) {
-          const q = xy(m);
-          this.add(type, src, type === 'arrow' ? 0.29 : type === 'slash' ? 0.22 : 0.16, {
-            q,
-            special,
-            color: pigment(t),
-          });
-        }
-      } else if (ev === 'skill') {
-        const { t, targets, skillName, skillStyle } = p;
-        const src = this.source(t);
-        const target = p.center || p.zone || p.target || targets[0] || t;
-        if (glyphs[t.k]) this.calligraphy(xy(target), glyphs[t.k], pigment(t));
-        else this.add('skillTag', src, 0.84, { text: skillName, color: t.awake ? purple : pigment(t) });
-        if (t.awake) this.add('ring', src, 0.52, { color: purple, span: 69 });
-        if (!this.reduced && ['roar', 'quake', 'pillar', 'crescent'].includes(skillStyle))
-          this.shake = Math.max(this.shake, 0.22);
-        if (['dash', 'raid', 'rush'].includes(skillStyle)) {
-          const pts = p.points.map(xy);
-          if (pts.length) {
-            if (skillStyle === 'dash' && t.awake)
-              this.add('dashTrail', src, 1.34, { pts, passes: 7, color: blue });
-            else
-              this.add('dashTrail', src, skillStyle === 'dash' ? 0.79 : 0.53, {
-                pts: [src, ...pts],
-                color: pigment(t),
-              });
-          }
-          for (const spot of pts.slice(0, 8)) this.bursts(spot, 5, pigment(t));
-        } else if (skillStyle === 'roar') {
-          const end = xy(p.center);
-          for (const a of p.from.slice(0, 8))
-            this.add('dashLine', xy(a), 0.38, { to: end, color: vermilion });
-          this.add('ring', src, 0.53, { color: vermilion, span: p.r * P });
-          this.bursts(end, 20, vermilion);
-        } else if (skillStyle === 'thunder') {
-          // 雷法的最后一弹更亮。同一目标连中时交替劈落，避免画成一束静止的线。
-          this.add('thunder', src, 0.33 + targets.length * 0.051, { pts: targets.map(xy) });
-          if (p.punished) this.add('pillar', xy(p.punished), 0.56, {});
-        } else if (skillStyle === 'hammer') {
-          const spot = xy(p.center);
-          this.add('hammer', src, 0.44, { q: spot });
-          this.add('quake', spot, 0.45, { r: 1.6 * P, lag: 0.26 / Math.sqrt(this.tempo) });
-          if (p.shock) this.add('ring', spot, 0.67, { color: gold, span: 1.6 * P });
-        } else if (skillStyle === 'poem') {
-          this.add('ring', src, 0.5, { color: blue, span: 94 });
-        } else if (['order', 'spring', 'breach', 'fire', 'reap'].includes(skillStyle)) {
-          const color = pigment(t);
-          this.add('ring', src, 0.6, { color, span: (skillStyle === 'order' ? 2.6 : t.range) * P });
-          for (const m of targets.slice(0, 7)) {
-            this.bursts(xy(m), 7, color);
-            if (skillStyle === 'fire') {
-              this.stain(xy(m), 'scorch');
-              this.add('ring', xy(m), 0.42, { color: vermilion, span: 45 });
-            }
-            if (skillStyle === 'reap') this.add('slash', src, 0.29, { q: xy(m), special: true, color });
-            if (skillStyle === 'spring') this.add('silk', src, 0.59, { to: xy(m), cool: true });
-          }
-          if (skillStyle === 'spring')
-            this.add('rain', t.awake ? { x: W / 2, y: H / 2 } : src, 0.7, {
-              r: t.awake ? W * 0.55 : t.range * P,
+    } else if (ev === 'skill') {
+      const { t, targets, skillName, skillStyle } = p;
+      const src = this.source(t);
+      const target = p.center || p.zone || p.target || targets[0] || t;
+      if (glyphs[t.k]) this.calligraphy(xy(target), glyphs[t.k], pigment(t));
+      else this.add('skillTag', src, 0.84, { text: skillName, color: t.awake ? purple : pigment(t) });
+      if (t.awake) this.add('ring', src, 0.52, { color: purple, span: 69 });
+      if (!this.reduced && ['roar', 'quake', 'pillar', 'crescent'].includes(skillStyle))
+        this.shake = Math.max(this.shake, 0.22);
+      if (['dash', 'raid', 'rush'].includes(skillStyle)) {
+        const pts = p.points.map(xy);
+        if (pts.length) {
+          if (skillStyle === 'dash' && t.awake)
+            this.add('dashTrail', src, 1.34, { pts, passes: 7, color: blue });
+          else
+            this.add('dashTrail', src, skillStyle === 'dash' ? 0.79 : 0.53, {
+              pts: [src, ...pts],
+              color: pigment(t),
             });
-          if (skillStyle === 'order')
-            for (const ally of targets) this.add('dashLine', src, 0.44, { to: xy(ally), color: gold });
-        } else if (skillStyle === 'pillar') {
-          const tgt = xy(p.target || targets[0] || t);
-          this.add('pillar', tgt, 0.52, {});
-          this.bursts(tgt, p.stacks ? 28 : 18, gold);
-        } else if (skillStyle === 'crescent') {
-          this.add('crescent', src, 0.46, { r: (t.range + 0.38) * P, color: green });
-          this.bursts(src, 16, green);
-        } else if (skillStyle === 'quake') {
-          for (const m of p.from.slice(0, 3)) this.stain(xy(m), 'crack');
-          this.add('quake', src, 0.55, { r: (t.range + 0.3) * P });
-          this.bursts(src, 22, gold);
-          if (!this.reduced)
-            for (const [i, m] of targets.entries()) {
-              if (m.hp > 0 && (m.x !== p.from[i].x || m.y !== p.from[i].y))
-                this.add('toss', xy(p.from[i]), 0.38, { mob: m });
-            }
-          for (const m of p.collisions.slice(0, 4)) this.add('ring', xy(m), 0.45, { span: 82, color: gold });
-        } else if (skillStyle === 'ambush') {
-          for (const z of p.zones) this.add('ring', xy(z), 0.55, { color: green, span: 44 });
-        } else if (skillStyle === 'volley') {
-          const a = Math.atan2(p.target.y * P - src.y, p.target.x * P - src.x);
-          const dx = Math.cos(a),
-            dy = Math.sin(a);
-          const len = Math.min(
-            (dx > 0 ? W - src.x : src.x) / Math.abs(dx),
-            (dy > 0 ? H - src.y : src.y) / Math.abs(dy)
+        }
+        for (const spot of pts.slice(0, 8)) this.bursts(spot, 5, pigment(t));
+      } else if (skillStyle === 'roar') {
+        const end = xy(p.center);
+        for (const a of p.from.slice(0, 8)) this.add('dashLine', xy(a), 0.38, { to: end, color: vermilion });
+        this.add('ring', src, 0.53, { color: vermilion, span: p.r * P });
+        this.bursts(end, 20, vermilion);
+      } else if (skillStyle === 'thunder') {
+        // 雷法的最后一弹更亮。同一目标连中时交替劈落，避免画成一束静止的线。
+        this.add('thunder', src, 0.33 + targets.length * 0.051, { pts: targets.map(xy) });
+        if (p.punished) this.add('pillar', xy(p.punished), 0.56, {});
+      } else if (skillStyle === 'hammer') {
+        const spot = xy(p.center);
+        this.add('hammer', src, 0.44, { q: spot });
+        this.add('quake', spot, 0.45, { r: 1.6 * P, lag: 0.26 / Math.sqrt(this.tempo) });
+        if (p.shock) this.add('ring', spot, 0.67, { color: gold, span: 1.6 * P });
+      } else if (skillStyle === 'poem') {
+        this.add('ring', src, 0.5, { color: blue, span: 94 });
+      } else if (['order', 'spring', 'breach', 'fire', 'reap'].includes(skillStyle)) {
+        const color = pigment(t);
+        this.add('ring', src, 0.6, { color, span: (skillStyle === 'order' ? 2.6 : t.range) * P });
+        for (const m of targets.slice(0, 7)) {
+          this.bursts(xy(m), 7, color);
+          if (skillStyle === 'fire') {
+            this.stain(xy(m), 'scorch');
+            this.add('ring', xy(m), 0.42, { color: vermilion, span: 45 });
+          }
+          if (skillStyle === 'reap') this.add('slash', src, 0.29, { q: xy(m), special: true, color });
+          if (skillStyle === 'spring') this.add('silk', src, 0.59, { to: xy(m), cool: true });
+        }
+        if (skillStyle === 'spring')
+          this.add('rain', t.awake ? { x: W / 2, y: H / 2 } : src, 0.7, {
+            r: t.awake ? W * 0.55 : t.range * P,
+          });
+        if (skillStyle === 'order')
+          for (const ally of targets) this.add('dashLine', src, 0.44, { to: xy(ally), color: gold });
+      } else if (skillStyle === 'pillar') {
+        const tgt = xy(p.target || targets[0] || t);
+        this.add('pillar', tgt, 0.52, {});
+        this.bursts(tgt, p.stacks ? 28 : 18, gold);
+      } else if (skillStyle === 'crescent') {
+        this.add('crescent', src, 0.46, { r: (t.range + 0.38) * P, color: green });
+        this.bursts(src, 16, green);
+      } else if (skillStyle === 'quake') {
+        for (const m of p.from.slice(0, 3)) this.stain(xy(m), 'crack');
+        this.add('quake', src, 0.55, { r: (t.range + 0.3) * P });
+        this.bursts(src, 22, gold);
+        if (!this.reduced)
+          for (const [i, m] of targets.entries()) {
+            if (m.hp > 0 && (m.x !== p.from[i].x || m.y !== p.from[i].y))
+              this.add('toss', xy(p.from[i]), 0.38, { mob: m });
+          }
+        for (const m of p.collisions.slice(0, 4)) this.add('ring', xy(m), 0.45, { span: 82, color: gold });
+      } else if (skillStyle === 'ambush') {
+        for (const z of p.zones) this.add('ring', xy(z), 0.55, { color: green, span: 44 });
+      } else if (skillStyle === 'volley') {
+        const a = Math.atan2(p.target.y * P - src.y, p.target.x * P - src.x);
+        const dx = Math.cos(a),
+          dy = Math.sin(a);
+        const len = Math.min(
+          (dx > 0 ? W - src.x : src.x) / Math.abs(dx),
+          (dy > 0 ? H - src.y : src.y) / Math.abs(dy)
+        );
+        this.add('sunArrow', src, 0.48, { q: { x: src.x + dx * len, y: src.y + dy * len } });
+        if (p.turn?.length > 1)
+          this.add('dashTrail', src, 0.77, { pts: p.turn.map(xy), color: gold, delay: 0.25 });
+      } else if (skillStyle === 'rain') {
+        const ctr = xy(p.zone);
+        this.add('rain', ctr, 0.55, { r: p.zone.r * P });
+        this.bursts(ctr, 16, green);
+      }
+    } else if (ev === 'heal') {
+      this.add('ring', xy(p.m), 0.6, { color: green, span: P * 2 });
+    } else if (ev === 'warning') {
+      this.add('ring', xy(p.boss), 0.55, { color: vermilion, span: P });
+    } else if (ev === 'bossSkill') {
+      const b = p.boss,
+        pt = xy(b);
+      const missed = p.cells.length && !p.hitCells.length;
+      this.add('skillTag', pt, 1.1, { text: missed ? '避开' : p.name, bad: !missed, color: green });
+      if (['blaze', 'riot', 'howl'].includes(p.skill)) {
+        for (const i of p.hitCells) {
+          const target = at(i);
+          this.add('dashLine', pt, 0.36, { to: target, color: vermilion });
+          if (p.skill === 'blaze') this.add('pillar', target, 0.44, {});
+          this.add('ring', target, 0.5, { color: vermilion, span: 70 });
+          this.bursts(target, 12, vermilion);
+        }
+      } else if (p.skill === 'lubu' && !p.prep) {
+        this.add('dashLine', xy(p.from), 0.42, { to: xy(p.to), color: vermilion });
+        if (!this.reduced) this.shake = 0.2;
+      } else if (p.skill === 'dongzhuo') {
+        this.add('ring', pt, 0.5, { color: moon, span: 74 });
+      } else if (p.skill === 'caocao') {
+        this.add('ring', pt, 0.6, { color: gold, span: 2.6 * P });
+      } else if (p.skill === 'sima') {
+        for (const c of p.cells || []) {
+          this.add('freezeBolt', pt, 0.5, { to: at(c) });
+        }
+      } else if (p.skill === 'qin') {
+        for (const ln of p.lines || []) {
+          this.add('dashLine', xy(ln), 0.46, { to: pt, color: vermilion });
+        }
+      }
+    } else if (ev === 'critical') {
+      const pt = xy(p.m);
+      if (!this.reduced) this.damaged.set(p.m.id, this.t);
+      this.bursts(pt, 7, vermilion);
+      if (!numbers) return;
+      // 多段技能只合并同一受击者的数字，避免高倍速下整条路被遮住。
+      const old = this.fx.find((e) => e.type === 'critical' && e.id === p.m.id && e.t < 0.21);
+      if (old) {
+        old.amount += p.damage;
+        return;
+      }
+      const active = this.fx.filter((e) => e.type === 'critical');
+      if (
+        active.length >= (this.tempo >= 3 ? 3 : 5) ||
+        active.some((e) => e.t < 0.26 && Math.abs(e.x - pt.x) < 120 && Math.abs(e.y - pt.y) < 62)
+      )
+        return;
+      this.add('critical', pt, 0.77, { id: p.m.id, amount: p.damage });
+    } else if (ev === 'hit') {
+      const { m, damage, special } = p,
+        pt = xy(m);
+      if (!this.reduced) this.damaged.set(m.id, this.t);
+      this.bursts(pt, special ? 5 : 2, black, 'ink');
+      if (!numbers || damage <= 0 || (this.tempo >= 3 && !special && m.k !== '将')) return;
+      const old = this.fx.find(
+        (e) => e.type === 'damage' && e.t < 0.25 && Math.abs(e.x - pt.x) < 66 && Math.abs(e.y - pt.y) < 50
+      );
+      if (old && old.id === m.id) {
+        old.amount += damage;
+        old.special = old.special || special;
+      } else if (!old && this.fx.length < 38)
+        this.add('damage', pt, 0.5, { id: m.id, amount: damage, special });
+    } else if (ev === 'shieldBreak') {
+      this.bursts(xy(p.m), 12, moon, 'shard');
+    } else if (ev === 'kill') {
+      const pt = xy(p.m);
+      const boss = p.m.k === '将';
+      const cut = p.cut || p.source === '岳飞';
+      if (p.source === '白起' || p.source === '岳飞') this.stain(pt, 'blood');
+      if (!boss && p.source === '白起' && p.cut) this.calligraphy(pt, '杀', vermilion);
+      this.add('remains', pt, 0.28, { m: p.m, cut });
+      this.bursts(pt, boss ? 18 : 6, cut ? vermilion : black, 'ink');
+      if (boss) {
+        this.bursts(pt, 6, black, 'mist');
+        this.inscription(pt, '斩将', '捷', '#612416');
+      }
+      if (numbers && this.fx.length < 34) this.add('money', pt, 0.75, { amount: p.gain });
+    } else if (ev === 'dig' || ev === 'merge' || ev === 'move' || ev === 'swap') {
+      if (p.b < FIELD) {
+        const pt = at(p.b),
+          strong = ev === 'merge' || ev === 'dig';
+        pt.y -= this.lift({ left: p.b });
+        this.bursts(pt, strong ? 18 : 5, gold);
+        for (const i of p.extra || []) this.add('ring', at(i), 0.4, { color: gold, span: 50, lag: 0.08 });
+        if (strong) this.add('ring', pt, 0.44, { color: gold, span: 66, lag: ev === 'merge' ? 0.14 : 0 });
+      }
+      if (p.formed)
+        for (const f of p.formed) {
+          this.join(f);
+          this.bursts(this.source(f), 16, gold);
+        }
+    } else if (ev === 'leak')
+      this.add('tag', at(this.game.s.path.at(-1)), 0.92, { text: '−' + p.harm, bad: true });
+  }
+  drawZones(c) {
+    for (const z of this.game.s.zones || []) {
+      const { x, y } = xy(z),
+        r = z.r * P;
+      if (z.style === 'mine') {
+        c.save();
+        c.translate(x, y);
+        c.rotate(-0.12);
+        circle(c, 0, 0, 32, '#236b58e6', z.awake ? purple : paleGold, 3);
+        circle(c, 0, 0, 26, null, '#f7f0d67d', 2);
+        text(c, 0, 0, '伏', 38, moon);
+        c.restore();
+        continue;
+      }
+      const alpha = Math.min(1, z.ttl * 0.8);
+      c.save();
+      c.translate(x, y);
+      c.globalAlpha = alpha * 0.85;
+      circle(c, 0, 0, r, '#236b5824', '#236b58cc', 2.8);
+      if (z.style === 'rain' && !this.reduced) {
+        for (let n = 0; n < 9; n++) {
+          const fall = (this.t * 2.5 + n * 0.47) % 1;
+          const ax = Math.cos(n * 2.4) * r * 0.64,
+            ay = (fall - 0.5) * r;
+          ink.brush(
+            c,
+            [
+              { x: ax + 9, y: ay - 22 },
+              { x: ax, y: ay },
+            ],
+            4,
+            green,
+            false
           );
-          this.add('sunArrow', src, 0.48, { q: { x: src.x + dx * len, y: src.y + dy * len } });
-          if (p.turn?.length > 1)
-            this.add('dashTrail', src, 0.77, { pts: p.turn.map(xy), color: gold, delay: 0.25 });
-        } else if (skillStyle === 'rain') {
-          const ctr = xy(p.zone);
-          this.add('rain', ctr, 0.55, { r: p.zone.r * P });
-          this.bursts(ctr, 16, green);
         }
-      } else if (ev === 'heal') {
-        this.add('ring', xy(p.m), 0.6, { color: green, span: P * 2 });
-      } else if (ev === 'warning') {
-        this.add('ring', xy(p.boss), 0.55, { color: vermilion, span: P });
-      } else if (ev === 'bossSkill') {
-        const b = p.boss,
-          pt = xy(b);
-        const missed = p.cells.length && !p.hitCells.length;
-        this.add('skillTag', pt, 1.1, { text: missed ? '避开' : p.name, bad: !missed, color: green });
-        if (['blaze', 'riot', 'howl'].includes(p.skill)) {
-          for (const i of p.hitCells) {
-            const target = at(i);
-            this.add('dashLine', pt, 0.36, { to: target, color: vermilion });
-            if (p.skill === 'blaze') this.add('pillar', target, 0.44, {});
-            this.add('ring', target, 0.5, { color: vermilion, span: 70 });
-            this.bursts(target, 12, vermilion);
-          }
-        } else if (p.skill === 'lubu' && !p.prep) {
-          this.add('dashLine', xy(p.from), 0.42, { to: xy(p.to), color: vermilion });
-          if (!this.reduced) this.shake = 0.2;
-        } else if (p.skill === 'dongzhuo') {
-          this.add('ring', pt, 0.5, { color: moon, span: 74 });
-        } else if (p.skill === 'caocao') {
-          this.add('ring', pt, 0.6, { color: gold, span: 2.6 * P });
-        } else if (p.skill === 'sima') {
-          for (const c of p.cells || []) {
-            this.add('freezeBolt', pt, 0.5, { to: at(c) });
-          }
-        } else if (p.skill === 'qin') {
-          for (const ln of p.lines || []) {
-            this.add('dashLine', xy(ln), 0.46, { to: pt, color: vermilion });
-          }
-        }
-      } else if (ev === 'critical') {
-        const pt = xy(p.m);
-        if (!this.reduced) this.damaged.set(p.m.id, this.t);
-        this.bursts(pt, 7, vermilion);
-        if (!numbers) return;
-        // 多段技能只合并同一受击者的数字，避免高倍速下整条路被遮住。
-        const old = this.fx.find((e) => e.type === 'critical' && e.id === p.m.id && e.t < 0.21);
-        if (old) {
-          old.amount += p.damage;
-          return;
-        }
-        const active = this.fx.filter((e) => e.type === 'critical');
-        if (
-          active.length >= (this.tempo >= 3 ? 3 : 5) ||
-          active.some((e) => e.t < 0.26 && Math.abs(e.x - pt.x) < 120 && Math.abs(e.y - pt.y) < 62)
-        )
-          return;
-        this.add('critical', pt, 0.77, { id: p.m.id, amount: p.damage });
-      } else if (ev === 'hit') {
-        const { m, damage, special } = p,
-          pt = xy(m);
-        if (!this.reduced) this.damaged.set(m.id, this.t);
-        this.bursts(pt, special ? 5 : 2, black, 'ink');
-        if (!numbers || damage <= 0 || (this.tempo >= 3 && !special && m.k !== '将')) return;
-        const old = this.fx.find(
-          (e) => e.type === 'damage' && e.t < 0.25 && Math.abs(e.x - pt.x) < 66 && Math.abs(e.y - pt.y) < 50
-        );
-        if (old && old.id === m.id) {
-          old.amount += damage;
-          old.special = old.special || special;
-        } else if (!old && this.fx.length < 38)
-          this.add('damage', pt, 0.5, { id: m.id, amount: damage, special });
-      } else if (ev === 'shieldBreak') {
-        this.bursts(xy(p.m), 12, moon, 'shard');
-      } else if (ev === 'kill') {
-        const pt = xy(p.m);
-        const boss = p.m.k === '将';
-        const cut = p.cut || p.source === '岳飞';
-        if (p.source === '白起' || p.source === '岳飞') this.stain(pt, 'blood');
-        if (!boss && p.source === '白起' && p.cut) this.calligraphy(pt, '杀', vermilion);
-        this.add('remains', pt, 0.28, { m: p.m, cut });
-        this.bursts(pt, boss ? 18 : 6, cut ? vermilion : black, 'ink');
-        if (boss) {
-          this.bursts(pt, 6, black, 'mist');
-          this.inscription(pt, '斩将', '捷', '#612416');
-        }
-        if (numbers && this.fx.length < 34) this.add('money', pt, 0.75, { amount: p.gain });
-      } else if (ev === 'dig' || ev === 'merge' || ev === 'move' || ev === 'swap') {
-        if (p.b < FIELD) {
-          const pt = at(p.b),
-            strong = ev === 'merge' || ev === 'dig';
-          pt.y -= this.lift({ left: p.b });
-          this.bursts(pt, strong ? 18 : 5, gold);
-          for (const i of p.extra || []) this.add('ring', at(i), 0.4, { color: gold, span: 50, lag: 0.08 });
-          if (strong) this.add('ring', pt, 0.44, { color: gold, span: 66, lag: ev === 'merge' ? 0.14 : 0 });
-        }
-        if (p.formed)
-          for (const f of p.formed) {
-            this.join(f);
-            this.bursts(this.source(f), 16, gold);
-          }
-      } else if (ev === 'leak')
-        this.add('tag', at(this.game.s.path.at(-1)), 0.92, { text: '−' + p.harm, bad: true });
+      }
+      if (!this.reduced) c.rotate(this.t * 0.9);
+      c.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i * tau) / 8,
+          rx = Math.cos(a) * (r * 0.88),
+          ry = Math.sin(a) * (r * 0.88);
+        if (i === 0) c.moveTo(rx, ry);
+        else c.lineTo(rx, ry);
+      }
+      c.closePath();
+      c.strokeStyle = '#d49a38cc';
+      c.lineWidth = 2;
+      c.stroke();
+      c.restore();
     }
-    drawZones(c) {
-      for (const z of this.game.s.zones || []) {
-        const { x, y } = xy(z),
-          r = z.r * P;
-        if (z.style === 'mine') {
-          c.save();
-          c.translate(x, y);
-          c.rotate(-0.12);
-          circle(c, 0, 0, 32, '#236b58e6', z.awake ? purple : paleGold, 3);
-          circle(c, 0, 0, 26, null, '#f7f0d67d', 2);
-          text(c, 0, 0, '伏', 38, moon);
-          c.restore();
-          continue;
-        }
-        const alpha = Math.min(1, z.ttl * 0.8);
-        c.save();
-        c.translate(x, y);
-        c.globalAlpha = alpha * 0.85;
-        circle(c, 0, 0, r, '#236b5824', '#236b58cc', 2.8);
-        if (z.style === 'rain' && !this.reduced) {
-          for (let n = 0; n < 9; n++) {
-            const fall = (this.t * 2.5 + n * 0.47) % 1;
-            const ax = Math.cos(n * 2.4) * r * 0.64,
-              ay = (fall - 0.5) * r;
-            ink.brush(
-              c,
-              [
-                { x: ax + 9, y: ay - 22 },
-                { x: ax, y: ay },
-              ],
-              4,
-              green,
-              false
-            );
-          }
-        }
-        if (!this.reduced) c.rotate(this.t * 0.9);
-        c.beginPath();
-        for (let i = 0; i < 8; i++) {
-          const a = (i * tau) / 8,
-            rx = Math.cos(a) * (r * 0.88),
-            ry = Math.sin(a) * (r * 0.88);
-          if (i === 0) c.moveTo(rx, ry);
-          else c.lineTo(rx, ry);
-        }
-        c.closePath();
-        c.strokeStyle = '#d49a38cc';
-        c.lineWidth = 2;
+  }
+  drawRopes(c) {
+    for (const rope of this.game.ropes) {
+      const a = at(rope.start),
+        b = at(rope.end);
+      const dx = Math.sign(b.x - a.x) * 37,
+        dy = Math.sign(b.y - a.y) * 37;
+      c.save();
+      line(c, a.x + dx, a.y + dy, b.x - dx, b.y - dy, black, 6);
+      c.setLineDash([5, 5]);
+      line(c, a.x + dx, a.y + dy, b.x - dx, b.y - dy, paleGold, 3);
+      c.restore();
+      for (const j of rope.crossing) {
+        const p = at(this.game.s.path[j]);
+        circle(c, p.x, p.y, 6, gold, moon, 2);
+      }
+    }
+  }
+  drawGuard(c) {
+    const { path, court } = this.game.s;
+    if (court.line === null) return;
+    const loc = (d) => xy(pathAt(path, clamp(d, 0, path.length - 1)));
+    const a = loc(court.line),
+      b = loc(court.line + 0.18),
+      v = loc(court.line - 0.18);
+    c.save();
+    if (!this.reduced) {
+      const end = Math.min(path.length - 1, court.line + 3.65);
+      c.beginPath();
+      c.moveTo(a.x, a.y);
+      for (let j = Math.ceil(court.line); j < end; j++) {
+        const p = loc(j);
+        c.lineTo(p.x, p.y);
+      }
+      const tail = loc(end);
+      c.lineTo(tail.x, tail.y);
+      for (const [w, ink] of [
+        [55, '#d49a3831'],
+        [32, '#d49a3891'],
+        [11, '#f7f0d6df'],
+      ]) {
+        c.lineWidth = w;
+        c.strokeStyle = ink;
         c.stroke();
-        c.restore();
+      }
+      for (const d of [1.6, 0.87]) {
+        if (court.line + d > path.length - 1) continue;
+        const p = loc(court.line + d);
+        circle(c, p.x, p.y, 24, green, gold, 4);
+        circle(c, p.x, p.y, 20, null, paleGold, 2);
+        text(c, p.x, p.y + 1, '卫', 29, moon);
       }
     }
-    drawRopes(c) {
-      for (const rope of this.game.ropes) {
-        const a = at(rope.start),
-          b = at(rope.end);
-        const dx = Math.sign(b.x - a.x) * 37,
-          dy = Math.sign(b.y - a.y) * 37;
-        c.save();
-        line(c, a.x + dx, a.y + dy, b.x - dx, b.y - dy, black, 6);
-        c.setLineDash([5, 5]);
-        line(c, a.x + dx, a.y + dy, b.x - dx, b.y - dy, paleGold, 3);
-        c.restore();
-        for (const j of rope.crossing) {
-          const p = at(this.game.s.path[j]);
-          circle(c, p.x, p.y, 6, gold, moon, 2);
-        }
-      }
-    }
-    drawGuard(c) {
-      const { path, court } = this.game.s;
-      if (court.line === null) return;
-      const loc = (d) => xy(pathAt(path, clamp(d, 0, path.length - 1)));
-      const a = loc(court.line),
-        b = loc(court.line + 0.18),
-        v = loc(court.line - 0.18);
-      c.save();
+    c.translate(a.x, a.y);
+    c.save();
+    c.rotate(Math.atan2(v.y - b.y, v.x - b.x));
+    for (const dy of [-1, 1]) {
+      line(c, -33, dy * 30, 33, dy * 30, black, 6);
+      line(c, -33, dy * 30, 33, dy * 30, paleGold, 2);
+      chevron(c, 38, dy * 30, 0, 13, gold);
       if (!this.reduced) {
-        const end = Math.min(path.length - 1, court.line + 3.65);
+        line(c, -56, dy * 20, -22, dy * 20, moon, 4);
+        line(c, -41, dy * 38, -12, dy * 38, gold, 3);
+      }
+    }
+    c.restore();
+    const radius = this.reduced ? 35 : 35 + Math.sin(this.t * 14) * 1.7;
+    circle(c, 0, 0, radius + 5, moon, gold, 3);
+    circle(c, 0, 0, radius, '#75341c', gold, 5);
+    text(c, 0, 1, '卫', 46, moon);
+    c.restore();
+  }
+  shot(c, f, q) {
+    const { x, y, color, special } = f,
+      dx = f.q.x - x,
+      dy = f.q.y - y,
+      len = Math.hypot(dx, dy);
+    if (f.type === 'arrow') {
+      const p = f.pose;
+      c.translate(p.x, p.y - p.h);
+      c.rotate(p.angle);
+    } else {
+      c.translate(x, y);
+      c.rotate(Math.atan2(dy, dx));
+    }
+    if (f.type === 'slash') {
+      const r = special ? 70 : 46;
+      c.translate(len, 0);
+      c.rotate(q * 2.2 - 1.1);
+      ink.brush(
+        c,
+        [
+          { x: -r * 0.44, y: -r },
+          { x: r * 0.18, y: -r * 0.55 },
+          { x: r * 0.46, y: 0 },
+          { x: r * 0.18, y: r * 0.55 },
+          { x: -r * 0.4, y: r },
+        ],
+        special ? 22 : 14,
+        color
+      );
+    } else if (f.type === 'arrow') {
+      ink.brush(
+        c,
+        [
+          { x: -48, y: 0 },
+          { x: 1, y: 0 },
+        ],
+        7,
+        color
+      );
+      line(c, -9, -4, 0, 0, color, 3);
+      line(c, -9, 4, 0, 0, color, 3);
+    } else {
+      const end = len * Math.min(1, q * 3.6),
+        start = Math.min(end, Math.max(18, len * (q - 0.18)));
+      ink.brush(
+        c,
+        [
+          { x: start, y: 0 },
+          { x: end, y: 0 },
+        ],
+        special ? 15 : 9,
+        color
+      );
+      line(c, end - 11, -5, end + 3, 0, color, 3);
+      line(c, end - 11, 5, end + 3, 0, color, 3);
+    }
+  }
+  drawFx(c, f, r) {
+    const { x, y } = f;
+    if (f.type === 'remains') {
+      drawRemains(c, { ...f, scene: this }, r);
+    } else if (f.type === 'inscription') {
+      c.translate(x, y);
+      ink.inscription(c, f.text, f.seal, f.color, r, this.reduced);
+    } else if (f.type === 'glyph') {
+      c.translate(clamp(x, P, W - P), clamp(y, P, H - P));
+      ink.glyph(c, f.text, f.color, r);
+    } else if (f.type === 'join') {
+      const k = Math.min(1, r * 3.5);
+      ink.brush(
+        c,
+        [
+          { x, y },
+          { x: x + (f.to.x - x) * k, y: y + (f.to.y - y) * k },
+        ],
+        22 * (1 - r) + 5,
+        gold
+      );
+    } else if (f.type === 'silk') {
+      const { x: u, y: v } = f.to;
+      const bend = Math.min(1, r * 2.4),
+        mx = (x + u) * 0.5 + (v - y) * 0.16,
+        my = (y + v) * 0.5 - (u - x) * 0.16;
+      const points = [{ x, y }];
+      for (let n = 1; n <= 16; n++) {
+        const k = (bend * n) / 16;
+        points.push({
+          x: (1 - k) ** 2 * x + 2 * k * (1 - k) * mx + k * k * u,
+          y: (1 - k) ** 2 * y + 2 * k * (1 - k) * my + k * k * v,
+        });
+      }
+      ink.brush(c, points, 9, f.cool ? blue : vermilion);
+      for (const [dx, dy] of [
+        [x, y],
+        [u, v],
+      ])
+        circle(c, dx, dy, 24 + Math.sin(r * Math.PI) * 12, null, f.cool ? blue : vermilion, 4);
+    } else if (f.type === 'hammer') {
+      const p = f.pose;
+      if (r >= 1 / 1.65 && !f.landed) {
+        f.landed = true;
+        this.stain(p, 'crack');
+        this.bursts(p, 11, gold, 'shard');
+      }
+      c.translate(p.x, p.y - p.h);
+      c.rotate(Math.min(1, r * 1.65) * 2.3 - 1.65);
+      line(c, 0, 0, 0, -84, black, 12);
+      line(c, -2, 0, -2, -84, gold, 5);
+      rect(c, -33, -19, 66, 38, 7, '#764222', paleGold, 3);
+      rect(c, -28, -16, 56, 25, 4, gold, black, 2);
+      for (const u of [-19, 14]) rect(c, u, -19, 5, 35, 2, moon);
+    } else if (f.type === 'stone') {
+      const k = clamp((r - f.delay) / 0.38, 0, 1),
+        land = clamp((r - 0.38 - f.delay) / 0.3, 0, 1);
+      if (!k) return;
+      if (k < 1) {
+        c.translate(f.pose.x, f.pose.y - f.pose.h);
+        c.rotate(k * 1.1);
+        for (const dx of [-16, 1, 16]) line(c, dx + 12, -72, dx, 0, '#d49a38ba', 8);
         c.beginPath();
-        c.moveTo(a.x, a.y);
-        for (let j = Math.ceil(court.line); j < end; j++) {
-          const p = loc(j);
-          c.lineTo(p.x, p.y);
-        }
-        const tail = loc(end);
-        c.lineTo(tail.x, tail.y);
-        for (const [w, ink] of [
-          [55, '#d49a3831'],
-          [32, '#d49a3891'],
-          [11, '#f7f0d6df'],
-        ]) {
-          c.lineWidth = w;
-          c.strokeStyle = ink;
-          c.stroke();
-        }
-        for (const d of [1.6, 0.87]) {
-          if (court.line + d > path.length - 1) continue;
-          const p = loc(court.line + d);
-          circle(c, p.x, p.y, 24, green, gold, 4);
-          circle(c, p.x, p.y, 20, null, paleGold, 2);
-          text(c, p.x, p.y + 1, '卫', 29, moon);
-        }
-      }
-      c.translate(a.x, a.y);
-      c.save();
-      c.rotate(Math.atan2(v.y - b.y, v.x - b.x));
-      for (const dy of [-1, 1]) {
-        line(c, -33, dy * 30, 33, dy * 30, black, 6);
-        line(c, -33, dy * 30, 33, dy * 30, paleGold, 2);
-        chevron(c, 38, dy * 30, 0, 13, gold);
-        if (!this.reduced) {
-          line(c, -56, dy * 20, -22, dy * 20, moon, 4);
-          line(c, -41, dy * 38, -12, dy * 38, gold, 3);
-        }
-      }
-      c.restore();
-      const radius = this.reduced ? 35 : 35 + Math.sin(this.t * 14) * 1.7;
-      circle(c, 0, 0, radius + 5, moon, gold, 3);
-      circle(c, 0, 0, radius, '#75341c', gold, 5);
-      text(c, 0, 1, '卫', 46, moon);
-      c.restore();
-    }
-    shot(c, f, q) {
-      const { x, y, color, special } = f,
-        dx = f.q.x - x,
-        dy = f.q.y - y,
-        len = Math.hypot(dx, dy);
-      if (f.type === 'arrow') {
-        const p = f.pose;
-        c.translate(p.x, p.y - p.h);
-        c.rotate(p.angle);
+        c.moveTo(-29, -12);
+        c.lineTo(-8, -32);
+        c.lineTo(20, -24);
+        c.lineTo(31, 10);
+        c.lineTo(10, 30);
+        c.lineTo(-26, 20);
+        c.closePath();
+        c.fillStyle = '#62432f';
+        c.fill();
+        c.strokeStyle = paleGold;
+        c.lineWidth = 4;
+        c.stroke();
+        c.beginPath();
+        c.moveTo(-25, -11);
+        c.lineTo(-6, -27);
+        c.lineTo(14, -21);
+        c.lineTo(-7, 1);
+        c.closePath();
+        c.fillStyle = gold;
+        c.fill();
       } else {
-        c.translate(x, y);
-        c.rotate(Math.atan2(dy, dx));
+        if (!f.landed) {
+          f.landed = true;
+          this.bursts(f, 9, gold, 'shard');
+          this.stain(f, 'crack');
+        }
+        ink.ring(c, x, y, 10 + 44 * land, 6 * (1 - land) + 0.5, gold);
       }
-      if (f.type === 'slash') {
-        const r = special ? 70 : 46;
-        c.translate(len, 0);
-        c.rotate(q * 2.2 - 1.1);
-        ink.brush(
-          c,
-          [
-            { x: -r * 0.44, y: -r },
-            { x: r * 0.18, y: -r * 0.55 },
-            { x: r * 0.46, y: 0 },
-            { x: r * 0.18, y: r * 0.55 },
-            { x: -r * 0.4, y: r },
-          ],
-          special ? 22 : 14,
-          color
-        );
-      } else if (f.type === 'arrow') {
-        ink.brush(
-          c,
-          [
-            { x: -48, y: 0 },
-            { x: 1, y: 0 },
-          ],
-          7,
-          color
-        );
-        line(c, -9, -4, 0, 0, color, 3);
-        line(c, -9, 4, 0, 0, color, 3);
-      } else {
-        const end = len * Math.min(1, q * 3.6),
-          start = Math.min(end, Math.max(18, len * (q - 0.18)));
-        ink.brush(
-          c,
-          [
-            { x: start, y: 0 },
-            { x: end, y: 0 },
-          ],
-          special ? 15 : 9,
-          color
-        );
-        line(c, end - 11, -5, end + 3, 0, color, 3);
-        line(c, end - 11, 5, end + 3, 0, color, 3);
+    } else if (f.type === 'sigil') {
+      c.translate(x, y);
+      c.rotate(r * 0.78);
+      const d = 68 + Math.sin(Math.PI * r * 0.72) * 82;
+      circle(c, 0, 0, d, '#1e5f7415', green, 6);
+      circle(c, 0, 0, d - 8, null, moon, 3);
+      for (let n = 0; n < 8; n++) {
+        c.rotate(tau / 8);
+        for (let j = 0; j < 3; j++) {
+          const p = d - 21 - j * 10;
+          if (n & (1 << j)) {
+            line(c, p, -23, p, -5, green, 6);
+            line(c, p, 5, p, 23, green, 6);
+          } else line(c, p, -23, p, 23, gold, 6);
+        }
       }
-    }
-    drawFx(c, f, r) {
-      const { x, y } = f;
-      if (f.type === 'remains') {
-        C.drawRemains(c, { ...f, scene: this }, r);
-      } else if (f.type === 'inscription') {
-        c.translate(x, y);
-        ink.inscription(c, f.text, f.seal, f.color, r, this.reduced);
-      } else if (f.type === 'glyph') {
-        c.translate(clamp(x, P, W - P), clamp(y, P, H - P));
-        ink.glyph(c, f.text, f.color, r);
-      } else if (f.type === 'join') {
-        const k = Math.min(1, r * 3.5);
+    } else if (f.type === 'flames') {
+      for (const [i, p] of f.pts.entries()) {
+        const k = r * 1.9 - i / f.pts.length;
+        if (k < 0 || k > 1) continue;
+        const h = 42 * Math.sin(k * Math.PI);
+        c.save();
+        c.translate(p.x, p.y + 14);
+        c.beginPath();
+        c.moveTo(0, 11);
+        c.quadraticCurveTo(-34, 4, -15, -h * 0.63);
+        c.quadraticCurveTo(-3, -7, 8, -1.6 * h);
+        c.bezierCurveTo(4, -h * 0.5, 48, -8, 0, 11);
+        c.fillStyle = '#b43322bb';
+        c.fill();
+        circle(c, 0, -0.3 * h, h * 0.28, paleGold);
+        c.restore();
+      }
+    } else if (f.type === 'tag')
+      text(
+        c,
+        clamp(x, 67, W - 67),
+        clamp(y - 40 - 42 * r, 24, H - 18),
+        f.text,
+        29,
+        f.bad ? paleGold : moon,
+        black
+      );
+    else if (f.type === 'skillTag') {
+      const hw = f.text.length * 13 + 5;
+      text(
+        c,
+        clamp(x, hw, W - hw),
+        clamp(y - 46 - 28 * r, 21, H - 21),
+        f.text,
+        26,
+        f.bad ? vermilion : f.color || black,
+        moon
+      );
+    } else if (f.type === 'critical') {
+      const str = f.amount >= 1e4 ? (f.amount / 1e4).toFixed(1) + '万' : String(Math.ceil(f.amount));
+      const scale = this.reduced ? 1 : 1 + 0.19 * Math.sin(Math.min(1, r * 3) * Math.PI);
+      c.translate(clamp(x, 113, W - 113), clamp(y - 40 - 61 * r, 36, H - 34));
+      c.scale(scale, scale);
+      c.rotate(-0.085);
+      if (f.amount) {
+        const hw = Math.min(66, str.length * 11);
+        rect(c, -hw - 38, -20, 40, 40, 5, vermilion, moon, 2.5);
+        text(c, -hw - 18, 2, '会', 32, moon);
+        text(c, 21, 3, str, 43, vermilion, moon, 'Georgia');
+      } else text(c, 0, 2, '会心', 39, vermilion, moon);
+    } else if (f.type === 'money')
+      text(
+        c,
+        clamp(x + 19, 36, W - 36),
+        Math.max(17, y - 12 - 49 * r),
+        '+' + f.amount,
+        21,
+        paleGold,
+        black,
+        'Georgia'
+      );
+    else if (f.type === 'damage')
+      text(
+        c,
+        clamp(x - 5, 28, W - 28),
+        Math.max(18, y - 33 - 51 * r),
+        f.amount >= 1e4 ? (f.amount / 1e4).toFixed(1) + '万' : Math.round(f.amount),
+        f.special ? 29 : 22,
+        f.special ? paleGold : moon,
+        black,
+        'Georgia'
+      );
+    else if (f.type === 'ring') ink.ring(c, x, y, 6 + f.span * (1 - (1 - r) ** 2), 8 * (1 - r) + 1, f.color);
+    else if (f.type === 'sunArrow') {
+      const head = f.pose,
+        trail = [];
+      for (let n = 0; n <= 8; n++) {
+        const p = arc(f, f.q, (n / 8) * Math.min(1, r * 1.6), 68);
+        trail.push({ x: p.x, y: p.y - p.h });
+      }
+      ink.brush(c, trail, 26 * (1 - r) + 4, gold);
+      c.translate(head.x, head.y - head.h);
+      c.rotate(head.angle);
+      c.beginPath();
+      c.moveTo(20, 0);
+      c.lineTo(-29, 17);
+      c.lineTo(-18, 0);
+      c.lineTo(-29, -17);
+      c.closePath();
+      c.fillStyle = moon;
+      c.fill();
+      c.lineWidth = 3;
+      c.strokeStyle = gold;
+      c.stroke();
+    } else if (f.type === 'thunder') {
+      const n = f.pts.length;
+      for (let i = 0; i < n; i++) {
+        const age = r * (n + 2) - i;
+        if (age < 0 || age > 3) continue;
+        const b = f.pts[i],
+          from = f.pts[i - 1];
+        const a =
+          from && Math.hypot(from.x - b.x, from.y - b.y) > 12
+            ? from
+            : { x: b.x + (i % 2 ? 1 : -1) * 34, y: Math.max(0, b.y - 250) };
+        const points = [a];
+        for (let j = 1; j < 5; j++)
+          points.push({
+            x: a.x + ((b.x - a.x) * j) / 5 + (j % 2 ? 15 : -15),
+            y: a.y + ((b.y - a.y) * j) / 5 + (j % 2 ? -9 : 9),
+          });
+        points.push(b);
+        ink.brush(c, points, 12 + i * 0.75, i === n - 1 ? gold : purple);
+        circle(c, b.x, b.y, 10 + age * 9, null, purple, 4);
+      }
+    } else if (f.type === 'dashTrail') {
+      const pts = f.pts;
+      if (pts.length < 2) return;
+      // 让剑光沿实际攻击顺序扫过目标，长路径只保留移动中的一段尾迹。
+      if (f.delay && r < f.delay) return;
+      const phase = f.delay ? (r - f.delay) / (1 - f.delay) : r;
+      const pass = Math.min(1, phase) * (f.passes || 1);
+      const progress = f.passes ? 1 - Math.abs(1 - (pass % 2)) : Math.min(1, phase * 1.35);
+      const end = (pts.length - 1) * progress;
+      const tailSize = pts.length > 10 ? 8 : pts.length;
+      const start =
+        f.passes && Math.floor(pass) % 2
+          ? Math.min(pts.length - 1, end + tailSize)
+          : Math.max(0, end - tailSize);
+      const along = (v) => {
+        const i = Math.min(pts.length - 2, Math.floor(v)),
+          a = pts[i],
+          b = pts[i + 1];
+        return { x: a.x + (b.x - a.x) * (v - i), y: a.y + (b.y - a.y) * (v - i) };
+      };
+      const head = along(end),
+        trail = [along(start)];
+      if (start <= end) for (let i = Math.floor(start) + 1; i < end; i++) trail.push(pts[i]);
+      else for (let i = Math.ceil(start) - 1; i > end; i--) trail.push(pts[i]);
+      trail.push(head);
+      ink.brush(c, trail, 17 * (1 - r) + 4, f.color);
+      circle(c, head.x, head.y, 7, moon, f.color, 2.6);
+    } else if (f.type === 'dashLine') {
+      ink.brush(c, [{ x, y }, f.to], 14 * (1 - r) + 2, f.color);
+      const n = 1 - (1 - r) ** 2;
+      circle(c, x + (f.to.x - x) * n, y + (f.to.y - y) * n, 8, moon, f.color, 2.5);
+    } else if (f.type === 'freezeBolt') {
+      ink.brush(c, [{ x, y }, f.to], 11 * (1 - r) + 2, blue);
+      circle(c, f.to.x, f.to.y, 40 * r, null, blue, 4 * (1 - r) + 1);
+    } else if (f.type === 'pillar') {
+      ink.brush(
+        c,
+        [
+          { x, y: 0 },
+          { x, y: y + 24 },
+        ],
+        58 * (1 - r * 0.6),
+        gold
+      );
+      ink.ring(c, x, y, 95 * (1 - (1 - r) ** 2), 6 * (1 - r) + 2, gold);
+    } else if (f.type === 'crescent') {
+      c.translate(x, y);
+      c.rotate((f.angle || 0) - 1.3 + r * 3.8);
+      const points = [];
+      for (let i = -12; i <= 12; i++)
+        points.push({ x: Math.cos(i * 0.096) * f.r, y: Math.sin(i * 0.096) * f.r });
+      ink.brush(c, points, f.fan ? 8 * (1 - r) + 1 : 26 * (1 - r) + 5, f.color);
+    } else if (f.type === 'quake') {
+      ink.ring(c, x, y, f.r * (1 - (1 - r) ** 2), 7 * (1 - r) + 2, gold);
+      for (let i = 0; i < 8; i++) {
+        const a = (i * tau) / 8 + 0.2;
         ink.brush(
           c,
           [
             { x, y },
-            { x: x + (f.to.x - x) * k, y: y + (f.to.y - y) * k },
+            { x: x + Math.cos(a) * f.r * r, y: y + Math.sin(a) * f.r * r },
           ],
-          22 * (1 - r) + 5,
-          gold
-        );
-      } else if (f.type === 'silk') {
-        const { x: u, y: v } = f.to;
-        const bend = Math.min(1, r * 2.4),
-          mx = (x + u) * 0.5 + (v - y) * 0.16,
-          my = (y + v) * 0.5 - (u - x) * 0.16;
-        const points = [{ x, y }];
-        for (let n = 1; n <= 16; n++) {
-          const k = (bend * n) / 16;
-          points.push({
-            x: (1 - k) ** 2 * x + 2 * k * (1 - k) * mx + k * k * u,
-            y: (1 - k) ** 2 * y + 2 * k * (1 - k) * my + k * k * v,
-          });
-        }
-        ink.brush(c, points, 9, f.cool ? blue : vermilion);
-        for (const [dx, dy] of [
-          [x, y],
-          [u, v],
-        ])
-          circle(c, dx, dy, 24 + Math.sin(r * Math.PI) * 12, null, f.cool ? blue : vermilion, 4);
-      } else if (f.type === 'hammer') {
-        const p = f.pose;
-        if (r >= 1 / 1.65 && !f.landed) {
-          f.landed = true;
-          this.stain(p, 'crack');
-          this.bursts(p, 11, gold, 'shard');
-        }
-        c.translate(p.x, p.y - p.h);
-        c.rotate(Math.min(1, r * 1.65) * 2.3 - 1.65);
-        line(c, 0, 0, 0, -84, black, 12);
-        line(c, -2, 0, -2, -84, gold, 5);
-        rect(c, -33, -19, 66, 38, 7, '#764222', paleGold, 3);
-        rect(c, -28, -16, 56, 25, 4, gold, black, 2);
-        for (const u of [-19, 14]) rect(c, u, -19, 5, 35, 2, moon);
-      } else if (f.type === 'stone') {
-        const k = clamp((r - f.delay) / 0.38, 0, 1),
-          land = clamp((r - 0.38 - f.delay) / 0.3, 0, 1);
-        if (!k) return;
-        if (k < 1) {
-          c.translate(f.pose.x, f.pose.y - f.pose.h);
-          c.rotate(k * 1.1);
-          for (const dx of [-16, 1, 16]) line(c, dx + 12, -72, dx, 0, '#d49a38ba', 8);
-          c.beginPath();
-          c.moveTo(-29, -12);
-          c.lineTo(-8, -32);
-          c.lineTo(20, -24);
-          c.lineTo(31, 10);
-          c.lineTo(10, 30);
-          c.lineTo(-26, 20);
-          c.closePath();
-          c.fillStyle = '#62432f';
-          c.fill();
-          c.strokeStyle = paleGold;
-          c.lineWidth = 4;
-          c.stroke();
-          c.beginPath();
-          c.moveTo(-25, -11);
-          c.lineTo(-6, -27);
-          c.lineTo(14, -21);
-          c.lineTo(-7, 1);
-          c.closePath();
-          c.fillStyle = gold;
-          c.fill();
-        } else {
-          if (!f.landed) {
-            f.landed = true;
-            this.bursts(f, 9, gold, 'shard');
-            this.stain(f, 'crack');
-          }
-          ink.ring(c, x, y, 10 + 44 * land, 6 * (1 - land) + 0.5, gold);
-        }
-      } else if (f.type === 'sigil') {
-        c.translate(x, y);
-        c.rotate(r * 0.78);
-        const d = 68 + Math.sin(Math.PI * r * 0.72) * 82;
-        circle(c, 0, 0, d, '#1e5f7415', green, 6);
-        circle(c, 0, 0, d - 8, null, moon, 3);
-        for (let n = 0; n < 8; n++) {
-          c.rotate(tau / 8);
-          for (let j = 0; j < 3; j++) {
-            const p = d - 21 - j * 10;
-            if (n & (1 << j)) {
-              line(c, p, -23, p, -5, green, 6);
-              line(c, p, 5, p, 23, green, 6);
-            } else line(c, p, -23, p, 23, gold, 6);
-          }
-        }
-      } else if (f.type === 'flames') {
-        for (const [i, p] of f.pts.entries()) {
-          const k = r * 1.9 - i / f.pts.length;
-          if (k < 0 || k > 1) continue;
-          const h = 42 * Math.sin(k * Math.PI);
-          c.save();
-          c.translate(p.x, p.y + 14);
-          c.beginPath();
-          c.moveTo(0, 11);
-          c.quadraticCurveTo(-34, 4, -15, -h * 0.63);
-          c.quadraticCurveTo(-3, -7, 8, -1.6 * h);
-          c.bezierCurveTo(4, -h * 0.5, 48, -8, 0, 11);
-          c.fillStyle = '#b43322bb';
-          c.fill();
-          circle(c, 0, -0.3 * h, h * 0.28, paleGold);
-          c.restore();
-        }
-      } else if (f.type === 'tag')
-        text(
-          c,
-          clamp(x, 67, W - 67),
-          clamp(y - 40 - 42 * r, 24, H - 18),
-          f.text,
-          29,
-          f.bad ? paleGold : moon,
-          black
-        );
-      else if (f.type === 'skillTag') {
-        const hw = f.text.length * 13 + 5;
-        text(
-          c,
-          clamp(x, hw, W - hw),
-          clamp(y - 46 - 28 * r, 21, H - 21),
-          f.text,
-          26,
-          f.bad ? vermilion : f.color || black,
-          moon
-        );
-      } else if (f.type === 'critical') {
-        const str = f.amount >= 1e4 ? (f.amount / 1e4).toFixed(1) + '万' : String(Math.ceil(f.amount));
-        const scale = this.reduced ? 1 : 1 + 0.19 * Math.sin(Math.min(1, r * 3) * Math.PI);
-        c.translate(clamp(x, 113, W - 113), clamp(y - 40 - 61 * r, 36, H - 34));
-        c.scale(scale, scale);
-        c.rotate(-0.085);
-        if (f.amount) {
-          const hw = Math.min(66, str.length * 11);
-          rect(c, -hw - 38, -20, 40, 40, 5, vermilion, moon, 2.5);
-          text(c, -hw - 18, 2, '会', 32, moon);
-          text(c, 21, 3, str, 43, vermilion, moon, 'Georgia');
-        } else text(c, 0, 2, '会心', 39, vermilion, moon);
-      } else if (f.type === 'money')
-        text(
-          c,
-          clamp(x + 19, 36, W - 36),
-          Math.max(17, y - 12 - 49 * r),
-          '+' + f.amount,
-          21,
-          paleGold,
+          5 * (1 - r),
           black,
-          'Georgia'
+          false
         );
-      else if (f.type === 'damage')
-        text(
-          c,
-          clamp(x - 5, 28, W - 28),
-          Math.max(18, y - 33 - 51 * r),
-          f.amount >= 1e4 ? (f.amount / 1e4).toFixed(1) + '万' : Math.round(f.amount),
-          f.special ? 29 : 22,
-          f.special ? paleGold : moon,
-          black,
-          'Georgia'
-        );
-      else if (f.type === 'ring')
-        ink.ring(c, x, y, 6 + f.span * (1 - (1 - r) ** 2), 8 * (1 - r) + 1, f.color);
-      else if (f.type === 'sunArrow') {
-        const head = f.pose,
-          trail = [];
-        for (let n = 0; n <= 8; n++) {
-          const p = arc(f, f.q, (n / 8) * Math.min(1, r * 1.6), 68);
-          trail.push({ x: p.x, y: p.y - p.h });
-        }
-        ink.brush(c, trail, 26 * (1 - r) + 4, gold);
-        c.translate(head.x, head.y - head.h);
-        c.rotate(head.angle);
-        c.beginPath();
-        c.moveTo(20, 0);
-        c.lineTo(-29, 17);
-        c.lineTo(-18, 0);
-        c.lineTo(-29, -17);
-        c.closePath();
-        c.fillStyle = moon;
-        c.fill();
-        c.lineWidth = 3;
-        c.strokeStyle = gold;
-        c.stroke();
-      } else if (f.type === 'thunder') {
-        const n = f.pts.length;
-        for (let i = 0; i < n; i++) {
-          const age = r * (n + 2) - i;
-          if (age < 0 || age > 3) continue;
-          const b = f.pts[i],
-            from = f.pts[i - 1];
-          const a =
-            from && Math.hypot(from.x - b.x, from.y - b.y) > 12
-              ? from
-              : { x: b.x + (i % 2 ? 1 : -1) * 34, y: Math.max(0, b.y - 250) };
-          const points = [a];
-          for (let j = 1; j < 5; j++)
-            points.push({
-              x: a.x + ((b.x - a.x) * j) / 5 + (j % 2 ? 15 : -15),
-              y: a.y + ((b.y - a.y) * j) / 5 + (j % 2 ? -9 : 9),
-            });
-          points.push(b);
-          ink.brush(c, points, 12 + i * 0.75, i === n - 1 ? gold : purple);
-          circle(c, b.x, b.y, 10 + age * 9, null, purple, 4);
-        }
-      } else if (f.type === 'dashTrail') {
-        const pts = f.pts;
-        if (pts.length < 2) return;
-        // 让剑光沿实际攻击顺序扫过目标，长路径只保留移动中的一段尾迹。
-        if (f.delay && r < f.delay) return;
-        const phase = f.delay ? (r - f.delay) / (1 - f.delay) : r;
-        const pass = Math.min(1, phase) * (f.passes || 1);
-        const progress = f.passes ? 1 - Math.abs(1 - (pass % 2)) : Math.min(1, phase * 1.35);
-        const end = (pts.length - 1) * progress;
-        const tailSize = pts.length > 10 ? 8 : pts.length;
-        const start =
-          f.passes && Math.floor(pass) % 2
-            ? Math.min(pts.length - 1, end + tailSize)
-            : Math.max(0, end - tailSize);
-        const along = (v) => {
-          const i = Math.min(pts.length - 2, Math.floor(v)),
-            a = pts[i],
-            b = pts[i + 1];
-          return { x: a.x + (b.x - a.x) * (v - i), y: a.y + (b.y - a.y) * (v - i) };
-        };
-        const head = along(end),
-          trail = [along(start)];
-        if (start <= end) for (let i = Math.floor(start) + 1; i < end; i++) trail.push(pts[i]);
-        else for (let i = Math.ceil(start) - 1; i > end; i--) trail.push(pts[i]);
-        trail.push(head);
-        ink.brush(c, trail, 17 * (1 - r) + 4, f.color);
-        circle(c, head.x, head.y, 7, moon, f.color, 2.6);
-      } else if (f.type === 'dashLine') {
-        ink.brush(c, [{ x, y }, f.to], 14 * (1 - r) + 2, f.color);
-        const n = 1 - (1 - r) ** 2;
-        circle(c, x + (f.to.x - x) * n, y + (f.to.y - y) * n, 8, moon, f.color, 2.5);
-      } else if (f.type === 'freezeBolt') {
-        ink.brush(c, [{ x, y }, f.to], 11 * (1 - r) + 2, blue);
-        circle(c, f.to.x, f.to.y, 40 * r, null, blue, 4 * (1 - r) + 1);
-      } else if (f.type === 'pillar') {
+      }
+    } else if (f.type === 'rain') {
+      for (let i = 0; i < 10; i++) {
+        const ang = i * 2.399,
+          dist = ((i % 4) + 1) * f.r * 0.22;
+        const ax = x + Math.cos(ang) * dist,
+          ay = y + Math.sin(ang) * dist;
+        const fall = clamp(r * 1.6 - i * 0.05, 0, 1);
+        const sy = ay - 160 * (1 - fall);
         ink.brush(
           c,
           [
-            { x, y: 0 },
-            { x, y: y + 24 },
+            { x: ax + 16, y: sy - 48 },
+            { x: ax, y: sy },
           ],
-          58 * (1 - r * 0.6),
-          gold
+          6,
+          green
         );
-        ink.ring(c, x, y, 95 * (1 - (1 - r) ** 2), 6 * (1 - r) + 2, gold);
-      } else if (f.type === 'crescent') {
-        c.translate(x, y);
-        c.rotate((f.angle || 0) - 1.3 + r * 3.8);
-        const points = [];
-        for (let i = -12; i <= 12; i++)
-          points.push({ x: Math.cos(i * 0.096) * f.r, y: Math.sin(i * 0.096) * f.r });
-        ink.brush(c, points, f.fan ? 8 * (1 - r) + 1 : 26 * (1 - r) + 5, f.color);
-      } else if (f.type === 'quake') {
-        ink.ring(c, x, y, f.r * (1 - (1 - r) ** 2), 7 * (1 - r) + 2, gold);
-        for (let i = 0; i < 8; i++) {
-          const a = (i * tau) / 8 + 0.2;
-          ink.brush(
-            c,
-            [
-              { x, y },
-              { x: x + Math.cos(a) * f.r * r, y: y + Math.sin(a) * f.r * r },
-            ],
-            5 * (1 - r),
-            black,
-            false
-          );
-        }
-      } else if (f.type === 'rain') {
-        for (let i = 0; i < 10; i++) {
-          const ang = i * 2.399,
-            dist = ((i % 4) + 1) * f.r * 0.22;
-          const ax = x + Math.cos(ang) * dist,
-            ay = y + Math.sin(ang) * dist;
-          const fall = clamp(r * 1.6 - i * 0.05, 0, 1);
-          const sy = ay - 160 * (1 - fall);
-          ink.brush(
-            c,
-            [
-              { x: ax + 16, y: sy - 48 },
-              { x: ax, y: sy },
-            ],
-            6,
-            green
-          );
-        }
-        circle(c, x, y, f.r, null, '#236b5899', 3 * (1 - r) + 1);
-      } else this.shot(c, f, r);
-    }
-    draw(dt) {
-      const c = this.fg,
-        s = this.game.s;
-      c.save();
-      c.clearRect(0, 0, W, H);
-      this.t += dt;
-      if (this.shake > 0 && !this.reduced && this.tempo < 3) {
-        this.shake = Math.max(0, this.shake - dt);
-        const mag = this.shake * 22;
-        c.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
-      } else this.shake = 0;
-      this.drawGround(dt);
-      this.drawRopes(c);
-      this.drawZones(c);
-      // 只排绘制副本，不改变寻敌和结算顺序。击飞过程用地面落点排序。
-      let airborne;
-      for (const f of this.fx)
-        if (f.type === 'toss') {
-          (airborne ??= new Map()).set(f.mob, arc(f, xy(f.mob), Math.min(1, f.t / f.d), 72));
-          f.t += dt;
-        }
-      const depth = (m) => airborne?.get(m)?.y ?? m.y * P;
-      const ordered = s.mobs.slice().sort((a, b) => depth(a) - depth(b) || (a.k === '将') - (b.k === '将'));
-      for (const m of ordered) C.drawEnemy(c, m, this, airborne?.get(m));
-      this.needsClear = !!(
-        this.stains.length ||
-        this.fx.length ||
-        this.particles.length ||
-        this.damaged.size
-      );
-      // 技能名和觉醒印最后绘制，雷光、剑气和击破数字不会把名字挡住。
-      for (let pass = 0; pass < 2; pass++)
-        for (const f of this.fx) {
-          if (f.type === 'toss') continue;
-          const label = f.type === 'skillTag' || f.type === 'glyph' || f.type === 'inscription';
-          if (label !== (pass === 1)) continue;
-          if (f.t < 0) {
-            f.t += dt;
-            continue;
-          }
-          const r = Math.min(1, f.t / f.d);
-          c.save();
-          c.globalAlpha = f.type === 'arrow' ? 1 : Math.min(1, 2 - 2 * r);
-          this.drawFx(c, f, this.reduced ? 0.48 : r);
-          c.restore();
-          f.t += dt;
-        }
-      this.fx = this.fx.filter((f) => f.t < f.d);
-      for (const p of this.particles) {
-        const u = p.t,
-          gravity = p.kind === 'mist' ? 0 : p.kind === 'spark' ? 100 : 260;
-        c.save();
-        c.translate(p.x + p.vx * u, p.y + p.vy * u + gravity * u * u);
-        c.globalAlpha = Math.min(1, (p.ttl - u) * 9);
-        ink.particle(c, p, u / p.ttl);
-        c.restore();
-        p.t += dt;
       }
-      c.globalAlpha = 1;
-      this.drawGuard(c);
-      C.drawWarnings(c, this);
-      c.restore();
-      this.particles = this.particles.filter((p) => p.t < p.ttl);
-      for (const [id, start] of this.damaged) if (this.t - start > 0.11) this.damaged.delete(id);
-    }
+      circle(c, x, y, f.r, null, '#236b5899', 3 * (1 - r) + 1);
+    } else this.shot(c, f, r);
   }
-  Object.assign(C, { Scene });
-})(window.Changban);
+  draw(dt) {
+    const c = this.fg,
+      s = this.game.s;
+    c.save();
+    c.clearRect(0, 0, W, H);
+    this.t += dt;
+    if (this.shake > 0 && !this.reduced && this.tempo < 3) {
+      this.shake = Math.max(0, this.shake - dt);
+      const mag = this.shake * 22;
+      c.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    } else this.shake = 0;
+    this.drawGround(dt);
+    this.drawRopes(c);
+    this.drawZones(c);
+    // 只排绘制副本，不改变寻敌和结算顺序。击飞过程用地面落点排序。
+    let airborne;
+    for (const f of this.fx)
+      if (f.type === 'toss') {
+        (airborne ??= new Map()).set(f.mob, arc(f, xy(f.mob), Math.min(1, f.t / f.d), 72));
+        f.t += dt;
+      }
+    const depth = (m) => airborne?.get(m)?.y ?? m.y * P;
+    const ordered = s.mobs.slice().sort((a, b) => depth(a) - depth(b) || (a.k === '将') - (b.k === '将'));
+    for (const m of ordered) drawEnemy(c, m, this, airborne?.get(m));
+    this.needsClear = !!(this.stains.length || this.fx.length || this.particles.length || this.damaged.size);
+    // 技能名和觉醒印最后绘制，雷光、剑气和击破数字不会把名字挡住。
+    for (let pass = 0; pass < 2; pass++)
+      for (const f of this.fx) {
+        if (f.type === 'toss') continue;
+        const label = f.type === 'skillTag' || f.type === 'glyph' || f.type === 'inscription';
+        if (label !== (pass === 1)) continue;
+        if (f.t < 0) {
+          f.t += dt;
+          continue;
+        }
+        const r = Math.min(1, f.t / f.d);
+        c.save();
+        c.globalAlpha = f.type === 'arrow' ? 1 : Math.min(1, 2 - 2 * r);
+        this.drawFx(c, f, this.reduced ? 0.48 : r);
+        c.restore();
+        f.t += dt;
+      }
+    this.fx = this.fx.filter((f) => f.t < f.d);
+    for (const p of this.particles) {
+      const u = p.t,
+        gravity = p.kind === 'mist' ? 0 : p.kind === 'spark' ? 100 : 260;
+      c.save();
+      c.translate(p.x + p.vx * u, p.y + p.vy * u + gravity * u * u);
+      c.globalAlpha = Math.min(1, (p.ttl - u) * 9);
+      ink.particle(c, p, u / p.ttl);
+      c.restore();
+      p.t += dt;
+    }
+    c.globalAlpha = 1;
+    this.drawGuard(c);
+    drawWarnings(c, this);
+    c.restore();
+    this.particles = this.particles.filter((p) => p.t < p.ttl);
+    for (const [id, start] of this.damaged) if (this.t - start > 0.11) this.damaged.delete(id);
+  }
+}
+
+export { Scene };

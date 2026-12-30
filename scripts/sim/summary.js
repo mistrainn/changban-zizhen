@@ -1,11 +1,11 @@
-'use strict';
 // npm run --silent summary -- /tmp/matrix*.jsonl
 // --json 输出以秒为单位的汇总。混入重复、漏跑、截尾或跨档案换路的样本时拒绝出表。
-const assert = require('node:assert/strict');
-const { createReadStream } = require('node:fs');
-const { createInterface } = require('node:readline');
-const { STEP } = require('../src/field.js');
-const { breathSeconds } = require('../src/waves.js');
+import { isMain } from '../shared/entry.js';
+import assert from 'node:assert/strict';
+import { createReadStream } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { STEP } from '../../src/field.js';
+import { breathSeconds } from '../../src/waves.js';
 function quantile(values, q) {
   const a = values.slice().sort((x, y) => x - y);
   const at = (a.length - 1) * q,
@@ -175,9 +175,9 @@ async function main(args) {
       }))
     );
 }
-if (require.main === module)
+if (isMain(import.meta))
   main(process.argv.slice(2)).catch((e) => {
     console.error(e);
     process.exitCode = 1;
   });
-module.exports = { compact, summary, quantile };
+export { compact, summary, quantile };

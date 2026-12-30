@@ -1,11 +1,9 @@
-'use strict';
 // 每个种子在全部战场、全部档案上各跑一次。逐局输出 JSONL，可按偏移分片。
 // npm run --silent matrix -- 32 6000 fresh,mid,max,max4 camp > /tmp/matrix.jsonl
-const path = require('node:path');
-const assert = require('node:assert/strict');
-const C = require(path.resolve(process.env.GAME_ROOT || path.join(__dirname, '..'), 'src/rules.js'));
-const { makeProfile, expandProfiles, run } = require('./balance.cjs');
-const { breathSeconds } = require('../src/waves.js'); // 对比旧规则时沿用相同的 Web 休整口径。
+import { isMain } from '../shared/entry.js';
+import assert from 'node:assert/strict';
+import { C, makeProfile, expandProfiles, run } from './balance.js';
+import { breathSeconds } from '../../src/waves.js'; // 对比旧规则时沿用相同的 Web 休整口径。
 const isolates = ['field2', 'field5', 'single'];
 const expand = (spec) => (isolates.includes(spec) ? [spec] : expandProfiles(spec));
 
@@ -54,7 +52,7 @@ function trial(seed, plan, spec, field, account = fixedProfile(spec, field)) {
   return { result, state };
 }
 
-if (require.main === module) {
+if (isMain(import.meta)) {
   const [
     count = '8',
     offset = '6000',
@@ -87,4 +85,4 @@ if (require.main === module) {
     }
   }
 }
-module.exports = { C, fixedProfile, trial };
+export { C, fixedProfile, trial };

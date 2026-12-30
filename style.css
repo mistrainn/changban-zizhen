@@ -1,4 +1,4 @@
-@font-face{font-family:Zhen;src:url('assets/brush.woff2?v=1.8.5') format('woff2');font-display:swap;font-weight:100 1000}
+@font-face{font-family:Zhen;src:url('assets/brush.woff2') format('woff2');font-display:swap;font-weight:100 1000}
 :root{
   --ink:#21332c;--tide:#18564b;--rust:#a33020;--brown:#80582d;--muted:#736b59;
   --paper:#f5efdc;--stroke:#9d86585e;--gold:#c59643;
@@ -187,10 +187,10 @@ noscript{position:fixed;inset:0;display:grid;place-items:center;z-index:56;backg
 }
 body{position:relative;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;isolation:isolate;touch-action:manipulation;overflow:hidden;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  font:500 var(--f)/1.45 var(--body);color:var(--light);background:url("assets/shanhe.svg?v=1.8.5") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 25%,#23534a,#103936 61%,#082828)}
-body:has(#app[data-field="官渡"]){background:url("assets/shanhe.svg?v=1.8.5") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 24%,#4a3520,#261c14 62%,#14100c)}
-body:has(#app[data-field="八卦阵"]){background:url("assets/shanhe.svg?v=1.8.5") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 24%,#1d534b,#0d3433 62%,#062022)}
-body:has(#app[data-field="虎牢关"]){background:url("assets/shanhe.svg?v=1.8.5") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 24%,#323c3c,#1a2224 62%,#0e1416)}
+  font:500 var(--f)/1.45 var(--body);color:var(--light);background:url("assets/shanhe.svg") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 25%,#23534a,#103936 61%,#082828)}
+body:has(#app[data-field="官渡"]){background:url("assets/shanhe.svg") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 24%,#4a3520,#261c14 62%,#14100c)}
+body:has(#app[data-field="八卦阵"]){background:url("assets/shanhe.svg") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 24%,#1d534b,#0d3433 62%,#062022)}
+body:has(#app[data-field="虎牢关"]){background:url("assets/shanhe.svg") center/100% 100% no-repeat,radial-gradient(ellipse at 46% 24%,#323c3c,#1a2224 62%,#0e1416)}
 .noise{opacity:.055;mix-blend-mode:screen}
 button:focus-visible{outline-color:#f6c569}
 #frame{border-color:#86562c;background:linear-gradient(135deg,#805225,#edc67c 8%,#bd8947 32%,#ffdc94 59%,#c29a5d 80%,#795126);

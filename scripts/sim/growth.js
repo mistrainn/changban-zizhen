@@ -1,8 +1,8 @@
-'use strict';
 // 同一序号在三个战场、四条成长路线下使用相同的一串种子。军功、熟练与首获均真实结算。
 // npm run --silent growth -- 8 8200 8 > /tmp/growth.jsonl
-const assert = require('node:assert/strict');
-const { C, fixedProfile, trial } = require('./matrix.cjs');
+import { isMain } from '../shared/entry.js';
+import assert from 'node:assert/strict';
+import { C, fixedProfile, trial } from './matrix.js';
 
 // 开局均免费钦点「李」。同一优先级下攒够再买，不预支后续军功。
 const routes = {
@@ -53,7 +53,7 @@ function* career(series, games, field, route) {
     };
   }
 }
-if (require.main === module) {
+if (isMain(import.meta)) {
   const [count = '4', offset = '8200', games = '8', paths = Object.keys(routes).join(',')] =
     process.argv.slice(2);
   assert.ok(
@@ -69,4 +69,4 @@ if (require.main === module) {
           console.log(JSON.stringify(result));
       }
 }
-module.exports = { career, invest };
+export { career, invest };

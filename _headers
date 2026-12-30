@@ -1,0 +1,9 @@
+# HTML、样式及模块使用稳定路径。浏览器复用前须向服务器确认版本。
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/*.css
+  Cache-Control: public, max-age=0, must-revalidate
+
+/src/*.js
+  Cache-Control: public, max-age=0, must-revalidate

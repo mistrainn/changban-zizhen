@@ -1,0 +1,397 @@
+// 返回可直接展示的详情。只读取打开时的战局，不持有下一局可能过期的引用。
+import * as rules from './rules.js';
+import { FIELD, STASH, TOOL, SHADOW } from './field.js';
+import { basics, bosses, foes, soldiers } from './units.js';
+import { icon, face, placeName, button } from './ui.js';
+import { seal as rankSeal, critLabel } from './hall.js';
+import { boostList } from './emblems.js';
+import { lessons } from './coach.js';
+import { battleNumber, warPanel, warTabs } from './reports.js';
+
+const detail = (title, body, options) => ({ title, body, ...options });
+const shorten = (n) => (n >= 10000 ? (n / 10000).toFixed(n < 100000 ? 1 : 0) + '万' : Math.ceil(n));
+function folio(image, name, role, values) {
+  const rows = values.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+  return `<div class="folio-head">${image}<div class="folio-info">
+    <h3>${name}<span>${role}</span></h3><dl>${rows}</dl></div></div>`;
+}
+function miniature(units, hero) {
+  return (
+    '<div class="miniature' +
+    (hero ? ' double' : '') +
+    '" aria-hidden="true">' +
+    units.map((u) => face(u, hero ? [hero] : [])).join('') +
+    '</div>'
+  );
+}
+function unitHead(t, units) {
+  const d = t.def,
+    range = +t.range.toFixed(2) + '格';
+  const values = d.support
+    ? [
+        ['作用范围', range],
+        ['类型', '辅助'],
+      ]
+    : [
+        ['攻击', Math.round(t.damage * (1 + rules.furyBonus(t)))],
+        ['攻速', (rules.attackRate(t) / t.cd).toFixed(2) + '/秒'],
+        ['射程', range],
+        t.hero ? ['技能冷却', +t.skillCd.toFixed(2) + '秒'] : ['攻击间隔', t.cd.toFixed(2) + '秒'],
+      ];
+  return folio(miniature(units, t.hero ? t : null), d.title || t.k, d.role || d.tag, values);
+}
+function spec(game, profile, t, selectedCell) {
+  const d = t.def;
+  const notes = [],
+    sources = [];
+  if (t.hero) {
+    const record = profile.book.heroes[t.k],
+      now = game.s.run.log.heroes[t.k] || 0;
+    if (record || rules.has(game.s.run.log.heroes, t.k)) {
+      const ink = rankSeal(rules.rank(record));
+      const tier = record
+        ? '印绶 ' + rules.rank(record) + ' 阶' + (ink ? ' · ' + ink + '印' : '')
+        : '初次出战';
+      notes.push(tier + ' · 本局击破 ' + now + ' 人');
+    }
+  }
+  const c = t.clock,
+    row = game.s.war?.[t.k];
+  if (row?.damage) notes.push('本局合计伤害 ' + battleNumber(row.damage) + ' · 会心 ' + row.crits + ' 次');
+  if (t.k === '白起')
+    notes.push('杀意 ' + (c.fury || 0) + ' 层 · 攻击 +' + Math.round(rules.furyBonus(t) * 100) + '%');
+  if (t.k === '项羽' && game.s.life < rules.LIFE)
+    notes.push(
+      '王城缺 ' + (rules.LIFE - game.s.life) + ' 点体力 · 伤害 +' + (rules.LIFE - game.s.life) * 25 + '%'
+    );
+  if (t.k === '赵云') notes.push('龙胆 ' + (c.dragon || 0) + ' / 10 层');
+  if (t.k === '李白')
+    notes.push(c.drunk ? '醉剑还剩 ' + c.drunk.toFixed(1) + ' 秒' : '酒意 ' + (c.wine || 0) + ' / 5 层');
+  if (t.k === '岳飞' && c.breaks && game.s.mobs.some((m) => m.id === c.prey))
+    notes.push('破敌 ' + c.breaks + ' 层 · 追击增伤 ' + 12 * c.breaks + '%');
+  if (t.k === '韩信') notes.push('沿路已埋 ' + game.s.zones.filter((z) => z.style === 'mine').length + ' 阵');
+  if (c.verse) notes.push('诗韵 · 下一招伤害 +25%');
+  if (c.rapid) notes.push('全速出击 · 剩余 ' + c.rapid.toFixed(1) + ' 秒');
+  if (t.clock.order) notes.push('敕令在身 · 下一次出招免冷却');
+  if (t.royal && !t.disabled) notes.push(game.ruler.name + ' · ' + t.royal + ' 生效中');
+  const effects = [
+    ...new Set(
+      [t.left, t.right]
+        .filter((i) => i !== selectedCell)
+        .map((i) => game.s.hexes[i])
+        .filter(Boolean)
+    ),
+  ];
+  for (const h of effects) {
+    const def = rules.hexDefs[h.skill];
+    notes.push(def.name + ' · ' + def.desc + '，剩 ' + h.left.toFixed(1) + ' 秒');
+  }
+  if (t.camp > 1) sources.push(['camp', t.camp + ' 将连营 ×' + t.mult.toFixed(2)]);
+  if (t.advice) sources.push(['aid', t.advice + ' 星谋士']);
+  if (t.inkBonus) sources.push(['land', '墨池 +8%']);
+  for (const g of t.ground)
+    if (g !== 'inkwell' && (!t.def.support || g === 'high')) sources.push(['land', rules.terrain[g].title]);
+  for (const bond of t.bonds) {
+    sources.push(['kin', bond.name]);
+    notes.push(bond.a + '与' + bond.b + ' · ' + bond.desc);
+  }
+  if (t.awake) sources.push(['awake', '觉醒 · ' + t.awake[0]]);
+  const chips = sources.map(([type, label]) => `<span class="${type}">${label}</span>`).join('');
+  if (!t.awake && t.hubs.length)
+    notes.push(
+      t.hubs
+        .map((i) => {
+          const u = game.s.slots[i];
+          return `共享字「${u.k}」当前 ${rules.effectiveLevel(u, game.s.hexes[i])} 星，达到 ${game.hubThreshold(i)} 星可觉醒`;
+        })
+        .join('　')
+    );
+  if (t.awake) notes.push(`觉醒 · ${t.awake[0]}　${t.awake[1]}`);
+  if (t.def.style === 'rope')
+    notes.push(`已架索 ${game.ropes.filter((r) => r.start === t.left || r.end === t.left).length} 条`);
+  const skill = t.hero
+    ? `<small>${d.skillName} · 每 ${+t.skillCd.toFixed(2)} 秒　${t.clock.skill ? '还需 ' + t.clock.skill.toFixed(1) + ' 秒' : '已就绪'}</small>
+    <div class="meter"><i style="width:${100 * Math.max(0, 1 - t.clock.skill / t.skillCd)}%"></i></div>`
+    : '';
+  const units = (t.hero ? [t.left, t.right] : [t.left]).map((i) => game.s.slots[i]);
+  const summary = t.def.support
+    ? ''
+    : (t.hero
+        ? (t.vertical ? '纵列' : '横排') + ' · 攻击间隔 ' + (t.cd / rules.attackRate(t)).toFixed(2) + ' 秒 · '
+        : '') +
+      '覆盖 ' +
+      t.coverage.length +
+      ' 格';
+  return `<div class="spec unit-spec">${unitHead(t, units)}
+    ${chips ? '<div class="source-tags">' + chips + '</div>' : ''}${boostList(t)}
+    ${summary ? '<small>' + summary + '</small>' : ''}<p>${d.desc}</p>${skill}
+    ${notes.map((n) => '<p class="bonus">' + n + '</p>').join('')}</div>`;
+}
+function troop(k) {
+  const d = soldiers[k];
+  return `<div class="spec"><h3 style="color:${d.color}">${d.title} · ${d.tag}</h3><small>${d.support ? '作用距离 ' + d.range + ' 格' : `基础攻击 ${d.atk}　间隔 ${d.cd} 秒　射程 ${d.range}`}</small><p>${d.desc}</p></div>`;
+}
+function enemy(k) {
+  const d = foes[k];
+  return `<div class="spec"><h3>${d.name}</h3><small>基础生命 ${d.hp}　移速 ${d.speed}　护甲 ${d.armor}　掉落 ${d.drop} 桃子</small><p>${d.desc}</p></div>`;
+}
+function statusNotes(m) {
+  const tags = [];
+  const add = (ttl, label) => {
+    if (ttl) tags.push(`${label} · ${ttl.toFixed(1)} 秒`);
+  };
+  add(m.stun, '眩晕');
+  add(m.exposed, '伏兵 · 减速 65%，易伤 30%');
+  add(m.dread, '胆寒 · 减速，敌将技能冷却暂停');
+  add(m.chaos, '溃乱 · 护甲归零，易伤 40%，禁疗并封锁号令');
+  if (m.wounds) add(m.wound, '箭创 ' + m.wounds + ' 层 · 受伤 +' + 6 * m.wounds + '%');
+  add(m.flame?.left, (m.flame?.trueFire ? '真火' : '东风') + ' · 向邻敌传火，阵亡时引爆');
+  add(m.blocked, '断桥 · 禁止加速与疾驰');
+  if (!m.chaos) {
+    add(m.armorBreak, '破甲');
+    add(m.noHeal, '禁疗');
+  }
+  add(m.chill, '减疗 35%，减速 20%');
+  add(m.mark, '标记 · 兵将直接伤害 +15%');
+  return tags.length
+    ? `<div class="spec">${tags.map((n) => '<p class="bonus">' + n + '</p>').join('')}</div>`
+    : '';
+}
+function waveInfo(game) {
+  const { s, wave: w } = game,
+    m = game.telegraph || game.boss;
+  const coming = w.events.slice(game.cursor).find((e) => e.k === '将');
+  const d = m ? game.bossDef(m) : coming ? w.boss : null;
+  const troops = [
+    ...new Set([...s.mobs, ...w.events.slice(game.cursor)].map((e) => e.k).filter((k) => k !== '将')),
+  ];
+  const hint =
+    w.boss && !d
+      ? s.dispersedAt !== undefined
+        ? '主将已破，后续护卫溃散。清完路上的敌军即可整备。'
+        : '主将已离场，留意剩余护卫。'
+      : w.hint;
+  const note = `<p class="subtitle">第 ${w.n} 波 · ${w.name}　破波 +${w.reward} 桃</p>
+    <p class="copy"><b>军情</b>${hint}</p>
+    <p class="copy"><b>兵种</b>${troops.map((k) => rules.foes[k].name).join('、') || '混编'}</p>`;
+  if (d) return bossInfo(game, m, d, note);
+  return detail('本波军情', note + troops.map(enemy).join(''));
+}
+function bossInfo(game, m, d, note = '', title = '') {
+  const id = bosses.indexOf(d);
+  const stats = m
+    ? `生命 ${shorten(m.hp)} / ${shorten(m.max)}　护盾 ${shorten(m.shield)}`
+    : '本波敌将尚未入场';
+  const image = '<canvas class="boss-portrait" width="288" height="240" aria-hidden="true"></canvas>';
+  const header = folio(image, d.name, d.tag, [
+    ['护甲', m ? (m.armorBreak || m.chaos ? 0 : m.armor) : d.armor],
+    ['预警', d.wind + '秒'],
+    ['冷却', +game.bossDelay(d).toFixed(2) + '秒'],
+    [m?.prep ? '蓄力' : '下次施放', m ? (m.prep || m.bossCd).toFixed(1) + '秒' : '未至'],
+  ]);
+  return detail(
+    title || (note ? '本波军情' : '敌将战令'),
+    note +
+      `<div class="spec unit-spec">${header}<small>${stats}</small><p>${d.desc}</p></div>` +
+      (m ? statusNotes(m) : ''),
+    { bossIndex: id }
+  );
+}
+function cellInfo(game, profile, i) {
+  const s = game.s,
+    u = s.slots[i],
+    ts = game.byCell[i] || [];
+  let title = '',
+    html = '';
+  if (i === s.path.at(-1)) return courtInfo(game);
+  if (game.road.has(i)) {
+    const landform = rules.landforms[s.landform?.[i]],
+      roadName = rules.roadTitle(s, i);
+    const effect = landform ? '<p class="copy">' + landform.desc + '</p>' : '';
+    const m = s.mobs
+      .filter((m) => rules.dist2(rules.point(i), m) < 0.68)
+      .sort((a, b) => rules.dist2(rules.point(i), a) - rules.dist2(rules.point(i), b))[0];
+    if (m?.k === '将') return bossInfo(game, m, game.bossDef(m), effect, roadName);
+    title = roadName || (m ? foes[m.k].name : '行军路线');
+    html = m
+      ? `<p class="subtitle">生命 ${Math.ceil(m.hp)} / ${m.max}　护盾 ${Math.ceil(m.shield)}　当前护甲 ${m.armorBreak ? 0 : m.armor}</p>` +
+        enemy(m.k) +
+        statusNotes(m)
+      : `<p class="copy">从「敌」进攻${game.ruler.name}的王城。此处是第 ${s.path.indexOf(i) + 1} / ${s.path.length} 格，道路不能开挖或布阵。</p>`;
+    html = effect + html;
+  } else if (!u && s.ground[i]) {
+    const ground = rules.terrain[s.ground[i]];
+    title = ground.title;
+    html = `<p class="copy">${ground.desc}</p>`;
+    if (s.ground[i] === 'camp') {
+      const extras = rules.campNeighbors(s, i);
+      html +=
+        '<p class="small">' +
+        (extras.length ? '落铲时一并打开 ' + extras.map(placeName).join('、') : '相邻阵位都已开通或不可挖') +
+        '</p>';
+    }
+    html += `<p class="small">${s.ground[i] === 'rock' ? '不可用' : s.open[i] ? '已开通，可放牌' : '需用铲子开启'}</p>`;
+  } else if (!u && i === STASH) {
+    title = '留牌位';
+    html = '<p class="copy">选牌后点「存留牌」，也能直接拖到这里。换五张时，这个位置会保留。</p>';
+  } else if (!u) {
+    title = i >= FIELD ? '兵营' : s.open[i] ? '空阵位' : '未开阵位';
+    html = `<p class="copy">${i >= FIELD ? '换牌时会替换整排余牌。' : s.open[i] ? '点选一张牌，再点这里放置。' : '将铲子放在这里，永久开通本局阵位。'}</p>`;
+  } else if (u.k === SHADOW) {
+    title = '影 · ' + u.lv + ' 星';
+    html =
+      '<p class="copy">先选影，再选同星的兵牌或将字。「影」在原地变为目标的副本，目标不变。两张同星影可合并。</p>';
+  } else if (u.k === TOOL) {
+    title = '铲子';
+    html = '<p class="copy">选中铲子，再点未开放的土地。挖残营还能顺带打开绿框里的相邻阵位，最多两格。</p>';
+  } else {
+    title = `${u.k} · ${u.lv} 星`;
+    if (ts.length) html = ts.map((t) => spec(game, profile, t, i)).join('');
+    else if (soldiers[u.k]) {
+      // 用空阵推算当前星级，不把已上阵的增益算入兵营牌。
+      const preview = rules.formation(Object.assign(Array(rules.FIELD).fill(null), { 0: u }), game.s.path)
+        .towers[0];
+      html =
+        '<div class="spec unit-spec">' + unitHead(preview, [u]) + '<p>' + preview.def.desc + '</p></div>';
+    } else
+      html =
+        '<p class="copy">未激活的字牌不会攻击。与另一字左右或上下紧邻，按从左到右、从上到下的顺序拼出姓名。一个字可以同时连出多个名字。</p>';
+  }
+  const hex = s.hexes[i];
+  if (hex) {
+    const def = rules.hexDefs[hex.skill];
+    const level = u && hex.skill === 'howl' ? ' · ' + u.lv + '→' + rules.effectiveLevel(u, hex) + ' 星' : '';
+    html =
+      `<p class="subtitle">${def.name}${level} · 剩余 ${hex.left.toFixed(1)} 秒</p><p class="copy">${def.desc}。效果留在原格，破波后解除。</p>` +
+      html;
+  }
+  if (u?.stele) {
+    title = '古碑 · ' + title;
+    html =
+      '<p class="copy"><b>固定阵位</b>这枚字天生二星，不能搬动。同字同星可合到碑上，同星「影」可拓印。古碑免疫火笼、失联和震慑，仍会受到霜封。</p>' +
+      html;
+  }
+  if (u && s.ground[i])
+    html += `<p class="copy">${rules.terrain[s.ground[i]].title} · ${rules.terrain[s.ground[i]].desc}</p>`;
+  if (game.road.has(i)) {
+    const mines = s.zones.filter((z) => z.style === 'mine' && z.lane === s.path.indexOf(i));
+    if (mines.length)
+      html += `<p class="copy"><b>伏兵 ×${mines.length}</b>敌军踩中时攻击周围 1.55 格，并使敌人减速 65%、易伤 30%，持续 3 秒。${mines.some((z) => z.awake) ? '兵仙伏阵额外击退 1 格。' : ''}</p>`;
+  }
+  if (game.road.has(i) && s.path.indexOf(i) >= game.guardStart)
+    html += '<p class="copy">缓兵 · 兵将在这里命中敌军，直接伤害提高 45%。</p>';
+  if (u?.writ)
+    html += '<p class="copy">「' + u.k + '」为本局钦点牌，换牌时抽取权重 ×' + rules.weight + '。</p>';
+  if (game.terms.join && ['high', 'focus'].includes(s.ground[i]))
+    html += '<p class="copy">榫卯 · 此地同时具有高台和聚灵两种增益。</p>';
+  if (game.buildsLeft && (u?.k === TOOL || (i < FIELD && !s.ground[i] && !s.open[i] && game.onLand(i)))) {
+    html += '<p class="copy">筑台 · 还能将 ' + game.buildsLeft + ' 块普通地建为高台。</p>';
+  }
+  if (i === STASH && u) html += '<p class="small">已留牌，换五张时保留。</p>';
+  return detail(title, html);
+}
+function courtInfo(game) {
+  const { s, ruler, terms } = game,
+    c = s.court;
+  const state = !terms.guard ? '禁用' : c.line !== null ? '虎贲出城' : c.used ? '已使用' : '待命';
+  const trial = s.run.trials.map((k) => rules.trials[k].name);
+  const powers = [3, 5]
+    .filter((lv) => lv <= s.run.rank)
+    .map((lv) => {
+      const [name, desc] = rules.promotion(c.ruler, lv);
+      return `<p class="copy"><b>${name}</b>${desc}</p>`;
+    })
+    .join('');
+  return detail(
+    ruler.title + ' · ' + ruler.name,
+    `
+    <div class="court-state"><b>体力 ${s.life} / ${terms.life}${s.run.trials.includes('frail') ? '（孤城 −1）' : ''}</b><b>${icon('guard')}虎符 · ${state}</b></div>
+    <p class="copy"><b>${s.run.pure ? '纯净无尽' : ruler.style + ' · ' + s.run.rank + ' 级'}</b>${s.run.pure ? '本局沿用原始规则。无局外强化，正常结算字谱与军功。' : ruler.desc}</p>
+    ${powers}
+    ${s.run.pure ? '' : `<p class="copy"><b>全军</b>${critLabel(terms.crit)}，已触发 ${s.run.crits} 次。</p>`}
+    ${s.run.picks.length ? '<p class="copy"><b>钦点</b>' + s.run.picks.join('、') + '，换牌权重 ×' + rules.weight + '，本局命中 ' + (s.run.hits || 0) + ' 张。</p>' : ''}
+    ${trial.length ? '<p class="copy"><b>天命</b>' + trial.join(' · ') + '　军功 ×' + (rules.difficulty(s.run.trials) / 100).toFixed(2) + '</p>' : ''}
+    <p class="copy"><b>守城</b>普通敌军进城损失 1 点体力，敌将损失 3 点。击退敌将可恢复 1 点体力。</p>
+    <p class="copy"><b>驰援</b>按换牌价的${c.ruler === 'han' ? '三' : '四'}分之一向上取整${s.run.rank >= 4 ? '，另加 2 桃' : ''}，现在每点体力可得 ${rules.reliefPerLife(game.cost, c.ruler, s.run.rank)} 枚桃子。</p>
+    <p class="copy"><b>虎符</b>${terms.guard ? '每局自动挡住一次致命突破，并驱退沿途敌军。驱退不计击破，不发桃子，不回血。' : '本局选择了「背水」，虎符无法出击。'}</p>
+    <p class="subtitle">本局驰援 ${c.aid} 桃子　驱退 ${c.routed} 人</p>`
+  );
+}
+function rosterInfo(game) {
+  const s = game.s,
+    groups = game.groups.slice().sort((a, b) => b.length - a.length);
+  const awake = game.awakeCount;
+  const solos = groups.filter((team) => team.length === 1).flat();
+  const rows = groups.filter((team) => team.length > 1).map((team) => ({ team, linked: true }));
+  if (solos.length) rows.push({ team: solos, linked: false });
+  const list = rows
+    .map(({ team, linked }) => {
+      const units = team
+        .map((t) => `<span class="${t.awake ? 'awakened' : ''}">${t.k}${t.awake ? ' · 觉' : ''}</span>`)
+        .join('');
+      const hubs = [...new Set(team.flatMap((t) => t.hubs))];
+      const why = hubs.map((i) => {
+        const u = s.slots[i];
+        const lv = rules.effectiveLevel(u, s.hexes[i]),
+          threshold = game.hubThreshold(i);
+        return `${u.k} ${lv} 星 · ${lv < threshold ? '还差 ' + (threshold - lv) + ' 星' : s.ground[i] === 'inkwell' ? '墨池觉醒' : '已觉醒'}`;
+      });
+      const title = linked
+        ? `${team.length} 将连营 · 伤害 ×${team[0].mult.toFixed(2)}${team[0].inkBonus ? '（含墨池）' : ''}`
+        : '独立出战';
+      return `<div class="unit-row"><h3>${title}</h3><div>${units}</div>${why.length ? '<small>' + why.join('　') + '</small>' : ''}</div>`;
+    })
+    .join('');
+  const bonds = game.buffs
+    .map(({ bond: b }) => `<p class="pair"><b>${icon('knot')} ${b.name}</b> ${b.a}、${b.b} · ${b.desc}</p>`)
+    .join('');
+  const info = groups.length
+    ? list
+    : '<p class="copy">字牌要横向从左到右，或竖向从上到下拼出姓名才能出战。单字没有攻击力。</p>';
+  return detail(
+    '当前阵势',
+    `${warTabs('出战阵容')}
+  <div class="roster report-details" data-report="overview" id="formation-info" tabindex="0" role="region" aria-label="出战阵容">
+    <p class="subtitle">${s.open.filter((v, i) => v && !s.slots[i]).length} 空位　${game.buffs.length} 羁绊　${awake} 将觉醒</p>
+    ${info}${bonds}
+    <p class="small">${icon('knot')} 红结表示羁绊，点牌查看相连武将。牌底金焰表示攻速强化。字环上的「诗」代表诗韵，「醉」代表醉剑。长按牌面查看层数。</p>
+    <p class="copy"><b>共享字觉醒</b>两位不同武将共用一张 ${game.terms.hubStar} 星或更高的字牌，即可一起觉醒。墨池少需 1 星，差 1 星时星标微亮。断开后重新判定。双 7 星的武将也能独立觉醒。</p>
+  </div>${warPanel(game)}`,
+    { roster: true }
+  );
+}
+function tacticInfo(game) {
+  const s = game.s,
+    t = game.terms.tactic;
+  return detail(
+    s.field + ' · ' + s.run.fieldLevel + ' 级',
+    `${s.landform ? `<p class="copy"><b>地利</b>${t.terrain}点路上的标记可看详情。</p>` : ''}<p class="copy">${t.passive}</p><div class="spec"><h3>${t.name} · 冷却 ${t.cd} 秒</h3>
+    <p>${t.effect}</p>${game.terms.edict ? `<p>急诏 · 冷却已缩短 25%，施法后余敌易伤 6 秒。${game.terms.order ? '敕令 · 出战将技能立即就绪，下一次出招免冷却。' : ''}</p>` : ''}<small>${s.tactic ? '还有 ' + Math.ceil(s.tactic) + ' 秒' : '已经就绪'}，有敌人时点按战法释放。</small></div>`
+  );
+}
+function guideContent(game) {
+  return `${lessons.entry}
+    <p class="copy"><b>守卫王城</b>敌军从「敌」进攻${game.ruler.name}。城门下的红格表示体力。普通敌军进城扣 1 点，敌将扣 3 点，击退敌将可回复 1 点。</p>
+    <p class="copy"><b>驰援与虎符</b>每掉 1 点体力，阿斗获得换牌价三分之一的桃子，其他国君为四分之一，向上取整。四级起每点多得 2 桃。城楼上的金盾代表虎符，首次致命时自动出兵，沿路驱退敌军，每局仅一次。「背水」会禁用虎符，点城门查看详情。</p>
+    <p class="copy"><b>军府</b>换国君、选战场、钦点字牌与天命，开局时生效。纯净无尽没有局外加成，另记最佳成绩，同样能获得军功、点亮字谱。点军府上方的军功可查本局明细。</p>
+    <p class="copy"><b>字谱</b>实际出战的名将、羁绊、觉醒和击破的敌将会在结算时入谱。名将同局只记一次出战，击破和出战提升印绶。字谱越丰富，下一局全军会心越强。印绶三阶点亮淡金印，五阶换朱砂印。字环和牌角只改变外观。</p>
+    <p class="copy"><b>古碑</b>有时会在贴近弯道的阵位发现「碑」字标记。碑上已有一枚固定的二星字牌。向旁边开格就能拼将，同字同星可以往碑上合。</p>
+    <p class="copy"><b>战功榜</b>点「当前阵势」或查看战报，可看本局每位名将和各兵种的实际伤害、击破与会心。离阵后的战功也会保留。</p>
+    <p class="copy"><b>军功</b>每破一波 +${rules.waveMerit}，击退敌将 +4，最长连营从第 2 将起每将 +4，每位不同名将觉醒 +8。首次入谱的名将 +8、羁绊 +12、觉醒 +15、敌将 +6。失守自动结算，破 ${rules.retireWaves} 波或坚守满 ${rules.retireAt} 秒即可收兵。</p>
+    <p class="copy"><b>摆牌</b>点选一张牌再点目标，也能拖放。首波整备不限时，点「开战」迎敌。破波后休整 4 秒，敌将波后 6 秒，点顶部军情可速开。选牌或拖牌会暂停倒计时，操作结束后留 1.5 秒。迎敌时拖牌进入 0.25 倍缓时。异牌换位，同字同星合并升星，最高 7 星。「合」表示场上或兵营有匹配牌，选中后虚线圈出可合位置。</p>
+    <p class="copy"><b>快捷操作</b>选中有同字同星目标的牌时，兵营上方出现「合星」按钮。金框标出升级方向，场上主力优先吸收兵营牌。上阵、留牌和开地可点选或拖放。选中铲子后，绿框标出挖残营时一并开启的地块。也能长按牌、敌人或地块查看详情。</p>
+    <p class="copy"><b>成将</b>兵牌单独出战。将字须在战场横向从左到右或纵向从上到下紧邻成名，才能出战。同一字可以参与多个姓名。字阵完成后会直接按规则出战，不提前揭示姓名。「将」字环显示技能充能。</p>
+    <p class="copy"><b>整批征兵</b>每次用桃子换五张，剩下的牌会被替换。价格逐批上涨，刘恒前 ${rules.weiSupply.batches} 批不涨价。钦点牌在对应牌池权重 ×${rules.weight}，命中显示「钦」印。击破主将后未入场的护卫撤退。破波时领取整笔军粮，击破和守城仍有额外补给。铲子随机出现，挖残营能额外开相邻两格。</p>
+    <p class="copy"><b>留牌与影</b>最右的「留」格不会刷新。「影」能在原位复制同星的兵牌或将字。</p>
+    <p class="copy"><b>连营与羁绊</b>共享字相连的武将每多一位，整支连营伤害再乘 1.28。断开后按剩余连通情况重算。有渊源的武将同场会触发羁绊，出现红色绳结。点牌看连线，牌底金焰表示攻速强化，长按看实际加成。</p>
+    <p class="copy"><b>觉醒</b>两字都达到 7 星，或一个 ${game.terms.hubStar} 星及以上的共享字同时连出不同武将时，技能冷却缩短 20% 并解锁专属能力。差 1 星时星标微亮，墨池少需 1 星，达标后整营伤害再提高 8%。</p>
+    <p class="copy"><b>中后期</b>第 4 波起，已出战武将的相关字更易抽到。第 6 波起有机会直接抽到 2 星字牌。第 24 至 43 波，敌军逐渐抵抗控制和按生命上限计算的战法伤害。第 47 波起，控制抗性进一步提高。</p>
+    <p class="copy"><b>战场</b>随机或在军府自选，整备时点战法查看详情，迎敌时点主按钮释放。危急时战法会亮起红金色提示。高台加射程，聚灵加速，山石无法开挖，藏宝格可取补给。</p>
+    <p class="copy"><b>路段</b>敌军涉水减速 30%，过隘口多受 25% 伤害，下急坡加速 25%。火油段使灼烧、流血与火攻伤害提高 20%。点路上的标记可看说明。</p>
+    <p class="copy"><b>红圈闪避</b>敌将读条时自动缓至 0.75 倍。点被锁牌可闪到最近的安全空格。满格时可点虚线格合星，或点青色角标换位、撤回兵营。红圈锁定原格，换进去的牌也可能受影响。</p>
+    <h3>兵牌</h3>${basics.map(troop).join('')}
+    <h3>敌军</h3>${Object.keys(foes).map(enemy).join('')}
+    <div class="dialog-actions">${button('back', '返回', 'green')}</div>`;
+}
+
+export { cellInfo, courtInfo, rosterInfo, tacticInfo, waveInfo, guideContent };

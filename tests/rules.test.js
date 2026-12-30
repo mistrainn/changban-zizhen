@@ -1,7 +1,6 @@
-'use strict';
-const assert = require('node:assert/strict');
-const { test } = require('node:test');
-const C = require('../src/rules.js');
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as C from '../src/rules.js';
 const { Game, FIELD, SIZE, PACK, TOOL, STEP, point, dist2, token, clone, formation, validate } = C;
 function rowOf(...entries) {
   const slots = Array(SIZE).fill(null);
@@ -104,16 +103,15 @@ test('五张同时替换，不返还余牌，价格逐批增长，余额不足�
   const g = new Game(14),
     s = g.s,
     field = clone(s.slots.slice(0, FIELD));
-  s.food = 500;
-  for (let n = 0; n < 9; n++) {
+  for (let surplus = 0; surplus < 9; surplus++) {
     const prev = s.id,
-      price = g.cost,
-      before = s.food;
+      price = g.cost;
+    s.food = price + surplus;
     assert.equal(g.recruit(), '');
     const cards = s.slots.slice(FIELD, FIELD + PACK);
     assert.equal(cards.length, 5);
     assert.ok(cards.every((u) => u.id > prev));
-    assert.equal(s.food, before - price);
+    assert.equal(s.food, surplus);
     assert.ok(g.cost > price);
     assert.deepEqual(s.slots.slice(0, FIELD), field);
   }
@@ -125,11 +123,11 @@ test('五张同时替换，不返还余牌，价格逐批增长，余额不足�
 test('以实际整批购买统计普通字牌比例。铲子不重复开地也不挖路', () => {
   const g = new Game(39981),
     s = g.s;
-  s.food = 2e7;
   let letters = 0,
     normal = 0,
     dry = 0;
   for (let n = 0; n < 600; n++) {
+    s.food = g.cost;
     assert.equal(g.recruit(), '');
     for (const u of s.slots.slice(FIELD, FIELD + PACK)) {
       if (u.k === TOOL) {
@@ -581,13 +579,13 @@ test('中后期只提高字牌品质，保持初期单星和兵牌、铲子供�
   for (const wave of [3, 16]) {
     const { g, s } = arena('李白');
     for (let n = 2; n <= wave; n++) C.prepareWave(s, n);
-    s.food = 3000000;
     const h = new Game(1, () => {}, clone(s));
     h.s.time = 1500;
     let glyphs = 0,
       stars = 0,
       tools = 0;
     for (let n = 0; n < 380; n++) {
+      s.food = h.s.food = g.cost;
       assert.equal(g.recruit(), '');
       assert.equal(h.recruit(), '');
       const batch = s.slots.slice(FIELD, FIELD + PACK);
@@ -919,12 +917,12 @@ test('战法告急依据路线余程、实际移速与冷却，提前提示火�
   m.speed = 1;
   assert.equal(C.tacticHint(g), '');
   s.field = '官渡';
-  assert.equal(C.tacticHint(g), '敌军逼城');
+  assert.equal(C.tacticHint(g), 'approach');
   s.field = '虎牢关';
   m.haste = 1;
   assert.equal(C.tacticHint(g), '');
   m.haste = 4;
-  assert.equal(C.tacticHint(g), '敌军逼城');
+  assert.equal(C.tacticHint(g), 'approach');
   m.stun = 3;
   assert.equal(C.tacticHint(g), '');
   m.stun = 0;
@@ -943,7 +941,7 @@ test('战法告急依据路线余程、实际移速与冷却，提前提示火�
   l.speed = 1;
   assert.equal(C.tacticHint(g), '');
   g.windUp(l, g.bossDef(l));
-  assert.equal(C.tacticHint(g), '敌军逼城');
+  assert.equal(C.tacticHint(g), 'approach');
   s.phase = 'ended';
   assert.equal(C.tacticHint(g), '');
 });
@@ -956,12 +954,12 @@ test('骑兵截停疾驰时避免提示闪灭，主力撤远或被消灭后立�
   const m = g.spawn(false, '疾', last - 9.2);
   m.speed = 1.88;
   m.haste = 3.98;
-  assert.equal(C.tacticHint(g), '敌军逼城');
+  assert.equal(C.tacticHint(g), 'approach');
   m.d = last - 8.3;
   m.haste = 0;
   m.slow = 1.8;
   assert.equal(C.tacticHint(g), '');
-  assert.equal(C.tacticHint(g, true), '敌军逼城');
+  assert.equal(C.tacticHint(g, true), 'approach');
   m.d = last - 13;
   assert.equal(C.tacticHint(g, true), '');
   m.d = last - 1;
@@ -979,11 +977,11 @@ test('只有定军会提示打断威胁中的拆阵读条，撤牌、打断后�
   const i = boss.cells[0];
   assert.equal(C.tacticHint(g), '');
   s.field = '八卦阵';
-  assert.equal(C.tacticHint(g), '打断敌将');
+  assert.equal(C.tacticHint(g), 'interrupt');
   assert.ok(g.put(i, FIELD).type);
   assert.equal(C.tacticHint(g), '');
   assert.ok(g.put(FIELD, i).type);
-  assert.equal(C.tacticHint(g), '打断敌将');
+  assert.equal(C.tacticHint(g), 'interrupt');
   assert.ok(g.useTactic());
   assert.ok(!boss.prep);
   assert.equal(C.tacticHint(g), '');
@@ -1016,34 +1014,3 @@ test('属性标记按同星基础值显示连营、羁绊、聚灵和临时攻�
   g.rebuild();
   assert.deepEqual(attrs(), {});
 });
-
-test('部署时首页、脚本、字体和样式的版本号与包和锁文件一致，资源均存在', () => {
-  const fs = require('node:fs'),
-    path = require('node:path');
-  const read = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-  const { version } = require('../package.json'),
-    lock = require('../package-lock.json');
-  const html = read('index.html');
-  assert.equal(lock.version, version);
-  assert.equal(lock.packages[''].version, version);
-  assert.equal(html.match(/name="application-version" content="([^"]+)"/)?.[1], version);
-  const refs = [...html.matchAll(/(?:href|src)="([^"?]+\.(?:css|js))([^"]*)"/g), ...refsFromStyles()];
-  function refsFromStyles() {
-    return [...html.matchAll(/href="([^"?]+\.css)\?/g)].flatMap(([, css]) => [
-      ...read(css).matchAll(/url\(['"]?([^?'"]+\.(?:woff2|svg))([^'")]*)['"]?\)/g),
-    ]);
-  }
-  for (const end of ['.js', '.css', '.woff2', '.svg']) assert.ok(refs.some(([, file]) => file.endsWith(end)));
-  for (const [, file, query] of refs) {
-    assert.equal(query, '?v=' + version, file);
-    assert.ok(fs.statSync(path.join(__dirname, '..', file)).size > 0, file);
-  }
-});
-
-require('./terrain.cjs')(test);
-require('./waves.cjs')(test);
-require('./simulation.cjs')(test);
-require('./progression.cjs')(test);
-require('./tutorial.cjs')(test);
-require('./royal.cjs')(test);
-require('./generals.cjs')(test);

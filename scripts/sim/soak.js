@@ -1,19 +1,12 @@
-// node tests/soak.cjs [种子数=48] [偏移=820] [基准 JSON 路径]
+// node scripts/sim/soak.js [种子数=48] [偏移=820] [基准 JSON 路径]
 // 每个种子 13 局，沿用 balance 的连营策略。标准输出每行一份战报，便于分批复跑。
-'use strict';
-const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const { C, ctxs } = require('./canvas.cjs');
-const B = require('./balance.cjs'),
-  A = require('../src/archive.js');
-const [count = '48', offset = '820', baseline] = process.argv.slice(2);
-assert.ok(Number.isSafeInteger(+count) && +count > 0 && Number.isSafeInteger(+offset) && +offset >= 0);
-const prior = baseline
-  ? new Map(
-      JSON.parse(readFileSync(baseline, 'utf8')).map((r) => [r.seed + '/' + r.plan + '/' + r.profile, r])
-    )
-  : null;
-const profiles = B.expandProfiles('pure,fresh,mid,max:all,max4:all');
+import { isMain } from '../shared/entry.js';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { offlineRenderer } from '../shared/canvas.js';
+import * as C from '../../src/rules.js';
+import * as B from './balance.js';
+import * as A from '../../src/archive.js';
 function verify(s, profile) {
   const sum = (key) => Object.values(s.war).reduce((n, v) => n + v[key], 0);
   assert.equal(s.kills, sum('kills'));
@@ -25,7 +18,8 @@ function verify(s, profile) {
   return loaded;
 }
 
-function trial(seed, profile) {
+function trial(seed, profile, prior = null) {
+  const { createScene, assertBalanced } = offlineRenderer();
   const account = B.makeProfile(profile),
     events = {},
     seen = new Set();
@@ -43,7 +37,7 @@ function trial(seed, profile) {
       const loaded = verify(state, account);
       saves++;
       if (!scene) {
-        scene = new C.Scene(g);
+        scene = createScene(g);
         const emit = g.emit;
         // 每局采样每种技能、敌将预警、战法等首次出现的实战事件，另在整分钟检查画面。
         g.emit = (ev, p) => {
@@ -102,21 +96,33 @@ function trial(seed, profile) {
   assert.equal(C.settle(account, state), null);
   assert.ok(C.validProfile(account));
   verify(state, account);
-  assert.ok(ctxs.every((c) => c.depth() === 0));
+  assertBalanced();
   if (prior) assert.deepEqual(result, prior.get(seed + '/camp/' + profile));
   return { result, saves: saves + 1, resumes, frames, events };
 }
-let failures = 0;
-for (let i = 1; i <= +count; i++) {
-  const seed = Math.imul(i + Number(offset), 567899) >>> 0;
-  for (const profile of profiles) {
-    try {
-      console.log(JSON.stringify(trial(seed, profile)));
-    } catch (error) {
-      failures++;
-      console.error(seed, profile, error.stack.slice(0, 1100));
-      if (failures >= 4) process.exit(1);
+function main(args = process.argv.slice(2)) {
+  const [count = '48', offset = '820', baseline] = args;
+  assert.ok(Number.isSafeInteger(+count) && +count > 0 && Number.isSafeInteger(+offset) && +offset >= 0);
+  const prior = baseline
+    ? new Map(
+        JSON.parse(readFileSync(baseline, 'utf8')).map((r) => [r.seed + '/' + r.plan + '/' + r.profile, r])
+      )
+    : null;
+  const profiles = B.expandProfiles('pure,fresh,mid,max:all,max4:all');
+  let failures = 0;
+  for (let i = 1; i <= +count; i++) {
+    const seed = Math.imul(i + Number(offset), 567899) >>> 0;
+    for (const profile of profiles) {
+      try {
+        console.log(JSON.stringify(trial(seed, profile, prior)));
+      } catch (error) {
+        failures++;
+        console.error(seed, profile, error.stack.slice(0, 1100));
+        if (failures >= 4) return 1;
+      }
     }
   }
+  return failures ? 1 : 0;
 }
-if (failures) process.exitCode = 1;
+if (isMain(import.meta)) process.exitCode = main();
+export { main, trial, verify };
