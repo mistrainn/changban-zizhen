@@ -193,7 +193,7 @@
       this.add('inscription',{x,y},.5,{text,seal,color});
     }
     lift(t){
-      return this.plaques.cells.get(t.left)?.group.lift??(this.game.s.ground[t.left]==='high'&&C.row(t.left)>0?14:0);
+      return this.plaques.cells.get(t.left)?.group.lift||0;
     }
     source(t){
       const p=xy(t);p.y-=this.lift(t);return p;

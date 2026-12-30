@@ -34,8 +34,8 @@
     const cells=new Map(),teams=[];
     for(const team of game.groups){
       const ids=new Set(team.flatMap(t=>[t.left,t.right])),edges=[];
-      const lift=[...ids].some(i=>game.s.ground[i]==='high')&&![...ids].some(i=>C.row(i)===0)?14:0;
-      const group={ids,lift,team};
+      const high=[...ids].some(i=>game.s.ground[i]==='high');
+      const group={ids,lift:0,high,team};
       for(const i of ids){
         const x=C.col(i),y=C.row(i),joins=[];
         for(let d=0;d<4;d++){
@@ -52,15 +52,13 @@
     return plan;
   }
   function mount(root,plan){
-    const shapes=plan.teams.map(({loops,lift})=>{
+    const shapes=plan.teams.map(({loops,high})=>{
       const d=path(loops,3);
-      const support=lift?'<path d="'+d+'" transform="translate(2 14)" fill="#243e3c" stroke="#304748" stroke-width="3"/>'+
-        '<path d="'+d+'" transform="translate(1 10)" fill="#416460" stroke="#b0b594" stroke-width="2"/>':'';
-      return '<g transform="translate(0 '+(-lift)+')">'+support+
-        '<path d="'+d+'" transform="translate(1 6)" fill="#132624" stroke="#382c1c" stroke-width="3"/>'+
+      return '<g>'+
+        '<path d="'+d+'" transform="translate(1 5)" fill="#132624" stroke="#382c1c" stroke-width="3"/>'+
         '<path d="'+d+'" fill="url(#plaque-jade)" stroke="#513615" stroke-width="5"/>'+
         '<path d="'+d+'" fill="none" stroke="url(#plaque-gilt)" stroke-width="3"/>'+
-        '<path d="'+path(loops,6)+'" fill="none" stroke="#edcd80" stroke-width="1.35"/></g>';
+        '<path d="'+path(loops,6)+'" fill="none" stroke="'+(high?'#f6df98':'#edcd80')+'" stroke-width="'+(high?'1.7':'1.35')+'"/></g>';
     }).join('');
     root.innerHTML=shapes?'<svg class="plaques" viewBox="0 0 960 864" preserveAspectRatio="none"><defs>'+
       '<linearGradient id="plaque-jade" x2=".35" y2="1"><stop stop-color="#326958"/><stop offset="1" stop-color="#122e2d"/></linearGradient>'+

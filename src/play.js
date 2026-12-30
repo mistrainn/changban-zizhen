@@ -137,10 +137,12 @@
       if(ground&&s.open[i]&&['high','focus','inkwell'].includes(s.ground[i])){
         b.insertAdjacentHTML('afterbegin',`<span aria-hidden="true" class="terrain-base ${s.ground[i]}"></span>`);
         if(u&&s.ground[i]==='inkwell')b.querySelector('.piece').insertAdjacentHTML('beforeend','<i class="ink-mark" aria-hidden="true">墨</i>');
+        if(u&&s.ground[i]==='high')b.querySelector('.piece').insertAdjacentHTML('beforeend','<i class="high-mark" aria-hidden="true">高</i>');
       }else if(ground)b.insertAdjacentHTML('beforeend',`<span class="landmark">${icon(s.ground[i]==='camp'?'ruins':s.ground[i])}<b>${ground.mark}</b></span>`);
     }
     waveHUD.board(s,slots);
     emblems.board(game);
+    $('app').dataset.field=s.field;
     set('modeTag',C.stampText(s));
     $('office').classList.toggle('has-trials',!!s.run.trials.length);
     $('links').replaceChildren();

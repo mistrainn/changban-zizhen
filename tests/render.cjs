@@ -138,7 +138,8 @@ console.log('通过 · 会心数字、战中切换低动效、长短笔触采样
     C.plaque.mount(root,plan);
     if(!directions){assert.equal(root.innerHTML,'');return;}
     assert.equal(plan.teams.length,1);
-    assert.equal(plan.teams[0].lift,14);
+    assert.equal(plan.teams[0].lift,0);
+    assert.equal(plan.teams[0].high,true);
     assert.deepEqual(plan.teams[0].loops.map(l=>l.length),[corners]);
     assert.doesNotMatch(root.innerHTML,/NaN|Infinity|undefined/);
   };

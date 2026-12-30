@@ -3,22 +3,22 @@
 (function(C) {
   'use strict';
   const {COLS,ROWS}=C;
-  const P=96, W=COLS*P, H=ROWS*P, tau=Math.PI*2, RW=90;
+  const P=96, W=COLS*P, H=ROWS*P, tau=Math.PI*2, RW=82;
   const INK='#1d2824', MOON='#f7f0d6', CINNABAR='#b43322', AZURITE='#1e5f74', GOLD='#d49a38', GREEN='#236b58', SILK='#d5c297';
   const FONT="Zhen, 'STKaiti', 'KaiTi', serif";
   const rgba=(rgb,a)=>'rgba('+rgb+','+a+')';
 
-  /* 三种战场：纸色、山色、路色、岸线。rule/ridge 为 rgb 前缀。 */
+  /* 三种战场：纸色、山色、路色、岸线与坡晕。rule/ridge 为 rgb 前缀。 */
   const THEMES=[
-    {key:'guandu', paper:['#ecdab2','#e4c896','#d2b27a'], edge:'rgba(96,60,24,.20)', fd:'rgba(120,78,36,.10)', fl:'rgba(255,247,224,.16)',
-      rule:'74,48,24', ridge:['140,108,66','78,98,80','66,50,34'], road:'#8a5e38', shadow:'rgba(38,22,8,.34)', bank:'rgba(60,36,16,.42)',
-      water:['rgba(74,48,24,.13)','rgba(255,248,226,.5)']},
-    {key:'bagua', paper:['#e3e4cb','#d6dcc4','#c3cfbb'], edge:'rgba(22,52,58,.20)', fd:'rgba(30,74,78,.09)', fl:'rgba(250,252,240,.18)',
-      rule:'20,52,58', ridge:['30,95,116','35,107,88','24,48,54'], road:'#4d6b6e', shadow:'rgba(8,24,28,.36)', bank:'rgba(12,34,38,.42)',
-      water:['rgba(20,52,58,.12)','rgba(247,250,240,.55)']},
-    {key:'hulao', paper:['#dcd9c8','#cfcdc0','#bcbdb2'], edge:'rgba(29,40,36,.26)', fd:'rgba(40,48,48,.11)', fl:'rgba(250,250,244,.16)',
-      rule:'29,40,36', ridge:['92,104,108','62,80,84','29,40,36'], road:'#7b837a', shadow:'rgba(14,20,20,.36)', bank:'rgba(20,26,26,.45)',
-      water:['rgba(29,40,36,.12)','rgba(247,247,238,.45)']}
+    {key:'guandu', paper:['#f2ddb2','#e6c68e','#d1a96d'], edge:'rgba(112,62,20,.25)', fd:'rgba(126,76,30,.11)', fl:'rgba(255,247,224,.18)',
+      rule:'88,52,22', ridge:['156,104,56','122,82,46','88,56,32'], road:'#ac7e50', stone:'#93653b',
+      bank:'rgba(82,48,22,.46)', bankWash:'rgba(136,88,42,.22)', water:['rgba(96,58,24,.15)','rgba(255,246,216,.52)']},
+    {key:'bagua', paper:['#d6e8dc','#c2dbce','#a6c8bd'], edge:'rgba(16,56,62,.26)', fd:'rgba(24,74,78,.10)', fl:'rgba(246,254,246,.20)',
+      rule:'18,56,62', ridge:['26,104,114','34,114,90','20,60,66'], road:'#6d9190', stone:'#537576',
+      bank:'rgba(18,54,58,.44)', bankWash:'rgba(36,88,88,.20)', water:['rgba(20,62,68,.15)','rgba(244,252,244,.58)']},
+    {key:'hulao', paper:['#dadbd3','#c5c9c1','#acb2ac'], edge:'rgba(24,34,36,.30)', fd:'rgba(38,46,48,.12)', fl:'rgba(248,250,245,.18)',
+      rule:'30,40,40', ridge:['84,94,100','56,68,74','32,40,44'], road:'#8c928b', stone:'#666d68',
+      bank:'rgba(28,36,36,.48)', bankWash:'rgba(48,56,56,.22)', water:['rgba(30,40,40,.14)','rgba(244,246,238,.48)']}
   ];
   function themeOf(g) {
     const f=(g&&g.s&&g.s.field)||'';
@@ -63,10 +63,10 @@
     const g=c.createLinearGradient(0,0,W,H);
     g.addColorStop(0,T.paper[0]);g.addColorStop(.55,T.paper[1]);g.addColorStop(1,T.paper[2]);
     c.fillStyle=g;c.fillRect(0,0,W,H);
-    const v=c.createRadialGradient(W*.5,H*.46,W*.25,W*.5,H*.5,W*.78);
+    const v=c.createRadialGradient(W*.5,H*.46,W*.22,W*.5,H*.5,W*.78);
     v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,T.edge);
     c.fillStyle=v;c.fillRect(0,0,W,H);
-    c.save();c.globalAlpha=.4;              /* 帘纹降到原有四成，给宣纸留白 */
+    c.save();c.globalAlpha=.42;
     c.fillStyle=T.fd;
     for(let y=5;y<H;y+=9)c.fillRect(0,y,W,1);
     c.restore();
@@ -77,58 +77,103 @@
       c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a)*len,y+Math.sin(a)*len);c.stroke();
     }
   }
-  /* 纸面底纹：竹笺、玄石颗粒、秋赭水渍。 */
+  /* 战场底图印记：官渡秋赭烽烟、八卦阵腹地罗盘、虎牢关城垛玄石。 */
   function paperDress(c,T,rnd) {
     if(T.key==='bagua') {
-      c.strokeStyle=rgba(T.rule,.028);c.lineWidth=1;c.beginPath();   /* 竖帘纹同降到四成 */
+      c.save();
+      c.strokeStyle=rgba(T.rule,.04);c.lineWidth=1;c.beginPath();
       for(let x=16.5;x<W;x+=32){c.moveTo(x,0);c.lineTo(x,H);}
       c.stroke();
-      c.strokeStyle=rgba(T.rule,.15);c.lineWidth=1.5;
-      for(const y of [H*.2,H*.5,H*.8]){c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.moveTo(0,y+5);c.lineTo(W,y+5);c.stroke();}
+      // 淡墨八卦方位盘水印，一眼定调奇门阵图
+      const cx=W*.5,cy=H*.48,R=290;
+      c.translate(cx,cy);
+      c.strokeStyle=rgba(T.rule,.16);c.lineWidth=2.2;
+      c.beginPath();
+      for(let i=0;i<8;i++){
+        const a=i*tau/8+Math.PI/8,x=Math.cos(a)*R,y=Math.sin(a)*R;
+        i?c.lineTo(x,y):c.moveTo(x,y);
+      }
+      c.closePath();c.stroke();
+      circle(c,0,0,R*.82,null,rgba(T.rule,.14),1.6);
+      circle(c,0,0,R*.42,rgba(T.rule,.045),rgba(T.rule,.15),1.5);
+      // 淡太极弧线与八方卦爻
+      c.beginPath();c.arc(0,-R*.21,R*.21,-Math.PI/2,Math.PI/2);c.arc(0,R*.21,R*.21,-Math.PI/2,Math.PI/2,true);
+      c.strokeStyle=rgba(T.rule,.14);c.lineWidth=1.8;c.stroke();
+      circle(c,0,-R*.21,8,rgba(T.rule,.13));circle(c,0,R*.21,8,null,rgba(T.rule,.16),1.6);
+      const trigrams=[[1,1,1],[0,1,1],[1,0,1],[0,0,1],[1,1,0],[0,1,0],[1,0,0],[0,0,0]];
+      c.lineCap='butt';c.strokeStyle=rgba(T.rule,.17);c.lineWidth=3.4;
+      for(let i=0;i<8;i++){
+        c.save();c.rotate(i*tau/8);
+        for(let row=0;row<3;row++){
+          const y=-(R*.58+row*13),broken=!trigrams[i][row];
+          c.beginPath();
+          if(broken){c.moveTo(-24,y);c.lineTo(-5,y);c.moveTo(5,y);c.lineTo(24,y);}
+          else{c.moveTo(-24,y);c.lineTo(24,y);}
+          c.stroke();
+        }
+        c.restore();
+      }
+      c.restore();
     } else if(T.key==='hulao') {
-      for(let i=0;i<520;i++){c.fillStyle=rnd()<.5?'rgba(29,40,36,.12)':'rgba(250,250,244,.14)';c.fillRect(rnd()*W,rnd()*H,1+rnd()*2.2,1+rnd()*2.2);}
-      c.strokeStyle='rgba(29,40,36,.15)';c.lineWidth=1;c.lineJoin='round';
-      for(let k=0;k<5;k++) {
+      c.save();
+      for(let i=0;i<600;i++){c.fillStyle=rnd()<.5?'rgba(29,40,36,.13)':'rgba(250,250,244,.14)';c.fillRect(rnd()*W,rnd()*H,1+rnd()*2.4,1+rnd()*2.4);}
+      // 城关断崖裂纹与上下城垛暗纹
+      c.strokeStyle='rgba(29,40,36,.18)';c.lineWidth=1.2;c.lineJoin='round';
+      for(let k=0;k<7;k++) {
         let x=rnd()*W,y=rnd()*H;c.beginPath();c.moveTo(x,y);
-        for(let s=0;s<7;s++){x+=(rnd()-.5)*70;y+=8+rnd()*22;c.lineTo(x,y);}
+        for(let s=0;s<7;s++){x+=(rnd()-.5)*74;y+=10+rnd()*22;c.lineTo(x,y);}
         c.stroke();
       }
+      c.fillStyle=rgba(T.rule,.10);
+      for(let x=20;x<W-20;x+=48){c.fillRect(x,12,26,11);c.fillRect(x,H-23,26,11);}
+      c.restore();
     } else {
-      for(let k=0;k<5;k++) {
-        const x=rnd()*W,y=rnd()*H,r=90+rnd()*130,g=c.createRadialGradient(x,y,0,x,y,r);
-        g.addColorStop(0,'rgba(170,110,56,.10)');g.addColorStop(1,'rgba(170,110,56,0)');
+      // 官渡：秋赭暖晕 + 烽火余霞
+      c.save();
+      for(let k=0;k<6;k++) {
+        const x=rnd()*W,y=rnd()*H,r=110+rnd()*150,g=c.createRadialGradient(x,y,0,x,y,r);
+        g.addColorStop(0,k<2?'rgba(182,78,34,.12)':'rgba(176,116,46,.13)');g.addColorStop(1,'rgba(176,116,46,0)');
         c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);
       }
+      c.restore();
     }
   }
 
-  /* 一层山：峰形由几座主峰叠加，向下淡入留白；轮廓断续，披麻皴顺坡而下，苔点稀疏。 */
+  /* 一层山：官渡平丘、八卦烟峰、虎牢折角斧劈险崖。 */
   function ridge(c,rnd,T,idx,y,amp,thick) {
-    const n=96,a=new Float32Array(n+1),rgb=T.ridge[idx],A=[.16,.21,.27][idx];
-    const np=3+Math.floor(rnd()*2);
+    const n=96,a=new Float32Array(n+1),rgb=T.ridge[idx],A=[.19,.24,.30][idx];
+    const crag=T.key==='hulao';
+    const np=(crag?4:3)+Math.floor(rnd()*2);
     for(let k=0;k<np;k++) {
-      const px=.06+rnd()*.88,pw=.05+rnd()*.08,ph=.5+rnd()*.5;
-      for(let i=0;i<=n;i++){const d=(i/n-px)/pw;a[i]+=ph*Math.exp(-d*d);}
+      const px=.06+rnd()*.88,pw=(crag?.038:.058)+rnd()*(crag?.045:.08),ph=.5+rnd()*.55;
+      for(let i=0;i<=n;i++){
+        const d=Math.abs(i/n-px)/pw;
+        a[i]+=crag?ph*Math.max(0,1-d*.85):ph*Math.exp(-d*d);
+      }
     }
-    for(let i=0;i<=n;i++)a[i]+=(rnd()-.5)*.16;
-    for(let k=0;k<2;k++)for(let i=1;i<n;i++)a[i]=(a[i-1]+2*a[i]+a[i+1])*.25;
+    for(let i=0;i<=n;i++)a[i]+=(rnd()-.5)*(crag?.22:.14);
+    for(let k=0;k<(crag?1:2);k++)for(let i=1;i<n;i++)a[i]=(a[i-1]+2*a[i]+a[i+1])*.25;
     const yy=i=>y-a[i]*amp, X=i=>i/n*W;
     c.beginPath();c.moveTo(-2,y+thick);
     for(let i=0;i<=n;i++)c.lineTo(X(i),yy(i));
     c.lineTo(W+2,y+thick);c.closePath();
     const g=c.createLinearGradient(0,y-amp,0,y+thick);
-    g.addColorStop(0,rgba(rgb,A));g.addColorStop(.5,rgba(rgb,A*.55));g.addColorStop(1,rgba(rgb,0));
+    g.addColorStop(0,rgba(rgb,A));g.addColorStop(.52,rgba(rgb,A*.55));g.addColorStop(1,rgba(rgb,0));
     c.fillStyle=g;c.fill();
-    c.strokeStyle=rgba(rgb,.42);c.lineWidth=1.1;c.beginPath();
-    for(let i=0;i<n;i++){if(rnd()<.25)continue;c.moveTo(X(i),yy(i));c.lineTo(X(i+1),yy(i+1));}
+    c.strokeStyle=rgba(rgb,crag?.52:.44);c.lineWidth=crag?1.4:1.1;c.beginPath();
+    for(let i=0;i<n;i++){if(rnd()<.22)continue;c.moveTo(X(i),yy(i));c.lineTo(X(i+1),yy(i+1));}
     c.stroke();
-    c.strokeStyle=rgba(rgb,.3);
-    for(let k=0;k<46;k++) {
+    c.strokeStyle=rgba(rgb,crag?.38:.3);
+    for(let k=0;k<(crag?58:44);k++) {
       const i=2+Math.floor(rnd()*(n-4)),x=X(i),sl=(yy(i+1)-yy(i-1))/(2*W/n);
-      const top=yy(i)+4+rnd()*amp*.4,len=Math.min(10+rnd()*26,y+thick*.7-top);
+      const top=yy(i)+4+rnd()*amp*.4,len=Math.min(12+rnd()*28,y+thick*.7-top);
       if(len<6)continue;
-      const dx=sl*len*(.7+rnd()*.7);
-      c.lineWidth=.7+rnd()*.8;c.beginPath();c.moveTo(x,top);c.quadraticCurveTo(x+dx*.35+(rnd()-.5)*6,top+len*.5,x+dx,top+len);c.stroke();
+      const dx=crag?(sl>=0?1:-1)*len*.35:sl*len*(.7+rnd()*.7);
+      c.lineWidth=(crag?1.1:.7)+rnd()*.8;c.beginPath();
+      c.moveTo(x,top);
+      if(crag)c.lineTo(x+dx,top+len);
+      else c.quadraticCurveTo(x+dx*.35+(rnd()-.5)*6,top+len*.5,x+dx,top+len);
+      c.stroke();
     }
     c.fillStyle=rgba(rgb,.45);
     for(let k=0;k<14;k++){const i=1+Math.floor(rnd()*(n-1));circle(c,X(i)+(rnd()-.5)*10,yy(i)+2+rnd()*10,1+rnd()*1.1,rgba(rgb,.45));}
@@ -144,18 +189,19 @@
     }
   }
   function landscape(c,T,rnd) {
-    ridge(c,rnd,T,0,H*.30,150,150);ripples(c,rnd,T,H*.26,H*.40,7);
-    ridge(c,rnd,T,1,H*.60,170,150);ripples(c,rnd,T,H*.56,H*.68,7);
-    ridge(c,rnd,T,2,H*.90,150,120);ripples(c,rnd,T,H*.86,H*.97,5);
+    const scale=T.key==='hulao'?1.18:T.key==='guandu'?.84:1;
+    ridge(c,rnd,T,0,H*.29,145*scale,150);ripples(c,rnd,T,H*.25,H*.39,T.key==='bagua'?9:6);
+    ridge(c,rnd,T,1,H*.59,165*scale,150);ripples(c,rnd,T,H*.55,H*.68,T.key==='bagua'?9:6);
+    ridge(c,rnd,T,2,H*.90,145*scale,120);ripples(c,rnd,T,H*.86,H*.97,5);
   }
 
   /* 乌丝栏：竖栏略重、横栏更淡，双线边框，星位以朱砂点睛。 */
   function ruling(c,T) {
     c.lineCap='butt';
-    c.strokeStyle=rgba(T.rule,.11);c.lineWidth=1;c.beginPath();
+    c.strokeStyle=rgba(T.rule,.12);c.lineWidth=1;c.beginPath();
     for(let k=1;k<COLS;k++){c.moveTo(k*P+.5,0);c.lineTo(k*P+.5,H);}
     c.stroke();
-    c.strokeStyle=rgba(T.rule,.06);c.beginPath();
+    c.strokeStyle=rgba(T.rule,.065);c.beginPath();
     for(let k=1;k<ROWS;k++){c.moveTo(0,k*P+.5);c.lineTo(W,k*P+.5);}
     c.stroke();
     c.strokeStyle=rgba(T.rule,.34);c.lineWidth=2.4;c.strokeRect(5,5,W-10,H-10);
@@ -176,48 +222,48 @@
       const ux=(b.x-a.x)/P,uy=(b.y-a.y)/P,nx=-uy,ny=ux,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
       for(let s=-P/2;s<=P/2+.1;s+=step) {
         const px=mx+ux*s,py=my+uy*s;
-        x.strokeStyle=dark;x.lineWidth=1.6;x.beginPath();x.moveTo(px-nx*48,py-ny*48);x.lineTo(px+nx*48,py+ny*48);x.stroke();
-        x.strokeStyle=light;x.lineWidth=1;x.beginPath();x.moveTo(px-nx*48+ux*1.6,py-ny*48+uy*1.6);x.lineTo(px+nx*48+ux*1.6,py+ny*48+uy*1.6);x.stroke();
+        x.strokeStyle=dark;x.lineWidth=1.5;x.beginPath();x.moveTo(px-nx*44,py-ny*44);x.lineTo(px+nx*44,py+ny*44);x.stroke();
+        x.strokeStyle=light;x.lineWidth=.9;x.beginPath();x.moveTo(px-nx*44+ux*1.5,py-ny*44+uy*1.5);x.lineTo(px+nx*44+ux*1.5,py+ny*44+uy*1.5);x.stroke();
       }
     }
     x.lineCap='round';
   }
-  /* 官渡：焦褐驿道，两道车辙、碎石与蹄印般的石缝。 */
+  /* 官渡：暖褐驿道，柔和车辙与碎石。 */
   function patGuandu(x,path,at,rnd,T) {
-    x.strokeStyle='rgba(48,26,8,.20)';x.lineWidth=44;trace(x,path,at);x.stroke();
-    x.strokeStyle=T.road;x.lineWidth=35;trace(x,path,at);x.stroke();
-    joints(x,path,at,48,'rgba(40,22,8,.30)','rgba(255,238,200,.20)');
-    for(let i=0;i<420;i++){circle(x,rnd()*W,rnd()*H,.7+rnd()*1.7,rnd()<.55?'rgba(40,22,8,.26)':'rgba(255,240,205,.20)');}
+    x.strokeStyle='rgba(66,38,14,.16)';x.lineWidth=38;trace(x,path,at);x.stroke();
+    x.strokeStyle=T.road;x.lineWidth=28;trace(x,path,at);x.stroke();
+    joints(x,path,at,48,'rgba(58,32,12,.22)','rgba(255,240,206,.18)');
+    for(let i=0;i<360;i++){circle(x,rnd()*W,rnd()*H,.7+rnd()*1.6,rnd()<.55?'rgba(56,32,12,.20)':'rgba(255,242,208,.18)');}
   }
-  /* 八卦阵：墨青石板，纵横板缝，干支暗刻。 */
+  /* 八卦阵：青石板路，纵横板缝，干支暗刻。 */
   function patBagua(x,path,at,rnd,T) {
-    joints(x,path,at,24,'rgba(6,22,26,.34)','rgba(214,232,226,.20)');
-    x.strokeStyle='rgba(6,22,26,.20)';x.lineWidth=1.2;
+    joints(x,path,at,24,'rgba(12,40,44,.24)','rgba(226,242,234,.20)');
+    x.strokeStyle='rgba(12,40,44,.16)';x.lineWidth=1.1;
     for(let j=1;j<path.length;j++){const a=at(path[j-1]),b=at(path[j]);x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke();}
     const GZ='甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥';
-    x.font='16px '+FONT;x.textAlign='center';x.textBaseline='middle';
+    x.font='15px '+FONT;x.textAlign='center';x.textBaseline='middle';
     for(let j=1;j<path.length;j++) {
       const a=at(path[j-1]),b=at(path[j]);
-      const nx=-(b.y-a.y)/P,ny=(b.x-a.x)/P,s=j%2?30:-30,cx=(a.x+b.x)/2+nx*s,cy=(a.y+b.y)/2+ny*s,ch=GZ[(j*5)%22];
-      x.fillStyle='rgba(220,236,230,.22)';x.fillText(ch,cx+1,cy+1.2);
-      x.fillStyle='rgba(6,22,26,.46)';x.fillText(ch,cx,cy);
+      const nx=-(b.y-a.y)/P,ny=(b.x-a.x)/P,s=j%2?26:-26,cx=(a.x+b.x)/2+nx*s,cy=(a.y+b.y)/2+ny*s,ch=GZ[(j*5)%22];
+      x.fillStyle='rgba(226,242,234,.22)';x.fillText(ch,cx+1,cy+1.1);
+      x.fillStyle='rgba(10,36,40,.34)';x.fillText(ch,cx,cy);
     }
   }
   /* 虎牢关：粗粝青砖，错缝砌筑，颗粒斑驳。 */
   function patHulao(x,path,at,rnd,T) {
-    joints(x,path,at,16,'rgba(14,20,20,.32)','rgba(240,242,230,.18)');
-    x.strokeStyle='rgba(14,20,20,.26)';x.lineWidth=1.2;x.lineCap='butt';
+    joints(x,path,at,16,'rgba(18,24,24,.26)','rgba(242,244,234,.18)');
+    x.strokeStyle='rgba(18,24,24,.20)';x.lineWidth=1.1;x.lineCap='butt';
     for(let j=1;j<path.length;j++) {
       const a=at(path[j-1]),b=at(path[j]);
       const ux=(b.x-a.x)/P,uy=(b.y-a.y)/P,nx=-uy,ny=ux,mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
       let k=0;
-      for(let s=-40;s<48;s+=16,k++)for(const o of (k%2?[23,-23]:[0,46,-46])) {
+      for(let s=-40;s<48;s+=16,k++)for(const o of (k%2?[21,-21]:[0,42,-42])) {
         const px=mx+ux*s+nx*o,py=my+uy*s+ny*o;
         x.beginPath();x.moveTo(px-ux*8,py-uy*8);x.lineTo(px+ux*8,py+uy*8);x.stroke();
       }
     }
     x.lineCap='round';
-    for(let i=0;i<620;i++){circle(x,rnd()*W,rnd()*H,.6+rnd()*1.6,rnd()<.55?'rgba(14,20,20,.26)':'rgba(244,244,234,.20)');}
+    for(let i=0;i<500;i++){circle(x,rnd()*W,rnd()*H,.6+rnd()*1.5,rnd()<.55?'rgba(18,24,24,.20)':'rgba(246,246,236,.18)');}
   }
   const PAT={guandu:patGuandu,bagua:patBagua,hulao:patHulao};
 
@@ -230,53 +276,44 @@
     }
     r.globalCompositeOperation='source-over';
   }
-  // 在整条驿道的轮廓内切出一层立面，弯道和相邻路段共用一道岸线。
+  // 浅浮雕坡岸：收炼立面厚度，让驿道如自然压入沙盘纸面，不浮在底图上方。
   function embankment(x,r,cv,path,at,T,rnd){
     const earth=T.key==='guandu',fort=T.key==='hulao';
-    const stone=earth?'#98623d':fort?'#54534c':'#526968';
-    const depth=fort?16:14;
-    for(const [sx,sy,color] of [[6,depth+6,'#221e1a55'],[-5,2,'#fff0c585'],[5,depth,stone]]){
+    const stone=T.stone,depth=fort?9:8;
+    for(const [sx,sy,color] of [[3,depth+4,'rgba(28,22,16,.24)'],[-3,1.5,'rgba(255,246,214,.32)'],[3,depth,stone]]){
       rim(r,cv,path,at,color,[[sx,sy]]);
       if(color===stone){
         r.globalCompositeOperation='source-atop';
-        const step=earth?5:fort?15:8;
+        const step=earth?4:fort?9:6;
         for(let y=3;y<H;y+=P){
           const shade=r.createLinearGradient(0,y,0,y+depth);
-          shade.addColorStop(0,'#ffefba69');shade.addColorStop(.18,'#ffedbd12');shade.addColorStop(1,'#17141397');
+          shade.addColorStop(0,'rgba(255,242,202,.32)');shade.addColorStop(.3,'rgba(255,238,194,.06)');shade.addColorStop(1,'rgba(20,16,14,.42)');
           r.fillStyle=shade;r.fillRect(0,y,W,depth);
           for(let k=0;k<depth;k+=step){
-            r.fillStyle='#241c1996';r.fillRect(0,y+k,W,1.4);
-            r.fillStyle='#fff2c64d';r.fillRect(0,y+k+1.4,W,1);
-            for(let u=rnd()*24;u<W;u+=earth?9:fort?48:27){
+            r.fillStyle='rgba(28,22,18,.34)';r.fillRect(0,y+k,W,1.1);
+            for(let u=rnd()*24;u<W;u+=earth?11:fort?38:24){
               const j=u+rnd()*4;
-              r.fillStyle='#19171488';r.fillRect(j,y+k,earth?6:2,earth?1+rnd()*2:step);
-              r.fillStyle='#fff5cd54';r.fillRect(j+2,y+k+2,earth?4:1,earth?1:step-2);
+              r.fillStyle='rgba(22,18,16,.30)';r.fillRect(j,y+k,earth?5:1.6,earth?1+rnd()*1.5:step);
             }
           }
         }
-        // 侧壁窄于北壁，分段刻出向下的斜缝。
-        r.strokeStyle='#1c191773';r.lineWidth=1.6;r.beginPath();
-        for(let y=22;y<H;y+=fort?31:19)for(let u=3;u<W;u+=P){
-          r.moveTo(u,y);r.lineTo(u+6,y+5);
-        }
-        r.stroke();r.globalCompositeOperation='source-over';
+        r.globalCompositeOperation='source-over';
       }
       x.drawImage(cv,0,0,W,H);
     }
   }
-  /* 道路凹入纸面：岸外暖白光、岸线、路面纹理、左上内收阴影与右下受光。 */
+  /* 道路与宣纸同层：去掉割裂的亮白外发光，改为同色系岸坡柔晕 + 浅浮雕岸壁。 */
   function road(c,path,at,T,rnd) {
-    const sc=c.canvas.width/W;
     c.save();
-    c.shadowColor='rgba(255,248,226,.95)';c.shadowBlur=13*sc;c.shadowOffsetX=0;c.shadowOffsetY=0;
-    c.strokeStyle='rgba(247,240,214,.55)';c.lineWidth=RW+1;trace(c,path,at);c.stroke();
+    c.strokeStyle=T.bankWash;c.lineWidth=RW+15;trace(c,path,at);c.stroke();
+    c.strokeStyle=T.bankWash;c.lineWidth=RW+7;trace(c,path,at);c.stroke();
+    c.strokeStyle=T.bank;c.lineWidth=RW+2.5;trace(c,path,at);c.stroke();
     c.restore();
-    c.strokeStyle=T.bank;c.lineWidth=RW+3;trace(c,path,at);c.stroke();
     const L=layer(c),x=L.x,R=layer(c),r=R.x;
     x.strokeStyle=T.road;x.lineWidth=RW;trace(x,path,at);x.stroke();
     x.globalCompositeOperation='source-atop';
     const lg=x.createLinearGradient(0,0,W,H);
-    lg.addColorStop(0,'rgba(255,244,214,.15)');lg.addColorStop(1,'rgba(16,12,8,.16)');
+    lg.addColorStop(0,'rgba(255,246,220,.14)');lg.addColorStop(1,'rgba(18,14,10,.13)');
     x.fillStyle=lg;x.fillRect(0,0,W,H);
     PAT[T.key](x,path,at,rnd,T);
     embankment(x,r,R.cv,path,at,T,rnd);
@@ -287,21 +324,16 @@
   /* 印章：守、敌。 */
   function stamp(c,p,k,ink) {
     c.save();c.translate(p.x,p.y);
-    const r=35;
+    const r=34;
     rr(c,-r,-r+3,2*r,2*r,9,'rgba(29,40,36,.28)');
     rr(c,-r,-r,2*r,2*r,9,ink,MOON,2.4);
     rr(c,-r+5,-r+5,2*r-10,2*r-10,5,null,'rgba(247,240,214,.5)',1.3);
-    for(const a of [-1,1])for(const b of [-1,1])circle(c,a*26,b*26,2,GOLD);
+    for(const a of [-1,1])for(const b of [-1,1])circle(c,a*25,b*25,2,GOLD);
     c.textAlign='center';c.textBaseline='middle';
-    c.font='51px '+FONT;
+    c.font='50px '+FONT;
     c.lineWidth=5;c.strokeStyle='rgba(29,40,36,.35)';c.strokeText(k,0,3);
     c.fillStyle=MOON;c.fillText(k,0,3);
     c.restore();
-  }
-  function chevron(c,x,y,ang,s,color) {
-    c.save();c.translate(x,y);c.rotate(ang);
-    c.beginPath();c.moveTo(-s*.47,-s*.72);c.lineTo(s*.3,0);c.lineTo(-s*.47,s*.72);
-    c.lineWidth=s*.32;c.strokeStyle=color;c.stroke();c.restore();
   }
   /* 手绘笔锋箭纹：月白起笔，渐入淡金，收笔出锋；无圆底无描边。 */
   function brushChevron(c,x,y,ang,s,alpha) {
@@ -322,12 +354,12 @@
   }
   /* 据守段、方向、守、敌、终点。 */
   function marks(c,g,path,at) {
-    const gs=g.guardStart;               /* Infinity＝未开据守，保持原语义，不再 |0 */
+    const gs=g.guardStart;
     const held=Number.isFinite(gs);
     if(g.terms&&g.terms.hold&&held) {
       c.lineCap='butt';
-      c.strokeStyle='rgba(35,107,88,.42)';c.lineWidth=60;traceFrom(c,path,at,gs);c.stroke();
-      c.strokeStyle='rgba(35,107,88,.30)';c.lineWidth=52;traceFrom(c,path,at,gs);c.stroke();
+      c.strokeStyle='rgba(35,107,88,.42)';c.lineWidth=58;traceFrom(c,path,at,gs);c.stroke();
+      c.strokeStyle='rgba(35,107,88,.30)';c.lineWidth=50;traceFrom(c,path,at,gs);c.stroke();
       c.lineCap='round';
     }
     let last=-99;
@@ -341,25 +373,25 @@
       while(j+run<path.length-1&&path[j+run+1]-path[j+run]===path[j+1]-path[j])run++;
       const key=turn||j===1||j===path.length-2;
       const straight=!turn&&run>=4&&j%4===1;
-      if(!(key||straight)||j-last<3)continue;   /* 笔锋之间至少隔两格 */
+      if(!(key||straight)||j-last<3)continue;
       last=j;
-      const d=turn?18:27;                        /* 落在格缘，避开兵棋 */
+      const d=turn?18:27;
       brushChevron(c,p.x+Math.cos(th)*d,p.y+Math.sin(th)*d,th,turn?15:12,turn?1:.82);
     }
     stamp(c,at(path[0]),'敌',CINNABAR);
     const e=at(path[path.length-1]),sc=c.canvas.width/W;
     c.save();
-    c.shadowColor='rgba(255,240,190,.9)';c.shadowBlur=18*sc;
-    circle(c,e.x,e.y,44,'#ffecb2','#986335',3);
+    c.shadowColor='rgba(255,240,190,.85)';c.shadowBlur=15*sc;
+    circle(c,e.x,e.y,42,'#ffecb2','#986335',3);
     c.restore();
-    circle(c,e.x,e.y,36,null,'rgba(212,154,56,.6)',1.4);
+    circle(c,e.x,e.y,34,null,'rgba(212,154,56,.6)',1.4);
   }
-  // 节点从前一格的中线铺到后一格的中线，与行军判定一致。转角只描一次底色。
-  // 路段沿用棋盘的纸色、墨青与赭石。颜色压低饱和度，避免跳出水墨沙盘。
+
+  /* 路貌底色：提高色相与明度对比，让浅滩、火油、急坡在手机小屏也能一眼识别，同时保持水墨质感。 */
   const wash={
-    shoal:['rgba(48,80,82,.20)','rgba(80,111,108,.27)','rgba(213,218,194,.18)'],
-    oil:['rgba(104,57,35,.19)','rgba(145,83,43,.24)','rgba(206,151,82,.16)'],
-    slope:['rgba(61,55,47,.22)','rgba(104,87,67,.25)','rgba(203,180,135,.14)']
+    shoal:['rgba(26,96,104,.74)','rgba(64,146,144,.76)','rgba(130,196,188,.54)'],
+    oil:['rgba(42,24,18,.78)','rgba(74,38,24,.66)','rgba(148,74,32,.34)'],
+    slope:['rgba(96,70,40,.58)','rgba(156,118,68,.54)','rgba(222,190,132,.36)']
   };
   function segmentWash(c,path,at,first,end,kind){
     const a=at(path[first-1]),b=at(path[first]),d=at(path[end-1]),e=at(path[end]);
@@ -368,62 +400,111 @@
     for(let j=first;j<end;j++)c.lineTo(at(path[j]).x,at(path[j]).y);
     c.lineTo((d.x+e.x)/2,(d.y+e.y)/2);
     wash[kind].forEach((ink,i)=>{
-      c.lineWidth=[76,66,49][i];c.strokeStyle=ink;c.stroke();
+      c.lineWidth=[78,66,46][i];c.strokeStyle=ink;c.stroke();
     });
-    // 干笔边缘让节点像底图上的一笔，而不是贴图色块。
-    c.lineWidth=1.4;c.strokeStyle=kind==='oil'?'rgba(94,54,35,.28)':'rgba(38,51,45,.22)';
-    c.setLineDash([18,11]);c.stroke();c.restore();
+    c.restore();
   }
   function landformRipples(c,fog){
-    c.save();c.globalAlpha=.52;
+    c.save();
     if(fog){
-      const mist=c.createRadialGradient(0,0,4,0,0,48);
-      mist.addColorStop(0,'rgba(225,231,211,.30)');mist.addColorStop(1,'rgba(225,231,211,0)');
-      c.fillStyle=mist;c.fillRect(-52,-52,104,104);
+      const mist=c.createRadialGradient(0,0,6,0,0,46);
+      mist.addColorStop(0,'rgba(236,248,240,.42)');mist.addColorStop(1,'rgba(236,248,240,0)');
+      c.fillStyle=mist;c.fillRect(-48,-48,96,96);
     }
-    for(const [x,y,w] of [[-31,-15,46],[-26,0,54],[-32,15,42]]){
+    // 水底鹅卵石
+    for(const [x,y,r] of [[-20,18,5],[18,-19,4.5],[22,16,3.5],[-18,-18,3.8]]){
+      circle(c,x,y,r,'rgba(18,58,64,.42)','rgba(216,240,234,.35)',1);
+    }
+    // 明快流动水波双线
+    c.lineCap='round';
+    for(const [x,y,w] of [[-32,-17,50],[-28,0,58],[-30,17,46]]){
       c.beginPath();c.moveTo(x,y);
-      c.bezierCurveTo(x+w*.3,y+7,x+w*.6,y-7,x+w,y);
-      c.strokeStyle='rgba(212,225,210,.72)';c.lineWidth=2.4;c.stroke();
-      c.strokeStyle='rgba(39,76,77,.45)';c.lineWidth=1.2;c.stroke();
+      c.bezierCurveTo(x+w*.3,y+8,x+w*.6,y-8,x+w,y);
+      c.strokeStyle='rgba(16,58,64,.62)';c.lineWidth=4.4;c.stroke();
+      c.strokeStyle='rgba(236,250,242,.92)';c.lineWidth=2.4;c.stroke();
     }
     c.restore();
   }
-  // 石拱、城砖、檐角与窄朱门都保持正立，避免竖路上的关楼倒置。
+  // 关津/虎牢雄关：跨路双侧石墩 + 暗金朱漆关额，气势醒目且保持正立。
   function gateway(c,fort){
-    c.save();c.globalAlpha=.78;
+    c.save();
     c.lineCap='round';c.lineJoin='round';
-    // 一笔石门和小朱印，缩在路面中央，不盖住周围棋盘。
-    c.strokeStyle='rgba(48,48,43,.62)';c.lineWidth=4;
-    c.beginPath();c.moveTo(-27,24);c.lineTo(-27,-4);c.quadraticCurveTo(0,-29,27,-4);c.lineTo(27,24);c.stroke();
-    c.strokeStyle='rgba(224,207,166,.48)';c.lineWidth=1.5;c.stroke();
-    c.fillStyle=fort?'rgba(164,54,35,.68)':'rgba(113,64,41,.55)';
-    c.fillRect(-17,11,34,14);
-    c.strokeStyle='rgba(241,216,166,.7)';c.lineWidth=2;c.strokeRect(-17,11,34,14);
-    c.fillStyle='rgba(244,222,170,.72)';c.font='15px '+FONT;c.textAlign='center';c.textBaseline='middle';c.fillText(fort?'关':'隘',0,18);
-    c.strokeStyle='rgba(47,45,39,.42)';c.lineWidth=2;
-    c.beginPath();c.moveTo(-35,-8);c.lineTo(0,-34);c.lineTo(35,-8);c.stroke();
+    // 路面石阶与影
+    rr(c,-36,-24,72,48,6,'rgba(36,34,30,.32)');
+    for(const y of [-14,0,14]){
+      c.strokeStyle='rgba(244,230,194,.36)';c.lineWidth=2;
+      c.beginPath();c.moveTo(-30,y);c.lineTo(30,y);c.stroke();
+    }
+    // 两侧立柱石墩
+    for(const sx of [-35,23]){
+      rr(c,sx,-28,12,56,2.5,'#4b4c46','#1f2422',2);
+      c.fillStyle='#c9c4b0';c.fillRect(sx+2,-25,3,50);
+    }
+    // 屋檐飞角与朱漆关梁
+    c.beginPath();
+    c.moveTo(-42,-16);c.quadraticCurveTo(0,-38,42,-16);c.lineTo(34,-7);c.lineTo(-34,-7);c.closePath();
+    c.fillStyle=fort?'#2a3332':'#3d3832';c.fill();
+    c.strokeStyle='#e8c47a';c.lineWidth=2.2;c.stroke();
+    // 虎牢关加双侧朱砂战旗
+    if(fort){
+      for(const side of [-1,1]){
+        c.strokeStyle='#ebd08a';c.lineWidth=2;
+        c.beginPath();c.moveTo(side*33,-22);c.lineTo(side*33,-40);c.stroke();
+        c.fillStyle='#b83222';
+        c.beginPath();c.moveTo(side*33,-40);c.lineTo(side*45,-34);c.lineTo(side*33,-28);c.closePath();c.fill();
+      }
+    }
+    // 醒目关匾
+    rr(c,-23,5,46,23,4,fort?'#a32a1c':'#7e3e24','#f6dc99',2.2);
+    c.fillStyle='#fff4d2';c.font='bold 16px '+FONT;c.textAlign='center';c.textBaseline='middle';
+    c.fillText(fort?'雄关':'隘口',0,17.5);
     c.restore();
   }
+  // 急坡栈道：高对比浅原木横板 + 顺行淡金双箭，一眼辨识提速段。
   function trestle(c,angle){
-    c.save();c.rotate(angle);c.globalAlpha=.62;c.lineCap='round';
-    for(let x=-35;x<40;x+=18){
-      c.strokeStyle='rgba(70,57,45,.58)';c.lineWidth=4;c.beginPath();c.moveTo(x-6,-29);c.lineTo(x+6,29);c.stroke();
-      c.strokeStyle='rgba(219,190,136,.42)';c.lineWidth=1.3;c.stroke();
+    c.save();c.rotate(angle);c.lineCap='round';
+    // 两侧纵梁
+    for(const y of [-28,28]){
+      c.strokeStyle='#3d2817';c.lineWidth=6;c.beginPath();c.moveTo(-42,y);c.lineTo(42,y);c.stroke();
+      c.strokeStyle='#b9854a';c.lineWidth=2.5;c.stroke();
     }
-    c.strokeStyle='rgba(112,76,49,.55)';c.lineWidth=3;
-    for(const y of [-19,0,19]){c.beginPath();c.moveTo(-40,y);c.lineTo(40,y);c.stroke();}
+    // 亮原木横板
+    for(let x=-33;x<=33;x+=16.5){
+      rr(c,x-5.5,-30,11,60,2,'#dfc087','#4a311a',1.8);
+      c.fillStyle='rgba(255,248,224,.45)';c.fillRect(x-3.5,-27,2.2,54);
+    }
+    // 顺行加速双箭纹
+    for(const ox of [-10,12]){
+      c.beginPath();c.moveTo(ox-9,-14);c.lineTo(ox+7,0);c.lineTo(ox-9,14);
+      c.strokeStyle='#5a2a10';c.lineWidth=6;c.stroke();
+      c.strokeStyle='#fff1b8';c.lineWidth=2.8;c.stroke();
+    }
     c.restore();
   }
+  // 火油粮草：黑亮油渍 + 金黄草捆（朱绳）+ 醒目火舌，在官渡土路上清晰跳出。
   function hay(c){
-    c.save();c.globalAlpha=.62;c.lineCap='round';
-    for(const side of [-1,1])for(let k=0;k<3;k++){
-      c.strokeStyle=k===1?'rgba(190,122,61,.60)':'rgba(95,55,35,.54)';c.lineWidth=2.5;
-      c.beginPath();c.moveTo(-side*8,23);c.quadraticCurveTo(side*(13+k*4),8-k*5,side*(27+k*3),-5-k*6);c.stroke();
-    }
-    // 小片火痕代替高饱和火苗，保留官渡火攻语义。
-    c.strokeStyle='rgba(173,65,34,.65)';c.lineWidth=3;c.beginPath();c.moveTo(-16,-16);c.quadraticCurveTo(-4,-29,2,-12);c.quadraticCurveTo(10,-26,18,-12);c.stroke();
-    c.fillStyle='rgba(223,156,75,.68)';c.fillRect(-10,18,20,3);
+    c.save();c.lineCap='round';c.lineJoin='round';
+    // 黑亮焦油面与琥珀反光
+    c.beginPath();c.ellipse(0,4,34,24,-.15,0,tau);
+    c.fillStyle='rgba(24,16,14,.74)';c.fill();
+    c.strokeStyle='rgba(218,128,48,.52)';c.lineWidth=2;c.stroke();
+    c.beginPath();c.ellipse(-10,-3,13,6,-.25,0,tau);
+    c.fillStyle='rgba(232,164,78,.28)';c.fill();
+    // 亮金草捆 + 朱绳束腰
+    rr(c,-26,2,52,20,8,'#e5b858','#5c3614',2);
+    c.strokeStyle='#9a6420';c.lineWidth=1.5;
+    for(const y of [7,12,17]){c.beginPath();c.moveTo(-22,y);c.lineTo(22,y);c.stroke();}
+    c.strokeStyle='#b83222';c.lineWidth=3.6;
+    for(const x of [-10,10]){c.beginPath();c.moveTo(x,2);c.lineTo(x,22);c.stroke();}
+    // 朱砂金芯火舌
+    c.beginPath();
+    c.moveTo(-14,-2);c.quadraticCurveTo(-18,-22,-4,-14);c.quadraticCurveTo(0,-34,10,-16);
+    c.quadraticCurveTo(20,-24,16,-2);c.closePath();
+    c.fillStyle='#cf4122';c.fill();
+    c.strokeStyle='#5a1a10';c.lineWidth=1.8;c.stroke();
+    c.beginPath();
+    c.moveTo(-7,-3);c.quadraticCurveTo(0,-22,8,-3);c.closePath();
+    c.fillStyle='#ffe28a';c.fill();
     c.restore();
   }
   function landforms(c,g,path,at,T){
@@ -447,13 +528,35 @@
     }
   }
 
+  /* 全局覆纸统一层：让道路、路貌、山水与宣纸共用同一层纤维、帘纹与天光，彻底消除图层割裂。 */
+  function paperUnify(c,T,rnd) {
+    c.save();
+    // 统一受光梯度（左上暖亮、右下微沉）
+    const light=c.createLinearGradient(0,0,W,H);
+    light.addColorStop(0,'rgba(255,250,232,.09)');
+    light.addColorStop(.5,'rgba(255,250,232,0)');
+    light.addColorStop(1,'rgba(20,16,12,.11)');
+    c.fillStyle=light;c.fillRect(0,0,W,H);
+    // 极淡横帘纹贯穿全图（含道路）
+    c.fillStyle=T.fd;c.globalAlpha=.32;
+    for(let y=3;y<H;y+=9)c.fillRect(0,y,W,1);
+    // 细宣纸纤维贯穿全图
+    c.globalAlpha=.46;c.lineCap='round';
+    for(let i=0;i<280;i++){
+      const x=rnd()*W,y=rnd()*H,len=6+rnd()*18,a=(rnd()-.5)*.45;
+      c.strokeStyle=rnd()<.5?T.fd:T.fl;c.lineWidth=.6+rnd()*.6;
+      c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(a)*len,y+Math.sin(a)*len);c.stroke();
+    }
+    c.restore();
+  }
+
   function mistBand(c,y,h,x0,x1,a) {
     const g=c.createLinearGradient(0,y-h,0,y+h);
     g.addColorStop(0,'rgba(247,240,214,0)');g.addColorStop(.5,'rgba(247,240,214,'+a+')');g.addColorStop(1,'rgba(247,240,214,0)');
     c.fillStyle=g;c.fillRect(x0,y-h,x1-x0,h*2);
   }
   /* 静态天气只画在底图：余烬、轻雾、斜尘。 */
-  function still(c,T,rnd,g) {
+  function still(c,T,rnd) {
     if(T.key==='bagua') {
       mistBand(c,H*.33,50,-40,W+40,.20);mistBand(c,H*.66,60,-40,W+40,.17);mistBand(c,H*.9,44,-40,W+40,.14);
     } else if(T.key==='hulao') {
@@ -476,8 +579,9 @@
     ruling(c,T);
     road(c,path,at,T,rnd);
     landforms(c,g,path,at,T);
+    paperUnify(c,T,rnd);
     marks(c,g,path,at);
-    still(c,T,rnd,g);
+    still(c,T,rnd);
   };
 
   /* 战时天气：每帧寥寥数笔，位置只由时间推出；低特效模式直接跳过。 */
