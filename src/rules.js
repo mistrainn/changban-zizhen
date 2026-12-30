@@ -7,8 +7,9 @@
   const {FIELD,SIZE,PACK,STASH,SHADOW,STEP,VERSION,LIFE,TOOL,MAX_STAR,point,forward,dist2,has,pick,shuffle,stepRandom,
     pathAt,connected,newMap,soldiers,heroes,frontline,glyphs,partners,foes,bosses,battlefields}=C;
   const kind=k=>k===TOOL?'tool':k===SHADOW?'shadow':has(soldiers,k)?'soldier':has(partners,k)?'glyph':'';
-  // 前十批沿用原价，后续平均每批涨 1.7。五张里兵、字、工具的总体比例不随时间变。
-  const levelCost=n=>20+2*n+Math.floor(n/5)-Math.floor(Math.max(0,n-10)/2);
+  // 前几批递增更明显，十批后回到较缓的长期斜率。五张里兵、字、工具的总体比例不随时间变。
+  // 前几次换牌要留出取舍空间，中后期仍能持续购买，不把成长卡死。
+  const levelCost=n=>n<=10?22+3*n+Math.floor(n/4):54+(n-10)+Math.floor((n-10)/2);
   const ramp=(t,from,to)=>Math.max(0,Math.min(1,(t-from)/(to-from)));
   const power=[0,1,1.77,3.1,5.35,9.1,15.45,26];
   const token=(k,id,lv=1)=>({k,id,lv});

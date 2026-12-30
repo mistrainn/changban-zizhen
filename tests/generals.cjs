@@ -438,9 +438,13 @@ module.exports=test=>{
     const g=new Game(46),s=g.s,i=s.slots.findIndex(u=>u?.stele);
     assert.ok(i>=0);const {id,k}=s.slots[i];
     const give=(key,lv=1)=>s.slots[FIELD]=token(key,++s.id,lv);
-    for(const [j,name] of [[i+1,'张飞'],[i+10,'张良']]){
+    const spots=C.near[i].filter(j=>!s.path.includes(j)&&!s.open[j]&&s.ground[j]!=='rock').slice(0,2);
+    assert.equal(spots.length,2);
+    for(const j of spots){
+      const name=C.partners[k].find(n=>j>i?n[0]===k:n.at(-1)===k);
+      assert.ok(name);
       give('铲');assert.equal(g.put(FIELD,j).type,'dig');
-      give(name[1]);assert.equal(g.put(FIELD,j).type,'move');
+      give(name.replace(k,''));assert.equal(g.put(FIELD,j).type,'move');
     }
     assert.equal(g.longest,2);assert.equal(g.awakeCount,0);
     assert.ok(g.probe(i,FIELD).error);

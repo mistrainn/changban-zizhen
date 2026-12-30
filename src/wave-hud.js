@@ -82,7 +82,8 @@
       alarm.classList.toggle('live',!!boss);
       alarm.classList.toggle('warning',warning);
       alarm.classList.toggle('avoided',!!aimed&&!locked.length);
-      if($('troops').hidden===prep)$('troops').hidden=!prep;
+      // 迎敌中也保留兵种标签，玩家无需打开详情才能知道当前在打什么。
+      $('troops').hidden=false;
       const fraction=boss?boss.hp/boss.max:prep?1:1-game.remaining/Math.max(1,w.events.length);
       alarm.style.setProperty('--hp',percent(fraction));
       if(boss)alarm.style.setProperty('--cast',percent(1-(warning?boss.prep/def.wind:boss.bossCd/game.bossDelay(def))));
@@ -103,7 +104,10 @@
       if(this.wave!==w){
         this.wave=w;
         text('waveNo','第 '+w.n+' 波');
-        $('troops').innerHTML=w.kinds.filter(k=>k!=='将').map(k=>'<b>'+k+'</b>').join('');
+        $('troops').innerHTML=w.kinds.filter(k=>k!=='将').map(k=>{
+          const foe=C.foes[k];
+          return '<b title="'+foe.name+'" aria-label="'+foe.name+'">'+foe.name+'</b>';
+        }).join('');
       }
       if($('app').dataset.phase!==s.phase){
         $('app').dataset.phase=s.phase;

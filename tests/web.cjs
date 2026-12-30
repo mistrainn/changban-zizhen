@@ -148,6 +148,7 @@ test('两拍切换棋盘与兵营不动，常规军情、冷却和兵种可见',
     const layout=()=>Promise.all(['#board','#lineup','#bench','#speed'].map(sel=>box(p,sel)));
     const before=await layout();
     assert.equal(await p.locator('#troops b').count(),2);
+    assert.deepEqual(await p.locator('#troops b').allTextContents(),['步卒','疾兵']);
     assert.match(await p.locator('#alarm').getAttribute('aria-label'),/点此速开/);
     await tap(p,'#alarm');
     assert.equal((await archive(p)).state.phase,'fight');

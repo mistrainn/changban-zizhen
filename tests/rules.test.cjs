@@ -368,7 +368,8 @@ test('敌军按波次增长，整备、缓时或持久战不抬高同波血量�
   }
   s.time=1200;assert.equal(g.spawn(false,'卒').max,hp.at(-1));
   for(let d=0;d<150;d++)assert.ok(C.levelCost(d+1)>C.levelCost(d));
-  assert.equal(C.levelCost(10),42);
+  assert.deepEqual([0,1,2,3,4,5].map(C.levelCost),[22,25,28,31,35,38]);
+  assert.equal(C.levelCost(10),54);
   assert.ok(C.levelCost(30)-C.levelCost(20)<C.levelCost(10)-C.levelCost(0));
 });
 test('中后期只提高字牌品质，保持初期单星和兵牌、铲子供给，读档复现同一批牌',()=>{

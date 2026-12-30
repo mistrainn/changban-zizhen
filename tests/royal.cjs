@@ -63,7 +63,7 @@ module.exports=test=>{
       const food=s.food;
       C.defend(g,C.STEP);
       assert.equal(s.life,2);assert.equal(s.court.used,false);
-      assert.equal(s.food-food,(lv>=4?9:7)*2);
+      assert.equal(s.food-food,(lv>=4?10:8)*2);
       assert.equal(s.tactic,28);
       assert.equal(tail.stun,lv>=3?3:0);
       close(g.towers[0].cd,archer.cd/(lv===5?1.5:1));

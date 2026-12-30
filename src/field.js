@@ -167,9 +167,11 @@
     const path=route(random,field),stats=mapStats(path),{edge,road}=stats;
     const starts=pick(openingPairs(path,stats),random).slice();
     const available=i=>!starts.includes(i)&&!near[i].some(j=>starts.includes(j));
-    const first=shuffle(edge.filter(i=>near[i].some(j=>road.has(j)&&path.indexOf(j)<path.length*.58)),random);
     const want=random()<.5?6:7;
-    for(const i of [...first.slice(0,5),...shuffle(edge.slice(),random)]){
+    // 首批阵位横跨前、中、后段，保留出兵口的反应空间，也让玩家能观察敌军后再补阵。
+    const byBand=(lo,hi)=>shuffle(edge.filter(i=>near[i].some(j=>road.has(j)&&path.indexOf(j)>=path.length*lo&&path.indexOf(j)<path.length*hi)),random);
+    const bands=[...byBand(.18,.46),...byBand(.46,.76),...byBand(.76,.98),...shuffle(edge.slice(),random)];
+    for(const i of bands){
       if(starts.length===want)break;
       if(available(i))starts.push(i);
     }

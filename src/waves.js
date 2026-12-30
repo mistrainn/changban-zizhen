@@ -6,11 +6,11 @@
   const {stepRandom,pick,bosses}=common?{...require('./field.js'),...require('./units.js')}:root.Changban;
   const score=[
     null,
-    {name:'前哨探路',target:20,hp:.86,reward:10,hint:'分两队来袭。弯道布兵，让弓和枪多打几次。',
+    {name:'前哨探路',target:20,hp:1.30,reward:8,hint:'分两队来袭。弯道布兵，让弓和枪多打几次。',
       squads:[[0,'卒卒卒',1.02],[5.0,'卒卒卒卒',1.02]]},
-    {name:'轻骑袭扰',target:25,hp:1.24,reward:7,hint:'疾兵会突然加速。骑兵优先拦截，绊马索可以减速。',
+    {name:'轻骑袭扰',target:25,hp:1.62,reward:5,hint:'疾兵会突然加速。骑兵优先拦截，绊马索可以减速。',
       squads:[[0,'卒卒卒卒',.94],[5.0,'疾疾疾',.66],[8.0,'卒疾疾疾',.92]]},
-    {name:'敌将初临',target:42,hp:1.65,bossHp:2.85,reward:12,hint:'盾兵开路，枪兵能贯穿破甲。留好战法迎接主将。',
+    {name:'敌将初临',target:42,hp:1.82,bossHp:3.05,reward:12,hint:'盾兵开路，枪兵能贯穿破甲。留好战法迎接主将。',
       squads:[[0,'盾卒盾卒',.88],[5.0,'将',0],[7.5,'卒卒卒',.92],[12.1,'盾卒',.88],[16.8,'盾卒',.92]]},
     {name:'步骑夹击',target:28,hp:2.15,reward:7,hint:'两轮步骑交错冲锋。前段清群，后段拦快马。',
       squads:[[0,'卒卒疾卒卒疾疾',.94],[10.0,'卒疾卒疾卒疾疾疾',.86]]},

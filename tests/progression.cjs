@@ -239,7 +239,7 @@ module.exports=test=>{
       const cost=g.cost,before=s.food;
       if(n<10)assert.equal(cost,20);
       if(n===10)assert.equal(cost,24);
-      if(n>=19)assert.equal(cost,C.levelCost(n));
+      if(n>=19)assert.equal(cost,Math.min(C.levelCost(n),20+4*(n-9)));
       assert.equal(g.recruit(),'');assert.equal(before-s.food,cost-((n+1)%3===0?Math.floor(cost/2):0));
     }
     for(const life of [3,4]){

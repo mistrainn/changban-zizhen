@@ -57,7 +57,7 @@ nav button svg{width:53%;height:53%}
 #alarm svg{height:1.32em;width:1.3em;color:#d6a957}
 #leader{font-weight:600}
 #troops{display:flex;gap:.26em}
-#troops b{display:grid;place-items:center;font:600 .87em/1 var(--body);width:1.54em;height:1.48em;
+#troops b{display:grid;place-items:center;font:600 .78em/1 var(--body);min-width:2.35em;height:1.48em;padding:0 .22em;
   color:#ffdf94;border-radius:.44em;border:1px solid #d4ae6d9e;background:#2b271c80}
 #alarm.forecast #troops{margin-left:auto}
 #alarm.forecast #trait{min-width:0}
