@@ -3,7 +3,7 @@
   'use strict';
   const W=typeof module!=='undefined'&&module.exports?require('./war.js'):root.Changban;
   const common=typeof module!=='undefined'&&module.exports;
-  const C=common?{...require('./field.js'),...require('./units.js'),...require('./camps.js'),...require('./court.js')}:root.Changban;
+  const C=common?{...require('./field.js'),...require('./units.js'),...require('./camps.js'),...require('./court.js'),...require('./waves.js')}:root.Changban;
   const {rulers,battlefields,names,bonds,bosses,glyphs,has}=C;
   const fields=Object.keys(battlefields),lords=Object.keys(rulers);
   const volumes={heroes:names,bonds:bonds.map(b=>b.name),awake:names,bosses:bosses.map(b=>b.name)};
@@ -19,10 +19,11 @@
     exile:{name:'背水',unlock:1800,icon:'sword',desc:'禁用虎符，最后一道防线只能靠自己。',bonus:25}
   };
   // 位序固定，与按累计军功排列的解锁次序分离，历史组合记录可跨版本读取。
-  const trialKeys=['haste','rock','frail','exile'],markTime=180;
+  const trialKeys=['haste','rock','frail','exile'],markTime=180,markWaves=6;
   const stages=[...trialKeys].sort((a,b)=>trials[a].unlock-trials[b].unlock);
   const trialUnlock=trials[stages[0]].unlock;
-  const prices={rulers:[0,60,120,210,330],fields:[55,40,80,150,240],slots:160};
+  // 战场是养成路线的第一项实战投资。前两级降低门槛，后两级仍保留长期目标。
+  const prices={rulers:[0,60,120,210,330],fields:[55,30,70,130,210],slots:160};
   const count=x=>Number.isSafeInteger(x)&&x>=0;
   const obj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
   const empty=()=>({heroes:{},bonds:{},awake:{},bosses:{}});
@@ -31,12 +32,13 @@
   const level=n=>range(n,1,5);
   const unique=(xs,pool,limit=pool.length)=>Array.isArray(xs)&&xs.length<=limit&&
     new Set(xs).size===xs.length&&xs.every(x=>pool.includes(x));
+  const emptyRecords=()=>({normal:0,pure:0,marks:{}});
   function newProfile(){
     return {version:1,merit:0,earned:0,book:empty(),history:[],
       rulers:Object.fromEntries(lords.map(id=>[id,Number(id==='han')])),
       fields:Object.fromEntries(fields.map(id=>[id,0])),slots:1,
       plan:{pure:false,ruler:'han',field:'',picks:[],trials:[]},
-      records:{normal:0,pure:0,marks:{}}};
+      records:{...emptyRecords(),waves:emptyRecords()}};
   }
   const xp=a=>a?a.games*20+a.kills:0;
   const rank=a=>ranks.filter(need=>xp(a)>=need).length;
@@ -54,12 +56,37 @@
   const difficulty=ids=>ids.reduce((n,k)=>n+trials[k].bonus,100);
   const mask=ids=>trialKeys.reduce((n,id,i)=>ids.includes(id)?n|1<<i:n,0);
   const recordKey=s=>s.run?.pure===false?'normal':'pure';
+  // 旧档的 normal、pure 和 marks 始终以秒为单位，不能从旧时长猜测实际破波数。
+  const bestWaves=(p,key)=>p.records.waves?.[key]??0;
+  function recordProgress(p,s){
+    const key=recordKey(s),waves=p.records.waves??=emptyRecords();
+    waves[key]=Math.max(waves[key],C.clearedWaves(s));
+    p.records[key]=Math.max(p.records[key],Math.floor(s.time+1e-7));
+  }
   function priceFor(p,kind,id){
     if(kind==='slots')return p.slots===1?prices.slots:null;
     if(!['rulers','fields'].includes(kind)||!has(p[kind],id))return null;
     const n=p[kind][id];
     if(n===5)return null;
     return !n&&kind==='rulers'?rulers[id].price:prices[kind][n];
+  }
+  // 只提醒首次解锁。一个标签下同价的选项共用已读状态，消费后再攒到同一价位也不重报。
+  const unlocks=[
+    ...lords.filter(id=>rulers[id].price).map(id=>({tab:'rulers',kind:'rulers',id,cost:rulers[id].price})),
+    ...fields.map(id=>({tab:'fields',kind:'fields',id,cost:prices.fields[0]})),
+    {tab:'picks',kind:'slots',id:'',cost:prices.slots}
+  ].map(u=>({...u,key:u.tab+'/'+u.cost}));
+  const unlockKeys=[...new Set(unlocks.map(u=>u.key))];
+  function pendingUnlocks(p,s){
+    if(s.phase==='fight'||p.plan.pure)return [];
+    return unlocks.filter(u=>u.cost<=p.merit&&!p.viewedUnlocks?.includes(u.key)&&
+      (u.kind==='slots'?p.slots===1:!p[u.kind][u.id]));
+  }
+  function viewUnlocks(p,s,tab){
+    const seen=pendingUnlocks(p,s).filter(u=>u.tab===tab);
+    if(!seen.length)return false;
+    p.viewedUnlocks=[...new Set([...(p.viewedUnlocks||[]),...seen.map(u=>u.key)])];
+    return true;
   }
   function purchase(p,kind,id){
     const price=priceFor(p,kind,id);
@@ -105,10 +132,13 @@
   function validProfile(p){
     if(!obj(p)||p.version!==1||!obj(p.plan)||!obj(p.book)||!obj(p.records)||!obj(p.records.marks))return false;
     if(p.seen!==undefined&&!unique(p.seen,glyphs))return false;
+    if(p.viewedUnlocks!==undefined&&!unique(p.viewedUnlocks,unlockKeys))return false;
     if(!count(p.merit)||!count(p.earned)||!range(p.slots,1,2)||!Array.isArray(p.history)||
        !p.history.every(n=>range(n,1,0xffffffff))||new Set(p.history).size!==p.history.length)return false;
     const a=p.plan,r=p.records;
-    if(!count(r.normal)||!count(r.pure)||!entries(r.marks).every(([k,n])=>String(+k)===k&&range(+k,1,15)&&count(n)))return false;
+    const recordsOk=v=>obj(v)&&count(v.normal)&&count(v.pure)&&obj(v.marks)&&
+      entries(v.marks).every(([k,n])=>String(+k)===k&&range(+k,1,15)&&count(n));
+    if(!recordsOk(r)||r.waves!==undefined&&!recordsOk(r.waves))return false;
     let spent=p.slots===2?prices.slots:0;
     for(const [kind,allowed] of [['rulers',lords],['fields',fields]]){
       const table=p[kind];
@@ -133,7 +163,7 @@
     return Object.keys(p.book.awake).every(n=>p.book.heroes[n]);
   }
 
-  // 仅在战斗帧采样；预览、暂停试摆、撤销和冻结中的名字都不会增加出战。
+  // 仅在战斗帧采样；预览、整备试摆、撤销和冻结中的名字都不会增加出战。
   function noteFormation(game){
     const log=game.s.run?.log;
     const s=game.s;
@@ -157,12 +187,14 @@
     return Object.fromEntries(Object.keys(volumes).map(k=>[k,Object.keys(log[k]).filter(n=>!has(p.book[k],n))]));
   }
   const totalFinds=finds=>Object.values(finds).reduce((n,a)=>n+a.length,0);
-  const baseLabels={time:'坚守',boss:'击退敌将',camp:'最长连营',awake:'觉醒名将'};
-  const retireAt=60;
+  const baseLabels={waves:'破波',boss:'击退敌将',camp:'最长连营',awake:'觉醒名将'};
+  const retireAt=60,retireWaves=2,waveMerit=3;
+  const inProgress=s=>s.phase==='fight'||s.phase==='prep'&&(s.wave>1||s.time>0);
+  const canRetire=s=>inProgress(s)&&(C.clearedWaves(s)>=retireWaves||s.time+1e-7>=retireAt);
   function estimate(p,s){
-    if(!s.run||s.phase==='setup')return null;
+    if(!s.run||!inProgress(s)&&s.phase!=='ended')return null;
     const {trials,log}=s.run,finds=firstFinds(p,log);
-    const parts={time:Math.floor((s.time+1e-7)/10),boss:4*s.defeated,
+    const parts={waves:C.clearedWaves(s)*waveMerit,boss:4*s.defeated,
       camp:4*Math.max(0,(s.peakCamp||0)-1),awake:8*Object.keys(log.awake).length};
     const base=Object.values(parts).reduce((n,a)=>n+a,0);
     const first=entries(finds).reduce((n,[k,a])=>n+firstMerit[k]*a.length,0);
@@ -172,7 +204,7 @@
   }
   // 同一地图种子的战局只可入账一次。导入旧进度、刷新战报和并行打开存档都不应叠加奖励。
   function settle(p,s,retreat=false){
-    if(!s.run||s.phase!=='ended'&&!(retreat&&s.phase==='fight'&&s.time+1e-7>=retireAt))return null;
+    if(!s.run||s.phase!=='ended'&&!(retreat&&canRetire(s)))return null;
     if(p.history.includes(s.seed))return null;
     const bill=estimate(p,s),start=mastery(p),up=[],unlocked=[];
     const {log,trials:ids}=s.run,seconds=Math.floor(s.time+1e-7);
@@ -187,24 +219,26 @@
     for(const k of ['bonds','awake','bosses'])for(const name of bill.finds[k])p.book[k][name]=number;
     const old=p.earned;
     p.merit+=bill.total;p.earned+=bill.total;
-    const record=recordKey(s);
-    p.records[record]=Math.max(p.records[record],seconds);
-    const marks=p.records.marks;
+    recordProgress(p,s);
+    const marks=p.records.marks,cleared=C.clearedWaves(s),waves=p.records.waves.marks;
     if(ids.length){
       const key=mask(ids);
-      for(const id of ids)if(seconds>=markTime&&!hasMark(p,id))unlocked.push(id);
+      for(const id of ids)if((cleared>=markWaves||seconds>=markTime)&&!hasMark(p,id))unlocked.push(id);
       marks[key]=Math.max(marks[key]||0,seconds);
+      waves[key]=Math.max(waves[key]||0,cleared);
     }
     const opened=stages.filter(k=>old<trials[k].unlock&&p.earned>=trials[k].unlock);
     return {...bill,start,after:mastery(p),up,unlocked,opened};
   }
   function hasMark(p,id){
     const bit=mask([id]);
-    return entries(p.records.marks).some(([k,t])=>(+k&bit)!==0&&t>=markTime);
+    const met=(marks,threshold)=>entries(marks).some(([k,n])=>(+k&bit)!==0&&n>=threshold);
+    return met(p.records.marks,markTime)||met(p.records.waves?.marks||{},markWaves);
   }
   const data={volumes,titles,ranks,markTotal,writs,trials,trialKeys,stages,fields,lords,prices,firstMerit,
-    markTime,trialUnlock,baseLabels,retireAt,emptyLog:empty,newProfile,validProfile,unique,rank,xp,level,
-    mastery,critAt,mask,hasMark,difficulty,recordKey,priceFor,purchase,equip,noteFormation,noteKill,
+    markTime,markWaves,trialUnlock,baseLabels,retireAt,retireWaves,waveMerit,inProgress,canRetire,bestWaves,recordProgress,
+    emptyLog:empty,newProfile,validProfile,unique,rank,xp,level,
+    mastery,critAt,mask,hasMark,difficulty,recordKey,priceFor,pendingUnlocks,viewUnlocks,purchase,equip,noteFormation,noteKill,
     firstFinds,totalFinds,estimate,settle,noteCards,seenGlyphs,clue};
   if(common)module.exports=data;
   else Object.assign(root.Changban,data);

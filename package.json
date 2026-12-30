@@ -1,16 +1,21 @@
 {
   "name": "changban-zizhen",
-  "version": "1.7.0",
+  "version": "1.8.3",
   "private": true,
   "description": "字镇山河 · 随机无尽拼字塔防",
   "scripts": {
     "test": "node tests/rules.test.cjs && node tests/render.cjs && node tests/demo.cjs",
+    "test:web": "node tests/web.cjs",
     "soak": "node tests/soak.cjs",
     "balance": "node tests/balance.cjs",
+    "matrix": "node tests/matrix.cjs",
+    "growth": "node tests/growth.cjs",
+    "summary": "node tests/summary.cjs",
     "preview": "wrangler dev",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {
+    "playwright-core": "^1.66.1",
     "wrangler": "^4.177.0"
   }
 }

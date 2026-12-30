@@ -2,7 +2,7 @@
 (function(root) {
   'use strict';
   const common=typeof module!=='undefined'&&module.exports;
-  const C=common?{...require('./field.js'),...require('./units.js'),...require('./camps.js'),...require('./court.js'),
+  const C=common?{...require('./field.js'),...require('./units.js'),...require('./camps.js'),...require('./waves.js'),...require('./court.js'),
     ...require('./progress.js'),...require('./expedition.js'),...require('./war.js'),...require('./battle.js')}:root.Changban;
   const {FIELD,SIZE,PACK,STASH,SHADOW,STEP,VERSION,LIFE,TOOL,MAX_STAR,point,forward,dist2,has,pick,shuffle,stepRandom,
     pathAt,connected,newMap,soldiers,heroes,frontline,glyphs,partners,foes,bosses}=C;
@@ -10,14 +10,6 @@
   // 前十批沿用原价，后续平均每批涨 1.7。五张里兵、字、工具的总体比例不随时间变。
   const levelCost=n=>20+2*n+Math.floor(n/5)-Math.floor(Math.max(0,n-10)/2);
   const ramp=(t,from,to)=>Math.max(0,Math.min(1,(t-from)/(to-from)));
-  const veteran=t=>ramp(t,720,1320);
-  function growthAt(t,boss=false) {
-    // 前 1 分钟布防，中段先施压。6 分钟起让出合星窗口，13 分钟后再加速。
-    const base=(1+t/170)**1.5*Math.exp(Math.min(110,t/285));
-    const middle=ramp(t,60,210)*(1-ramp(t,210,420));
-    return base*(1+.16*middle)*(1-.38*ramp(t,360,700))*
-      (boss?1-.08*ramp(t,100,360):1)*(1+.65*ramp(t,780,1080));
-  }
   const power=[0,1,1.77,3.1,5.35,9.1,15.45,26];
   const token=(k,id,lv=1)=>({k,id,lv});
   const mergeable=(a,b)=>!!a&&!!b&&a.k!==TOOL&&a.k===b.k&&a.lv===b.lv&&a.lv<MAX_STAR;
@@ -42,17 +34,22 @@
       random()<.36?first[1-which]:pick(glyphs,random),random()<.44?TOOL:pick(frontline,random)];
     shuffle(hand,random).forEach((k,i)=>give(FIELD+i,k));
     const s={
-      ...battlefield,court:C.newCourt(),war:{},ver:VERSION,seed,phase:'setup',path,open,slots,id,clocks:{},
+      ...battlefield,court:C.newCourt(),war:{},ver:VERSION,seed,phase:'prep',path,open,slots,id,clocks:{},
       drawRng:bag.v,enemyRng:(seed^0x135a981d)>>>0,food:22,draws:0,dry:0,dug:0,merges:0,
-      time:0,life:LIFE,kills:0,defeated:0,peakCamp:0,peakAwake:0,mobs:[],zones:[],frozen:Array(FIELD).fill(0),
-      spawnIn:0,freeIn:5,nextId:0,bossAt:54+Math.floor(random()*9),bossId:Math.floor(random()*bosses.length)
+      time:0,life:LIFE,kills:0,defeated:0,peakCamp:0,peakAwake:0,mobs:[],zones:[],hexes:Array(FIELD).fill(null),
+      nextId:0,bossId:0
     };
+    C.prepareWave(s,1);
     C.placeStele(s);
     return profile?C.embark(s,profile):s;
   }
 
   // 按方向枚举“边”，不标记字已使用。一个交叉点可同时是多个名字的首字或末字。
   function formation(slots,path,state={}) {
+    // 只对本次阵势投影有效等级。预览、合星、存档始终读取原牌。
+    if(state.hexes?.some(h=>h?.skill==='howl')){
+      slots=slots.map((u,i)=>u&&state.hexes[i]?.skill==='howl'?{...u,lv:C.effectiveLevel(u,state.hexes[i])}:u);
+    }
     const towers=[],byCell=Array.from({length:FIELD},()=>[]);
     function add(i,j) {
       const a=slots[i],b=slots[j],hero=i!==j,k=hero?a.k+b.k:a.k;
@@ -79,13 +76,13 @@
     return C.evaluate(towers,byCell,slots,path,state,C.termsFor(state));
   }
   function validate(s) {
-    if(!s||s.ver!==VERSION||!['setup','fight','ended'].includes(s.phase))return false;
+    if(!s||s.ver!==VERSION||!['prep','fight','ended'].includes(s.phase))return false;
     const uint=x=>Number.isSafeInteger(x)&&x>=0;
     const nums=(o,keys)=>o&&keys.every(k=>Number.isFinite(o[k])&&o[k]>=0&&o[k]<1e90);
     if(!['seed','drawRng','enemyRng','id','food','draws','dry','dug','merges','life','kills','defeated','nextId','bossId'].every(k=>uint(s[k])))return false;
     if([s.peakCamp,s.peakAwake].some(v=>v!==undefined&&(!uint(v)||v>FIELD*2)))return false;
     if(!s.seed||s.seed>0xffffffff||s.life>LIFE||(s.life===0)!==(s.phase==='ended')||s.bossId>=bosses.length)return false;
-    if(!nums(s,['time','spawnIn','freeIn','bossAt'])||!connected(s.path)||s.path.length<20)return false;
+    if(!nums(s,['time'])||!connected(s.path)||s.path.length<20)return false;
     if(s.court!==undefined&&!C.validCourt(s.court,s.path.length-1))return false;
     if(!C.validRun(s))return false;
     const array=(v,n)=>Array.isArray(v)&&v.length===n;
@@ -93,7 +90,8 @@
     if(!has(C.battlefields,s.field)||typeof s.field!=='string'||!nums(s,['tactic']))return false;
     if(!array(s.ground,FIELD)||!s.ground.every((v,i)=>typeof v==='string'&&(!v||
       has(C.terrain,v)&&!s.path.includes(i)&&(!s.open[i]||!['rock','chest'].includes(v)))))return false;
-    if(!array(s.frozen,FIELD)||!s.frozen.every(v=>Number.isFinite(v)&&v>=0))return false;
+    if(!array(s.hexes,FIELD)||!s.hexes.every((h,i)=>h===null||s.open[i]&&h&&typeof h.skill==='string'&&
+      has(C.hexDefs,h.skill)&&Number.isFinite(h.left)&&h.left>0&&h.left<=C.hexDefs[h.skill].seconds))return false;
     if(!array(s.slots,SIZE)||!s.clocks||typeof s.clocks!=='object')return false;
     const ids=new Set();
     for(const [i,u] of s.slots.entries()) {
@@ -107,7 +105,7 @@
     if(!Object.values(s.clocks).every(c=>nums(c,['wait','skill','rapid'])&&uint(c.strikes)&&
         (c.order===undefined||c.order===true&&C.talents(s.run).order&&c.skill===0)))return false;
     if(!Array.isArray(s.zones)||s.zones.length>40||!s.zones.every(z=>C.validZone(z,s.path))||s.zones.filter(z=>z.style==='mine').length>6)return false;
-    if(!Array.isArray(s.mobs)||s.mobs.length>512||!C.validCombat(s))return false;
+    if(!Array.isArray(s.mobs)||s.mobs.length>512||!C.validWave(s)||!C.validCombat(s))return false;
     return s.mobs.every(m=>m&&typeof m.k==='string'&&has(foes,m.k)&&
       nums(m,['id','hp','max','d','speed','slow','stun','shield','armorBreak','bossCd','rage','prep','haste',
         'burn','burnDps','weaken','armor','tenacity','pulse','snare','ropeSlow','mark','fireLeft','fireRate'])&&m.tenacity<=1&&m.hp>0&&m.hp<=m.max&&m.d<s.path.length-1&&m.speed>0&&
@@ -115,30 +113,47 @@
       (m.k==='将'?uint(m.boss)&&m.boss<bosses.length:m.boss===-1));
   }
 
-  // 只在读档时将 v1.0 的格式 4 转为格式 5。旧档保留，地形不消耗抽牌和出兵的随机序列。
+  // 旧版先补留牌位和地形，再接入两拍。升级只读旧对象，不消耗抽牌和敌军随机数。
   function loadSave(s) {
-    if(validate(s))return s;
-    if(s?.ver!==4||VERSION!==5||!Array.isArray(s.slots)||s.slots.length!==STASH||
-      !Array.isArray(s.mobs)||s.mobs.length>512)return null;
-    const oldBosses=['lubu','dongzhuo','caocao','sima','qin'];
-    const remap=i=>Number.isInteger(i)?bosses.findIndex(b=>b.skill===oldBosses[i]):-1;
-    const next={...s,ver:VERSION,slots:[...s.slots,null],ground:Array(FIELD).fill(''),field:'官渡',tactic:16,
-      bossId:remap(s.bossId),mobs:s.mobs.map(m=>({...m,boss:m?.k==='将'?remap(m.boss):m?.boss,
-        snare:0,ropeSlow:0,mark:0,fireLeft:0,fireRate:0}))};
+    if(s?.ver===VERSION)return validate(s)?s:null;
+    if(![4,5].includes(s?.ver)||!['setup','fight','ended'].includes(s.phase)||
+      !Array.isArray(s.mobs)||s.mobs.length>512||!Array.isArray(s.slots)||
+      !Array.isArray(s.frozen)||s.frozen.length!==FIELD||
+      !s.frozen.every(v=>Number.isFinite(v)&&v>=0&&v<=4.5)||
+      !['time','bossAt','spawnIn','freeIn'].every(k=>Number.isFinite(s[k])&&s[k]>=0))return null;
+    const next={...s,ver:VERSION,hexes:s.frozen.map(left=>left?{skill:'sima',left}:null)};
+    if(s.ver===4){
+      if(s.slots.length!==STASH)return null;
+      const oldBosses=['lubu','dongzhuo','caocao','sima','qin'];
+      const remap=i=>Number.isInteger(i)?bosses.findIndex(b=>b.skill===oldBosses[i]):-1;
+      Object.assign(next,{slots:[...s.slots,null],ground:Array(FIELD).fill(''),field:'官渡',tactic:16,
+        bossId:remap(s.bossId),mobs:s.mobs.map(m=>({...m,boss:m?.k==='将'?remap(m.boss):m?.boss,
+          snare:0,ropeSlow:0,mark:0,fireLeft:0,fireRate:0}))});
+    }
+    if(!Number.isInteger(next.bossId)||!bosses[next.bossId])return null;
+    for(const key of ['bossAt','spawnIn','freeIn','frozen'])delete next[key];
+    C.resumeWaves(next);
+    if(next.phase==='prep')next.hexes.fill(null);
     if(!validate(next))return null;
-    const rng={v:s.seed};
-    return {...next,...C.generate(next,()=>stepRandom(rng,'v'))};
+    if(s.ver===4){
+      const rng={v:s.seed};
+      Object.assign(next,C.generate(next,()=>stepRandom(rng,'v')));
+    }
+    return next;
   }
 
   class Game extends C.Battle {
     constructor(seed=Date.now(),emit=()=>{},state=null,profile=null) {
       super();
-      this.s=validate(state)?state:fresh(seed,profile);
+      this.s=loadSave(state)||fresh(seed,profile);
       // 兼容上个版本的在途战局。只给缺少新字段的旧档补一次虎符。
       this.s.court??=C.newCourt();
       if(!this.s.war){this.s.war={};if(this.s.phase==='fight')this.s.trackedFrom=this.s.time;}
       if(profile&&!this.s.run)C.embark(this.s,profile,true);
       this.terms=C.termsFor(this.s);
+      this.wave=C.wavePlan(this.s);
+      // 游标从波内时间推导。恢复同一帧时不会把已出场的小队再发一次。
+      this.cursor=this.s.phase==='prep'?0:this.wave.events.filter(e=>e.at<=this.s.waveTime+1e-8).length;
       this.emit=emit;
       this.road=new Set(this.s.path);
       this.rebuild();
@@ -170,9 +185,11 @@
       return this.s.mobs.find(m=>m.hp>0&&m.prep>0&&m.cells.length);
     }
     bossDef(m){return bosses[m.boss];}
+    get canCast(){return this.s.phase==='fight'&&!this.s.tactic&&this.s.mobs.some(alive);}
     useTactic(){
       const cast=C.useTactic(this);
       if(cast&&this.pendingRefresh){this.pendingRefresh=false;this.refreshField();}
+      if(cast)this.checkClear();
       return cast;
     }
     get guardStart(){return this.terms.hold?Math.ceil((this.s.path.length-1)*.75):Infinity;}
@@ -187,7 +204,7 @@
     bossDelay(def){return def.cd*this.terms.bossRate;}
     get active(){return this.s.phase!=='ended';}
     get boss(){return this.s.mobs.find(m=>m.k==='将'&&alive(m));}
-    get risk(){return Math.max(0,this.s.bossAt-this.s.time);}
+    get remaining(){return this.wave.events.length-this.cursor+this.s.mobs.length;}
     get ready(){return this.towers.some(t=>!t.def.support&&!t.disabled&&t.coverage.length);}
     onLand(i){return Number.isInteger(i)&&i>=0&&i<FIELD&&!this.road.has(i)&&this.s.ground[i]!=='rock';}
     available(i){return Number.isInteger(i)&&i>=0&&i<SIZE&&(i>=FIELD||this.s.open[i]);}
@@ -203,7 +220,7 @@
       if(this.random()<C.shadowChance(picks))return SHADOW;
       if(this.random()>=.185)return C.drawSoldier(picks,()=>this.random());
       // 先抽中一张字牌才有机会偏向已出战的组合。不会补出第一个武将。
-      const phase=ramp(s.time,90,360);
+      const phase=ramp(s.wave,3,12);
       if(phase>0&&this.random()<.32*phase){
         const choices=[];
         for(const t of this.towers)if(t.hero&&!t.disabled){
@@ -224,7 +241,7 @@
       if(s.food<this.cost)return '桃子不足，击破敌军可获得补给';
       const price=this.cost;
       let tools=Number(s.slots[STASH]?.k===TOOL);
-      const cards=[],twoStar=.27*ramp(s.time,150,480);
+      const cards=[],twoStar=.27*ramp(s.wave,5,16);
       for(let i=0;i<PACK;i++) {
         const k=this.drawType(tools);
         if(k===TOOL)tools++;
@@ -251,7 +268,8 @@
       if(due)this.emit('perk',{key:'rebate',refund,trained});
       return '';
     }
-    probe(a,b) {
+    // 快捷操作和拖动共用判定。遍历候选格时无需逐格重建全盘武将。
+    checkMove(a,b) {
       const s=this.s,from=s.slots[a],to=s.slots[b];
       if(!this.active||!this.available(a)||!from||!Number.isInteger(b)||b<0||b>=SIZE||a===b)return {error:'请选择另一格'};
       if(from.stele)return {error:'古碑固定在此，可向碑上合星'};
@@ -267,13 +285,20 @@
       }
       if(!this.available(b))return {error:'先用铲子开格'};
       if(a<FIELD&&to?.k===TOOL)return {error:'铲子只能用来开地'};
-      const slots=s.slots.slice();
-      let type=to?'swap':'move';
       if(from.k===SHADOW&&to&&to.k!==SHADOW&&to.k!==TOOL){
         if(from.lv!==to.lv)return {error:'影只能复制同星牌'};
-        type='copy';slots[a]=token(to.k,from.id,from.lv);
-      }else if(mergeable(from,to)){
-        type='merge';slots[a]=null;slots[b]={...to,lv:to.lv+1};
+        return {type:'copy',a,b};
+      }
+      return {type:mergeable(from,to)?'merge':to?'swap':'move',a,b};
+    }
+    probe(a,b) {
+      const result=this.checkMove(a,b);
+      if(result.error||result.type==='dig')return result;
+      const {type}=result,s=this.s,slots=s.slots.slice(),from=slots[a],to=slots[b];
+      if(type==='copy'){
+        slots[a]=token(to.k,from.id,from.lv);
+      }else if(type==='merge'){
+        slots[a]=null;slots[b]={...to,lv:to.lv+1};
       }else{
         slots[a]=to;slots[b]=from;
       }
@@ -330,28 +355,142 @@
       if(group||newBonds.length||awakened.length)this.emit('formation',{newBonds,awakened,group});
       return r;
     }
+    threatened(i){
+      const boss=this.telegraph;
+      return !!boss&&boss.cells.includes(i)&&!this.s.slots[i]?.stele&&
+        C.atRisk(this.s.slots,this.bossDef(boss).skill,[i]).length>0;
+    }
+    // 自动闪避只走场上空格。等距时优先保住武将。
+    dodgeTarget(i){
+      const s=this.s,boss=this.telegraph;
+      if(!this.threatened(i))return -1;
+      const free=s.open.flatMap((open,j)=>open&&!s.slots[j]&&!s.hexes[j]&&!boss.cells.includes(j)?[j]:[]);
+      if(!free.length)return -1;
+      const distance=j=>dist2(point(i),point(j)),min=Math.min(...free.map(distance));
+      const options=free.filter(j=>distance(j)===min).map(j=>this.probe(i,j)).filter(r=>!r.error);
+      options.sort((a,b)=>a.lost.length-b.lost.length||b.formed.length-a.formed.length||a.b-b.b);
+      return options[0]?.b??-1;
+    }
+    // 无空阵位时仍可手选换位或撤回兵营。影的复制留在原格，不能拿来闪避。
+    escapeTargets(i){
+      if(!this.threatened(i))return [];
+      const {slots,hexes}=this.s,locked=this.telegraph.cells;
+      const choices=[];
+      for(let j=0;j<SIZE;j++){
+        if(locked.includes(j)||hexes[j])continue;
+        const {type}=this.checkMove(i,j);
+        // 红圈牌可以明确点兵营同星牌撤离合星，但快捷条不能擅自把主力收回。
+        if(type==='move'||type==='swap'||type==='merge'&&j>=FIELD)choices.push(j);
+      }
+      // 优先空格，再选未成将的低星牌。已留的牌只允许手动换出。
+      const score=j=>j===STASH?100:!slots[j]?0:slots[j].lv+(this.byCell[j]?.length||0)*8;
+      return choices.sort((a,b)=>score(a)-score(b)||a-b);
+    }
+    digTargets(i){
+      if(this.s.slots[i]?.k!==TOOL)return [];
+      const {ground,path}=this.s,choices=[];
+      for(let j=0;j<FIELD;j++){
+        const dig=this.checkMove(i,j);
+        if(dig.type!=='dig')continue;
+        // 先取补给，其次是特殊地形。同类选择能覆盖更多道路的阵位。
+        const near=path.filter(k=>dist2(point(j),point(k))<=2).length;
+        const value=ground[j]==='chest'?3:ground[j]?2:dig.built?1:0;
+        choices.push({j,score:value*10+near});
+      }
+      return choices.sort((a,b)=>b.score-a.score||a.j-b.j).map(c=>c.j);
+    }
+    // 只为能独立攻击的兵牌推荐空阵位。字牌和辅助兵交给玩家布阵，避免泄露未发现的组合。
+    deployTarget(i){
+      const {slots,open,hexes}=this.s,def=soldiers[slots[i]?.k];
+      if(i<FIELD||!def||def.support||!this.active)return -1;
+      const locked=this.telegraph?.cells;
+      let best=-1,score=0;
+      for(let j=0;j<FIELD;j++){
+        if(!open[j]||slots[j]||hexes[j]||locked?.includes(j))continue;
+        const t=this.probe(i,j).after.byCell[j][0];
+        const value=t.coverage.length*t.damage/t.cd;
+        if(value>score){best=j;score=value;}
+      }
+      return best;
+    }
+    mergeTargets(i,includeStele=false){
+      const s=this.s,u=s.slots[i];
+      if(!this.active||!u||(u.stele&&!includeStele)||u.lv>=MAX_STAR||u.k===TOOL)return [];
+      const locked=this.telegraph?.cells;
+      const rank=j=>j>=FIELD?(j===STASH?-2:-1):this.byCell[j].length*2+Number(!!s.slots[j].stele);
+      return s.slots.flatMap((v,j)=>j!==i&&mergeable(u,v)&&!s.hexes[j]&&!locked?.includes(j)?[j]:[])
+        .sort((a,b)=>rank(b)-rank(a)||a-b);
+    }
+    // 手选与预览共用方向。普通换位、复制和开地维持原方向。只有主动点兵营撤离
+    // 红圈时才允许场上牌合回兵营。两张场上牌优先保留古碑和连着更多武将的字。
+    cardAction(i,j){
+      const {slots}=this.s;
+      if(!mergeable(slots[i],slots[j]))return {from:i,to:j};
+      const keep=slots[i].stele||!slots[j].stele&&(
+        i>=FIELD?i===STASH&&j>=FIELD:
+        !this.threatened(i)&&(j>=FIELD||this.heroCount(i)>this.heroCount(j)));
+      return {from:keep?j:i,to:keep?i:j,type:'merge'};
+    }
+    heroCount(i){return this.byCell[i]?.filter(t=>t.hero).length||0;}
+    mergeActions(i){
+      const {hexes}=this.s,locked=this.telegraph?.cells;
+      if((hexes[i]||locked?.includes(i))&&!this.threatened(i))return [];
+      const actions=this.mergeTargets(i,true).map(j=>this.cardAction(i,j)).filter(({from,to})=>
+        !(i<FIELD&&to>=FIELD)&&!locked?.includes(to)&&this.checkMove(from,to).type==='merge');
+      // 兵营起手按目标排序。场上起手先消耗普通兵营牌，再用闲牌，尽量不拆将。
+      if(i<FIELD){
+        const cost=({from})=>from===STASH?2:from>=FIELD?0:1+this.heroCount(from)*2;
+        actions.sort((a,b)=>cost(a)-cost(b));
+      }
+      return actions;
+    }
     start() {
-      if(this.s.phase!=='setup'||!this.ready)return false;
-      this.s.phase='fight';this.spawn();this.emit('start',{});return true;
+      const s=this.s;
+      if(s.phase!=='prep'||!this.ready)return false;
+      s.phase='fight';
+      this.release();
+      this.emit('start',{wave:this.wave});
+      return true;
+    }
+    release(){
+      const {s,wave}=this;
+      while(this.cursor<wave.events.length&&wave.events[this.cursor].at<=s.waveTime+1e-8){
+        const e=wave.events[this.cursor++];
+        this.spawn(e.k==='将',e.k);
+      }
+    }
+    disperseGuards(m){
+      const {s,wave,cursor}=this;
+      if(s.carry||wave.boss!==this.bossDef(m)||cursor===wave.events.length||
+        !wave.events.slice(0,cursor).some(e=>e.k==='将'))return;
+      s.dispersedAt=s.waveTime;
+      this.wave=C.wavePlan(s);
+    }
+    checkClear(){
+      const {s,wave}=this;
+      if(s.phase!=='fight'||!s.life||this.remaining)return;
+      s.food+=wave.reward;
+      s.hexes.fill(null);
+      if(s.court.line!==null){s.court.line=null;this.emit('guardEnd',{count:s.court.routed});}
+      const duration=s.waveTime;
+      C.prepareWave(s,s.wave+1);
+      this.wave=C.wavePlan(s);this.cursor=0;
+      this.rebuild();
+      this.emit('waveClear',{wave,duration,reward:wave.reward,next:this.wave});
     }
     spawn(boss=false,forced=null,atDist=0) {
-      const s=this.s,t=s.time,roll=this.traffic();
-      const k=forced||(boss?'将':t>83&&roll<.09?'医':t>33&&roll<.28?'盾':t>15&&roll<.5?'疾':'卒');
+      const s=this.s,k=boss?'将':forced||'卒';
       const def=foes[k],idx=boss?s.bossId:-1,leader=bosses[idx];
-      const growth=growthAt(t,boss);
-      const hp=Math.round(growth*def.hp*(leader?.hp??1));
-      const speed=def.speed*(leader?.speed??1)*(1+.36*(1-Math.exp(-t/315)))*(s.path.length/39)**.41;
+      const hp=Math.round(C.waveScale(s.wave,boss)*def.hp*(leader?.hp??1));
+      const pace=(s.wave-1)*32;
+      const speed=def.speed*(leader?.speed??1)*(1+.36*(1-Math.exp(-pace/315)))*(s.path.length/39)**.41;
       const d=Math.max(0,Math.min(s.path.length-1.5,atDist));
-      const m={k,id:++s.nextId,boss:idx,d,hp,max:hp,speed,armor:leader?.armor??def.armor,tenacity:def.tenacity+(1-def.tenacity)*.4*veteran(t),
+      // 极端长局只增加后段控制抗性，前 46 波逐帧保持旧规则，避免医兵和击退在高波形成无尽控制循环。
+      const m={k,id:++s.nextId,boss:idx,d,hp,max:hp,speed,armor:leader?.armor??def.armor,tenacity:def.tenacity+(1-def.tenacity)*.4*C.veteran(s.wave)+(1-def.tenacity)*.25*ramp(s.wave,46,60),
         slow:0,stun:0,shield:k==='盾'?Math.round(hp*.2):0,armorBreak:0,haste:0,rage:0,aura:'',
         burn:0,burnDps:0,fireLeft:0,fireRate:0,weaken:0,mark:0,snare:0,ropeSlow:0,pulse:k==='医'?4:5,bossCd:boss?this.bossDelay(leader)*.64:0,prep:0,cells:[],...pathAt(s.path,d)};
       s.mobs.push(m);
-      if(boss){
-        s.bossAt=t+56+Math.floor(this.traffic()*13);
-        s.bossId=(idx+1+Math.floor(this.traffic()*(bosses.length-1)))%bosses.length;
-        this.emit('boss',{mob:m});
-      }
-      if(!forced)s.spawnIn=(.6+1.18*Math.exp(-t/260))*(.82+.36*this.traffic())*(boss?1.45:1);
+      if(boss)this.emit('boss',{mob:m});
       return m;
     }
     windUp(boss,def) {
@@ -448,18 +587,15 @@
     tick(dt=STEP) {
       const s=this.s;
       if(s.phase!=='fight')return;
-      // 只统计实际参与战斗的阵势，暂停时反复试摆不会计入战报。
+      // 只统计实际参与战斗的阵势，整备时反复试摆不会计入战报。
       if(this.checkLog){C.noteFormation(this);this.checkLog=false;}
       if(this.longest>1&&this.longest>(s.peakCamp||0))s.peakCamp=this.longest;
       if(this.awakeCount>(s.peakAwake||0))s.peakAwake=this.awakeCount;
-      s.time+=dt;s.tactic=Math.max(0,s.tactic-dt);
-      s.freeIn-=dt;if(s.freeIn<=0){s.food++;s.freeIn+=5;}
-      s.spawnIn-=dt;
-      if(s.time>=s.bossAt)this.spawn(true);
-      else if(s.spawnIn<=0)this.spawn();
-      for(let i=0;i<FIELD;i++)if(s.frozen[i]){
-        s.frozen[i]=Math.max(0,s.frozen[i]-dt);
-        if(!s.frozen[i])this.pendingRefresh=true;
+      s.time+=dt;s.waveTime+=dt;s.tactic=Math.max(0,s.tactic-dt);
+      this.release();
+      for(let i=0;i<FIELD;i++){
+        const h=s.hexes[i];
+        if(h&&(h.left-=dt)<=1e-8){s.hexes[i]=null;this.pendingRefresh=true;}
       }
       if(this.pendingRefresh){this.pendingRefresh=false;this.refreshField();}
       this.zones(dt);this.march(dt);
@@ -469,8 +605,9 @@
       if(this.pendingRefresh){this.pendingRefresh=false;this.refreshField();}
       C.defend(this,dt);
       if(!s.life){s.phase='ended';this.emit('lost',{});}
+      else this.checkClear();
     }
   }
-  Object.assign(C,{kind,levelCost,growthAt,token,mergeable,formation,validate,loadSave,fresh,Game});
+  Object.assign(C,{kind,levelCost,token,mergeable,formation,validate,loadSave,fresh,Game});
   if(common)module.exports=C;
 })(globalThis);

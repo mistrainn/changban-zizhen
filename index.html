@@ -4,14 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0a2e2c">
-  <meta name="application-version" content="1.7.0">
+  <meta name="application-version" content="1.8.3">
   <title>字镇山河 · 无尽拼字塔防</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='1' y='1' width='62' height='62' rx='9' fill='%23a83122' stroke='%23eac47a' stroke-width='2'/%3E%3Ctext x='32' y='48' font-size='45' fill='%23fff3d9' text-anchor='middle'%3E%E5%AD%97%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=1.7.0">
-  <link rel="stylesheet" href="hall.css?v=1.7.0">
-  <link rel="stylesheet" href="tutorial.css?v=1.7.0">
-  <link rel="stylesheet" href="tiles.css?v=1.7.0">
-  <link rel="stylesheet" href="mounts.css?v=1.7.0">
+  <link rel="stylesheet" href="style.css?v=1.8.3">
+  <link rel="stylesheet" href="hall.css?v=1.8.3">
+  <link rel="stylesheet" href="hud.css?v=1.8.3">
+  <link rel="stylesheet" href="tutorial.css?v=1.8.3">
+  <link rel="stylesheet" href="tiles.css?v=1.8.3">
+  <link rel="stylesheet" href="mounts.css?v=1.8.3">
 </head>
 <body>
   <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -43,7 +44,6 @@
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2.5-10-2v14c4-.5 7 0 10 2 3-2 6-2.5 10-2V4c-4-.5-7 0-10 2Zm0 1v12M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></symbol>
     <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
     <symbol id="i-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/></symbol>
-    <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4" d="M7.7 5v14M16.3 5v14"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
     <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2q2.5 0 5-3.5M14 9.5q2.5-3.5 4-3.5h3m-3-3 3 3-3 3"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M5 9a8 8 0 1 1 .6 7M5 4v6h6"/></symbol>
@@ -56,6 +56,9 @@
         <path d="M4 60 12 40 26 33 34 12 50 7 62 24 64 36 72 44 76 60Z" fill="#f7f0d6"/>
         <path d="M26 33 34 12 50 7 58 22 46 30 40 44Z" fill="#236b58" fill-opacity=".38" stroke="none"/>
         <path d="M12 40 26 33 40 44 34 60H4Z" fill="#1e5f74" fill-opacity=".3" stroke="none"/>
+        <path d="M50 7 62 24 64 36 72 44 76 60 34 60 40 44 46 30Z" fill="#35554e" stroke="none"/>
+        <path d="M50 7 51 22 46 30 40 44 34 60 22 60 33 45 28 34 37 29Z" fill="#92aa94" stroke="none"/>
+        <path d="M50 12 57 26 53 39 60 33M45 40 42 56 49 47M64 40 60 53 66 49" stroke="#b7c9a6" fill="none" stroke-width="1.6"/>
         <path d="M34 12 40 44 34 60M50 7 46 30 52 60M26 33 40 44 64 36M62 24 58 40 64 36" fill="none"/>
         <path d="M38 22 44 20M43 34 48 32M19 47 27 45M56 47 64 45" fill="none" stroke-width="2"/>
       </g>
@@ -117,20 +120,19 @@
       <div class="brand"><h1>字镇山河</h1><i id="modeTag">无尽</i></div>
       <nav>
         <button id="office" title="军府 · 备战与山河字谱" aria-label="军府，备战与山河字谱"><svg><use href="#i-hall"/></svg><b>军府</b></button>
-        <button id="swapmap" title="换图" aria-label="换图重开"><svg><use href="#i-shuffle"/></svg></button>
-        <button id="book" title="玩法" aria-label="玩法"><svg><use href="#i-book"/></svg></button>
         <button id="sound" title="音效" aria-label="音效"><svg><use href="#i-speaker"/></svg></button>
         <button id="menu" title="设置与存档" aria-label="设置与存档"><svg><use href="#i-settings"/></svg></button>
       </nav>
     </header>
     <section id="report" aria-label="军情">
       <div class="metrics">
-        <div><span id="stateTitle">坚守</span><b id="time">00:00</b></div>
+        <div><span id="stateTitle">整备</span><b id="waveNo">第 1 波</b></div>
         <div><span>击破</span><b id="kills">0</b></div>
-        <div><span>最佳</span><b id="record">00:00</b></div>
+        <div><span>最佳</span><b id="record">0 波</b></div>
       </div>
-      <button id="alarm" aria-label="查看敌将">
-        <svg><use href="#i-flag"/></svg><b id="leader"></b><span id="trait"></span><span id="order"></span><b id="eta"></b><i></i>
+      <button id="alarm" aria-label="查看本波军情">
+        <svg><use href="#i-flag"/></svg><b id="leader"></b><span id="trait"></span><span id="troops"></span><b id="eta"></b><span id="order"></span>
+        <i class="alarm-life" aria-hidden="true"></i><i class="alarm-cast" aria-hidden="true"></i>
       </button>
     </section>
     <section id="coach" aria-label="新手布阵" hidden>
@@ -152,12 +154,18 @@
         <canvas id="aim" aria-hidden="true"></canvas>
         <div id="land" aria-label="战场阵位"></div>
         <button id="capital" aria-label="国君与虎符">
-          <svg class="palace" viewBox="0 0 100 100" aria-hidden="true">
+          <svg class="palace" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true">
             <path d="M11 40H89V90L82 96H18L11 90Z" fill="#184e46" stroke="#583d20" stroke-width="4"/>
             <path d="M12 39V88H88V39M15 49V73M85 49V73" stroke="#e6b960" stroke-width="2" opacity=".65"/>
             <path d="M2 27Q23 31 36 15H64Q77 31 98 27L86 43H14Z" fill="#16372f" stroke="#5b3418" stroke-width="3"/>
             <path d="M5 29Q23 36 39 16M95 29Q77 36 61 16M9 35Q33 43 39 24M91 35Q67 43 61 24M11 40H89" stroke="#f4ca69" stroke-width="3"/>
             <path d="M32 10H68L65 14H35Z" fill="#b78543" stroke="#5e4126" stroke-width="3"/>
+            <g stroke="#342c25" stroke-width="1.7" stroke-linejoin="round">
+              <path fill="#495750" d="M7 75H93V96H7Z"/>
+              <path fill="#a2a188" d="M5 83V72H16V77H25V72H36V77H45V72H56V77H65V72H76V77H85V72H95V83Z"/>
+              <path fill="#797a65" d="M2 99V94H7V89H93V94H98V99Z"/>
+              <path stroke="#efda9e" d="M7 90H92M3 95H97"/>
+            </g>
             <g class="crest" stroke-linejoin="round">
               <path d="M50 1 69 8V23Q67 34 50 41 33 34 31 23V8Z" fill="#92351d" stroke="#ffdc83" stroke-width="3.5"/>
               <path d="M36 8 44 13 50 10 56 13 64 8 62 26 55 32 45 32 38 26Z" fill="#ffe598" stroke="none"/>
@@ -169,12 +177,25 @@
         <svg id="threads" viewBox="0 0 1000 900" aria-hidden="true"></svg>
         <div id="links" aria-hidden="true"></div>
         <canvas id="battle" aria-hidden="true"></canvas>
+        <div id="waveBanner" role="status" hidden></div>
         <div id="reticle" aria-hidden="true" hidden></div>
       </div>
+      <div class="tray-lip" aria-hidden="true"></div>
     </section>
     <section id="lineup" aria-label="布阵">
       <button id="roster" aria-label="查看当前阵势"><svg><use href="#i-camp"/></svg><span id="stat"></span><svg><use href="#i-next"/></svg></button>
-      <button id="tactic"><svg><use id="tacticIcon" href="#i-fan"/></svg><span id="fieldName"></span><b id="tacticState"></b><i></i></button>
+      <button id="tactic">
+        <i aria-hidden="true"></i><span class="totem"><svg><use id="tacticIcon" href="#i-fan"/></svg></span>
+        <span id="fieldName"></span><b id="tacticState"></b><span id="tacticClock"></span>
+      </button>
+      <button id="march" hidden>
+        <b id="squadHint"></b>
+      </button>
+      <div id="quick" role="group" aria-label="选牌操作" hidden>
+        <button id="quickGo"><b id="quickVerb"></b><svg aria-hidden="true"><use href="#i-next"/></svg><span id="quickPlace"></span></button>
+        <button id="quickSave">存留牌</button>
+        <button id="quickInfo">详情</button>
+      </div>
       <button id="undo" disabled><svg><use href="#i-back"/></svg>撤销</button>
     </section>
     <section id="barracks" aria-label="征兵">
@@ -182,12 +203,15 @@
       <div id="bench"></div>
       <div class="actions">
         <button id="recruit" class="btn gold"><span>换五张</span><small><svg><use href="#i-peach"/></svg><b id="cost"></b></small><i></i></button>
-        <button id="primary" class="btn red"><svg><use href="#i-play"/></svg><span>开战</span></button>
+        <button id="primary" class="btn red">
+          <i aria-hidden="true"></i>
+          <svg><use id="commandIcon" href="#i-play"/></svg><span id="command">开战</span><small id="commandHint"></small>
+        </button>
       </div>
       <div id="speed" role="group" aria-label="战斗倍速">
-        <span>倍速</span>
+        <span id="tempo">倍速</span>
         <button data-rate="1">1×</button><button data-rate="2">2×</button>
-        <button data-rate="3">3×</button><button data-rate="5">5×</button>
+        <button data-rate="3">3×</button>
       </div>
     </section>
   </main>
@@ -199,26 +223,29 @@
     <section id="sheet" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"></section>
   </div>
   <noscript>请启用 JavaScript 后打开游戏。</noscript>
-  <script src="src/field.js?v=1.7.0"></script>
-  <script src="src/units.js?v=1.7.0"></script>
-  <script src="src/camps.js?v=1.7.0"></script>
-  <script src="src/court.js?v=1.7.0"></script>
-  <script src="src/war.js?v=1.7.0"></script>
-  <script src="src/progress.js?v=1.7.0"></script>
-  <script src="src/expedition.js?v=1.7.0"></script>
-  <script src="src/generals.js?v=1.7.0"></script>
-  <script src="src/battle.js?v=1.7.0"></script>
-  <script src="src/rules.js?v=1.7.0"></script>
-  <script src="src/archive.js?v=1.7.0"></script>
-  <script src="src/landscape.js?v=1.7.0"></script>
-  <script src="src/pieces.js?v=1.7.0"></script>
-  <script src="src/ink.js?v=1.7.0"></script>
-  <script src="src/render.js?v=1.7.0"></script>
-  <script src="src/sound.js?v=1.7.0"></script>
-  <script src="src/emblems.js?v=1.7.0"></script>
-  <script src="src/hall.js?v=1.7.0"></script>
-  <script src="src/tutorial.js?v=1.7.0"></script>
-  <script src="src/coach.js?v=1.7.0"></script>
-  <script src="src/play.js?v=1.7.0"></script>
+  <script src="src/field.js?v=1.8.3"></script>
+  <script src="src/units.js?v=1.8.3"></script>
+  <script src="src/camps.js?v=1.8.3"></script>
+  <script src="src/waves.js?v=1.8.3"></script>
+  <script src="src/court.js?v=1.8.3"></script>
+  <script src="src/war.js?v=1.8.3"></script>
+  <script src="src/progress.js?v=1.8.3"></script>
+  <script src="src/expedition.js?v=1.8.3"></script>
+  <script src="src/generals.js?v=1.8.3"></script>
+  <script src="src/battle.js?v=1.8.3"></script>
+  <script src="src/rules.js?v=1.8.3"></script>
+  <script src="src/archive.js?v=1.8.3"></script>
+  <script src="src/plaque.js?v=1.8.3"></script>
+  <script src="src/landscape.js?v=1.8.3"></script>
+  <script src="src/pieces.js?v=1.8.3"></script>
+  <script src="src/ink.js?v=1.8.3"></script>
+  <script src="src/render.js?v=1.8.3"></script>
+  <script src="src/sound.js?v=1.8.3"></script>
+  <script src="src/emblems.js?v=1.8.3"></script>
+  <script src="src/hall.js?v=1.8.3"></script>
+  <script src="src/tutorial.js?v=1.8.3"></script>
+  <script src="src/coach.js?v=1.8.3"></script>
+  <script src="src/wave-hud.js?v=1.8.3"></script>
+  <script src="src/play.js?v=1.8.3"></script>
 </body>
 </html>

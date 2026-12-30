@@ -1,9 +1,9 @@
 /* demo-art.css · 案头宣纸沙盘 · 金石笔墨（离线美术演示页专用）
-   全部规则以 .demo- / body.demo 开头，不覆盖正式 style.css；手机优先，桌面居中。 */
+   全部规则以 .demo- / body.demo 开头，不覆盖正式 style.css。 */
 
 body.demo {
   margin: 0;
-  min-height: 100vh;
+  min-height: 100dvh;
   color: #f7f0d6;
   font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", serif;
   line-height: 1.5;
@@ -19,34 +19,72 @@ body.demo {
   display: flex;
   flex-direction: column;
   gap: 0.875rem;
-  width: min(100%, 64rem);
+  width: min(100%, 34rem);
   margin: 0 auto;
-  padding: 1rem 0.875rem 2rem;
+  padding: max(1rem, env(safe-area-inset-top)) max(.875rem, env(safe-area-inset-right))
+           max(2rem, env(safe-area-inset-bottom)) max(.875rem, env(safe-area-inset-left));
 }
 .demo-title { margin: 0; text-align: center; font-size: 1.375rem; letter-spacing: 0.3em; text-indent: 0.3em; }
 .demo-title::after { content: ""; display: block; width: 4rem; height: 2px; margin: 0.625rem auto 0; background: linear-gradient(90deg, transparent, #d49a38, transparent); }
 
-/* 宣纸舞台：10:9 自适应，画布 960×864 居中 */
+/* 宣纸舞台：10:9 自适应，画布 960×864 居中；外框承接微微后倾与立体厚木前壁 */
+.demo-frame {
+  --tilt: 14deg;
+  --depth: 1480px;
+  position: relative;
+  box-sizing: border-box;
+  width: calc(100% - 1.5rem);
+  max-width: max(17.5rem, calc((100dvh - 13rem) * 10 / 9));
+  margin: 0.45rem auto 1.35rem;
+  padding: 0.5rem;
+  border-radius: 0.35rem;
+  border: 1px solid #86562c;
+  background: linear-gradient(135deg, #805225, #edc67c 8%, #bd8947 32%, #ffdc94 59%, #c29a5d 80%, #795126);
+  box-shadow: inset 0 0 0 1px #fff3bc, 0 0.25rem 0 #7c4920, 0 1.4rem 2.8rem rgba(0, 0, 0, 0.52);
+  transform: perspective(var(--depth)) rotateX(var(--tilt));
+  transform-origin: center center;
+  transform-style: preserve-3d;
+  animation: demo-settle 0.6s ease-out both;
+}
 .demo-stage {
   position: relative;
-  box-sizing: content-box;
-  width: calc(100% - 1.5rem);
-  max-width: max(17.5rem, calc((100vh - 12rem) * 10 / 9));
+  width: 100%;
   aspect-ratio: 10 / 9;
   container-type: inline-size;
-  margin: 0 auto;
-  overflow: hidden;
-  border: 0.5rem solid #d5c297;
-  border-radius: 0.25rem;
+  overflow: visible;
+  border-radius: 2px;
+  outline: 1px solid #94794c;
   background:
     repeating-linear-gradient(0deg, rgba(29, 40, 36, 0.03) 0 1px, transparent 1px 3px),
     repeating-linear-gradient(90deg, rgba(213, 194, 151, 0.2) 0 1px, transparent 1px 6px),
     #e8dbb8;
-  box-shadow:
-    inset 0 0 0 1px rgba(180, 51, 34, 0.35),
-    inset 0 0 2.5rem rgba(180, 51, 34, 0.08),
-    0 1.25rem 2.5rem rgba(0, 0, 0, 0.45);
-  animation: demo-settle 0.6s ease-out both;
+  box-shadow: inset 0 0 0 1px rgba(180, 51, 34, 0.25);
+}
+.demo-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(24, 52, 50, 0.09) 0%, transparent 24%, transparent 82%, rgba(255, 244, 210, 0.07) 100%);
+}
+.demo-frame .tray-lip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% - 1px);
+  height: 3.4rem;
+  transform-origin: top center;
+  transform: rotateX(-90deg);
+  pointer-events: none;
+  border-radius: 0 0 0.3rem 0.3rem;
+  background:
+    linear-gradient(90deg, #a8702d, #ffdf90 6%, #794d24 12%, transparent 12% 88%, #794d24 88%, #ffdf90 94%, #a8702d),
+    repeating-linear-gradient(90deg, rgba(255, 235, 180, 0.06) 0 2px, transparent 2px 14px),
+    linear-gradient(180deg, #d8aa5b 0%, #9e6c34 10%, #5e3819 36%, #3a210f 78%, #1e1107 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 242, 190, 0.55), inset 0 -3px 6px rgba(10, 6, 3, 0.65), 0 18px 34px rgba(0, 0, 0, 0.55);
+  border: 1px solid #4a2d14;
+  border-top: 0;
 }
 .demo-stage::before { /* 四角泥金包角 */
   content: "";
@@ -89,7 +127,6 @@ body.demo {
   background-color: rgba(247, 240, 214, 0.08);
   border: 1px solid rgba(212, 154, 56, 0.55);
   border-radius: 0.25rem;
-  cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 .demo-controls button[aria-pressed="true"],
@@ -100,10 +137,6 @@ body.demo {
   background-color: #b43322;
   border-color: #d49a38;
   box-shadow: inset 0 0 0 1px rgba(247, 240, 214, 0.35);
-}
-@media (hover: hover) {
-  .demo-controls button:hover,
-  .demo-controls select:hover { border-color: #f7f0d6; }
 }
 .demo-controls button:focus-visible,
 .demo-controls select:focus-visible { outline: 2px solid #f7f0d6; outline-offset: 2px; }
@@ -135,18 +168,11 @@ body.demo {
 .demo-pill { align-self: center; padding: 0.125rem 0.625rem; font-size: 0.75rem; letter-spacing: 0.12em; color: #f7f0d6; background: #1e5f74; border-radius: 999px; }
 
 @keyframes demo-settle {
-  from { opacity: 0; transform: translateY(0.375rem); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; translate: 0 0.375rem; }
+  to { opacity: 1; translate: 0 0; }
 }
 
-@media (min-width: 48rem) {
-  .demo-shell { gap: 1.125rem; padding: 2.5rem 2rem 3.5rem; }
-  .demo-title { font-size: 1.75rem; }
-  .demo-stage { border-width: 0.75rem; }
-  .demo-caption { font-size: 0.875rem; }
-  .demo-controls { justify-content: center; padding: 0.75rem; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .demo-stage { animation: none; }
+  .demo-frame, .demo-stage { animation: none; }
   .demo-controls button, .demo-controls select { transition: none; }
 }

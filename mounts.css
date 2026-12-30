@@ -1,78 +1,170 @@
-/* mounts.css — 案头宣纸沙盘 · 金石笔墨｜连营底座 / 高台 / 聚灵地 / 冲锋箭纹（纯美术，无绑定、零贴图）
-   色板：松烟墨#1d2824 熟宣#e8dbb8 古绢#d5c297 朱砂#b43322 石青#1e5f74 泥金#d49a38 花青#236b58 绛紫#6c3b7a 月白#f7f0d6
-   约定：1em=1格；.camp-base、.terrain-base.* 的尺寸与定位由业务侧给，本文件只管颜色与动效（伪元素依附其定位） */
-
-/* 1）连营底座：圆角连通深青墨玉 · 鎏金边 · 细金嵌线 · 低投影；长边各嵌两枚小金菱铆钉 */
-.camp-base{
-  border-radius:.32em;
-  background:
-    radial-gradient(130% 150% at 15% 0%,rgba(30,95,116,.6),transparent 60%),
-    radial-gradient(120% 130% at 90% 100%,rgba(35,107,88,.3),transparent 55%),
-    linear-gradient(165deg,#21454e,#1a353b 50%,#1d2824);
-  box-shadow:
-    inset 0 1px 0 rgba(247,240,214,.5),inset 0 -1px 0 rgba(29,40,36,.45),
-    inset 0 0 0 1px #d49a38,inset 0 0 0 2px rgba(29,40,36,.6),
-    inset 0 0 0 3px rgba(29,40,36,.3),inset 0 0 0 4px rgba(212,154,56,.65),
-    0 1px 1px rgba(29,40,36,.4),0 .1em .28em -.05em rgba(29,40,36,.4);
+/* 一格 = 1em = 96 个画布单位。格子本身固定，只有牌面和地标参与位移。 */
+#mounts .plaques{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(.052em .073em .052em #2919067a)}
+#land .slot{z-index:calc(10 + var(--row))}
+#land .slot:is(.picked,.target,.held,.pressing){z-index:30}
+.slot .piece{transition:translate .19s cubic-bezier(.2,.85,.35,1.4),scale .19s,filter .18s}
+#land .joined .piece{
+  position:absolute;inset:var(--in-t,8%) var(--in-r,8%) var(--in-b,8%) var(--in-l,8%);margin:0;
+  translate:0 var(--lift);border:0;border-radius:var(--tl,7%) var(--tr,7%) var(--br,7%) var(--bl,7%);
+  filter:none;box-shadow:inset var(--mortise-x,0) 0 #ac8139,inset 0 var(--mortise-y,0) #ac8139;
 }
-.camp-base::after{content:"";position:absolute;left:50%;top:50%;width:0;height:0;transform:rotate(45deg);
-  box-shadow:
-    .658em -.05em 0 .024em rgba(212,154,56,.9),-.658em .05em 0 .024em rgba(212,154,56,.9),
-    -.05em .658em 0 .024em rgba(212,154,56,.9),.05em -.658em 0 .024em rgba(212,154,56,.9),
-    .658em -.05em 0 .04em rgba(29,40,36,.4),-.658em .05em 0 .04em rgba(29,40,36,.4),
-    -.05em .658em 0 .04em rgba(29,40,36,.4),.05em -.658em 0 .04em rgba(29,40,36,.4)}
-.camp-base.vertical::after{transform:rotate(-45deg)}
+#land .join-l{--in-l:0%;--tl:0;--bl:0;--mortise-x:max(1px,.017em)}
+#land .join-r{--in-r:0%;--tr:0;--br:0}
+#land .join-t{--in-t:0%;--tl:0;--tr:0;--mortise-y:max(1px,.017em)}
+#land .join-b{--in-b:0%;--bl:0;--br:0}
+#land .joined .piece:before{inset:0;border:none;outline:none;border-radius:inherit;box-shadow:none;
+  background:linear-gradient(145deg,#ffefc020,transparent 40%,#1d282426)}
+#land .joined .piece:where([data-lv="3"],[data-lv="4"])::before{
+  background:
+    linear-gradient(108deg,rgba(247,240,214,0) 40%,rgba(247,240,214,.28) 48%,rgba(212,154,56,.14) 51%,rgba(247,240,214,0) 56%) 100% 0 / 300% 100% no-repeat,
+    linear-gradient(145deg,#ffefc014,transparent 45%,#1d282422) 0 0 / 100% 100% no-repeat}
+#land .joined .piece:where([data-lv="7"])::before{
+  background:
+    linear-gradient(112deg,rgba(212,154,56,0) 36%,rgba(212,154,56,.26) 47%,rgba(247,240,214,.20) 50%,rgba(212,154,56,0) 60%) 100% 0 / 320% 100% no-repeat,
+    linear-gradient(74deg,rgba(247,240,214,0) 42%,rgba(247,240,214,.14) 50%,rgba(247,240,214,0) 58%) 0% 0 / 260% 100% no-repeat,
+    radial-gradient(90% 70% at 50% 20%,rgba(247,240,214,.12),rgba(247,240,214,0) 70%) 0 0 / 100% 100% no-repeat}
+#land .joined .piece:where([data-lv="1"],[data-lv="2"]){
+  background:linear-gradient(145deg,#fff5d9,transparent 55%,#a7652240),repeating-linear-gradient(92deg,#cdab6924 0 1px,transparent 1px .135em),#edd3a0}
+#land .joined .piece[data-lv="2"]{background-color:#e6c78e}
+#land .joined .piece:is([data-lv="1"],[data-lv="2"]) .letter{color:#462818}
+#land .slot .piece .rank{
+  z-index:2;right:-3%;bottom:-5%;left:auto;min-width:1.38em;gap:.03em;display:flex;align-items:center;
+  padding:.055em .17em .065em;border-radius:.23em;font:750 clamp(11px,.31em,21px)/1 var(--body,sans-serif);
+  font-variant-numeric:tabular-nums;color:#fffbea;background:#682a1a;box-shadow:0 0 0 1px #eecc87;text-shadow:0 1px #40201d;
+}
+#land .slot .piece.basic .rank{background:#173d34}
+#land .slot .piece.word:not(.awake) .rank{background:#65431e}
+#land .slot .piece.shadow .rank{background:#463568}
+#land .piece .rank svg{width:.75em;height:.75em;color:#ffda87}
+#land .slot.stele .piece .rank{background:#144d49}
+#land .slot.divine .piece .rank{background:#603054}
+#land .slot.join-b .rank{right:13%;bottom:3%}
+#land .slot.join-r .rank{right:3%}
+#land .slot .piece .letter{font-size:.556em;padding-bottom:.33em}
+#land .slot.join-b .piece .letter{padding-bottom:.4em}
+#land .slot[data-hex] .piece .letter{font-size:.48em;padding-bottom:.09em}
+#land .slot[data-hex] .rank{bottom:-8%}
+#land .slot[data-hex] .rank svg{display:none}
+#land .slot.mergeable:not(.target){z-index:22}
 
-/* 2）高台：四边抬高的青石台阶与投影（墨线勾边、外阶受光、内阶压暗、牌下留一线阴） */
+#land .joined.glint .piece{animation:glint .36s ease-out}
+#land .joined.welding .piece{animation:weld .43s ease-out}
+@keyframes glint{25%{filter:brightness(1.45) drop-shadow(0 0 .09em #ffe48a)}}
+@keyframes weld{
+  0%{translate:var(--pull-x) calc(var(--lift) + var(--pull-y));scale:.93}
+  27%{translate:0 var(--lift);filter:brightness(1.32)}
+  58%{translate:0 calc(var(--lift) + .055em);filter:brightness(1.12)}
+  79%{translate:0 calc(var(--lift) - .025em)}
+}
+/* 朱砂腰印。槽与印分开定位，每个将有自己的冷却进度。 */
+.bond{position:absolute;pointer-events:none;--rim:#ffd587}
+.bond:before{content:attr(data-king);display:grid;place-items:center;position:absolute;z-index:1;translate:-50% -50%;
+  width:1.23em;height:1.26em;border-radius:15%;font:600 max(8px,.194em)/1 var(--brush,Zhen,serif);
+  background:linear-gradient(145deg,#c94b2e,#8e2218);color:#fff3d0;box-shadow:0 0 0 .09em var(--rim),.04em .15em .18em #321507ab}
+.bond:not(.vertical){margin-top:-.37em}
+.bond.vertical{margin-left:.37em}
+/* 伪元素使用字印的字号，横印让开交点处的竖印。 */
+.bond.corner:before{left:1.08em}
+.bond i{display:block;position:absolute;top:-.09em;left:calc(-1 * var(--start,.77em));width:calc(var(--start,.77em) + var(--end,.77em));
+  height:max(1.5px,.037em);background:linear-gradient(90deg,#ce8b2c,#fff5b2 var(--fill,0%),#251a13 var(--fill,0%));border-radius:1em;box-shadow:0 0 0 .012em #664926}
+.bond.vertical i{top:calc(-1 * var(--start,.77em));left:.06em;width:max(1.5px,.037em);height:calc(var(--start,.77em) + var(--end,.77em));
+  background:linear-gradient(#ce8b2c,#fff5b2 var(--fill,0%),#251a13 var(--fill,0%))}
+.bond.ascended:before{background:linear-gradient(145deg,#9f2e43,#592348)}
+.bond.ready i{box-shadow:0 0 .06em #ffc65f}
+.bond.tied:before{outline:1px solid #ffe6b0;outline-offset:-.12em}
+.bond[data-ink]{--rim:#fff4b4}
+.bond[data-ink="朱砂"]{--rim:#ed7537}
+.bond.sealed{filter:grayscale(.9);opacity:.64}
+.bond.stamping:before{animation:sealPress .36s .08s both}
+
+/* 立面、台阶和地标以左上方为受光面，配合沙盘微微后倾拉出高低错落。 */
+#land .slot.opened:not(:has(.terrain-base)) .pad{
+  inset:3% 6% 11%;box-shadow:inset .018em .024em #fff9e9,inset -.025em -.04em .05em #95663130,
+    0 .04em #b29465,0 .075em #786348,.055em .115em .07em #37251463}
+.terrain-base{position:absolute;inset:0;pointer-events:none}
 .terrain-base.high{
-  border-radius:.06em;
-  background:
-    radial-gradient(90% 70% at 25% 15%,rgba(247,240,214,.2),transparent 60%),
-    radial-gradient(80% 90% at 85% 90%,rgba(29,40,36,.28),transparent 60%),
-    linear-gradient(160deg,#7a9aa1,#557780 48%,#35525b);
-  box-shadow:
-    inset 0 0 0 1px rgba(29,40,36,.62),
-    inset 0 1px 0 rgba(247,240,214,.55),inset 1px 0 0 rgba(247,240,214,.3),
-    inset 0 -1px 0 rgba(29,40,36,.32),inset -1px 0 0 rgba(29,40,36,.22),
-    inset 0 0 0 .035em rgba(247,240,214,.18),inset 0 0 0 .05em rgba(29,40,36,.35),
-    inset 0 0 .1em .06em rgba(29,40,36,.4),
-    0 .05em .1em rgba(29,40,36,.45),0 .2em .4em -.12em rgba(29,40,36,.35);
+  inset:-.19em .025em .22em;border-radius:.07em;
+  background:radial-gradient(circle at 50% 48%,transparent 28%,#2f4c4a33 29% 31%,transparent 32%),
+    linear-gradient(150deg,#d8e0c9,#7e9b97 58%,#4b6d72);
+  box-shadow:inset 0 1px 0 rgba(255,250,226,.72),inset 0 0 0 .022em #274145,inset 0 0 0 .052em #cad6be,
+    0 .055em #47666a,0 .088em #8ba49b,0 .175em #2f464b,0 .22em #1d2e31,.15em .30em .11em #1a160f8f}
+.terrain-base.high:before{content:'';position:absolute;inset:auto 13% -.22em;height:.22em;
+  background:repeating-linear-gradient(180deg,#d8dfc6 0 .018em,#78918b .018em .044em,#2e423e .044em .073em);
+  clip-path:polygon(12% 0,88% 0,100% 100%,0 100%);filter:drop-shadow(.04em .04em .02em rgba(24,18,10,.45))}
+.terrain-base.high:after{content:'';position:absolute;left:.02em;top:0;width:.12em;height:.12em;border-radius:18%;
+  background:#e7e7c5;box-shadow:0 .055em #354c54,.79em 0 #b7c8b0,.79em .055em #354c54,0 .79em #ccd6bc,0 .855em #354c54,.79em .79em #9cb2a6,.79em .855em #354c54}
+#land .slot.opened[data-ground=high]:not(.joined) .piece{--lift:-.165em;translate:0 var(--lift);inset:6% 10% 15%;
+  box-shadow:inset 0 0 0 .03em #d5ba7a,0 .065em #57462c,.075em .14em .07em #1623217d}
+#land .slot.opened[data-ground=focus]:not(.joined) .piece{inset:6% 9% 13%}
+#land .slot[data-ground=high] .pad{translate:0 -.17em}
+#land .slot.top-row[data-ground=high]:not(.joined) :is(.terrain-base,.pad){margin-top:.16em}
+#land .slot.top-row[data-ground=high]:not(.joined) .piece{--lift:0em;inset:3% 10% 21%}
+#land .slot.top-row.stele:not(.joined) .piece{top:0}
+#land .slot.top-row[data-ground=rock] .landmark svg{top:-8%;height:110%}
+.terrain-base.focus{inset:0 1% 1%;clip-path:polygon(24% 0,76% 0,100% 22%,100% 78%,76% 100%,24% 100%,0 78%,0 22%);
+  background:linear-gradient(90deg,#8bb7a2,#37645f 24% 76%,#1b4144)}
+.terrain-base.focus:before{content:'';position:absolute;inset:0 0 8%;clip-path:inherit;
+  background:radial-gradient(circle,#e0f6c9 0 8%,transparent 9% 22%,#336c5b 23% 24%,transparent 25% 35%,#45726a 36% 38%,transparent 39% 58%,#e7d99d 59% 61%,#35665d 62%),
+    repeating-conic-gradient(#639897 0 4deg,#bed4b8 5deg 37deg,#518480 38deg 45deg)}
+.terrain-base.focus:after{content:'';position:absolute;inset:2% 5% 10%;border-radius:50%;animation:mount-spin 25s linear infinite;
+  background:repeating-conic-gradient(#ecf8cc 0 6deg,transparent 7deg 13deg,#f9edb476 14deg 20deg,transparent 21deg 45deg);
+  mask:radial-gradient(circle,transparent 48%,black 49% 65%,transparent 66%)}
+#land .opened[data-ground=focus]:not(.frozen,.mergeable,.escape):after{content:'';position:absolute;inset:-12% 5% 22%;pointer-events:none;
+  background:radial-gradient(ellipse at 10% 65%,#bcffe4a1,transparent 13%),radial-gradient(ellipse at 88% 35%,#e4ffcdba,transparent 12%);animation:vapor 3.8s infinite}
+@keyframes vapor{0%,100%{opacity:0}20%,60%{opacity:.8}90%{translate:0 -.25em;opacity:0}}
+/* 连匾上只露出承托它的基座正面。 */
+#land .joined .terrain-base{clip-path:inset(108% 0 -.23em)}
+#land .joined .terrain-base.focus{clip-path:polygon(8% 91%,92% 91%,76% 100%,24% 100%)}
+#land .joined.join-b .terrain-base{display:none}
+#land .joined.join-b[data-ground=high] .piece:before{
+  background:linear-gradient(#b2c7b2 0 18%,#52797a 18% 34%,#ccdcc3 34% 52%,#52797a 52% 68%,#c3d5bb 68% 86%,#426267 86%) .03em calc(100% - .04em)/.18em .11em no-repeat;
 }
-
-/* 3）聚灵地：石青勾边 + 四朵莲瓣灵纹环（缓转，掠过四角与四边）+ 呼吸灵光 */
-.terrain-base.focus{
-  overflow:hidden;border-radius:.08em;
-  background:radial-gradient(circle at 50% 50%,rgba(30,95,116,.1),rgba(30,95,116,.3));
-  box-shadow:inset 0 0 0 1px rgba(30,95,116,.9),inset 0 0 0 .04em rgba(30,95,116,.22),
-    inset 0 0 0 calc(.04em + 1px) rgba(247,240,214,.6),0 0 .28em rgba(30,95,116,.3);
+#land .slot[data-ground=rock]{background:none}
+#land .slot[data-ground=rock] .landmark svg{top:-26%;width:112%;height:130%;transform-origin:center 86%;transform:perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.45));filter:drop-shadow(.095em .145em .042em #2e281f8c)}
+#land .slot.stele:not(.joined) .piece{inset:-14% 13% 14% 9%;transform-origin:center 90%;transform:perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.38));filter:drop-shadow(.048em .02em #354e4d) drop-shadow(.09em .14em .055em #261d1678)}
+#land .stele:not(.joined):before{content:'';position:absolute;inset:78% 4% 9%;border-radius:10%;
+  background:linear-gradient(#b0baa5,#7a8d83 46%,#485550 47%);box-shadow:0 .048em #233635,.055em .087em .035em #241b1475}
+#capital .palace{inset:-17% 0 auto;height:117%;transform-origin:center 90%;transform:perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.42));filter:drop-shadow(.07em .11em .044em #221b16b0)}
+#capital.top-row .palace{inset:-4% 0 auto;height:104%}
+#land .slot.opened:is(.picked,.pressing):not(.held,.locked) .piece,#bench .slot:is(.picked,.pressing):not(.held) .piece,#ghost .piece{
+  translate:0 calc(var(--lift,0em) - .14em);scale:1.06;box-shadow:0 0 0 .028em #ffe69c,0 0 0 .052em #9d341e;
+  filter:drop-shadow(.105em .18em .102em #28190fa3)}
+body.quiet .slot .piece{transition:none}
+body.quiet #land .slot:is(.welding,.glint) .piece,body.quiet #land .opened[data-ground=focus]:not(.frozen,.mergeable,.escape):after,body.quiet .bond.stamping:before{animation:none}
+@media(prefers-reduced-motion:reduce){
+  .slot .piece{transition:none}
+  #land .slot:is(.welding,.glint) .piece,#land .opened[data-ground=focus]:not(.frozen,.mergeable,.escape):after,.bond.stamping:before{animation:none}
 }
-.terrain-base.focus::before{
-  content:"";position:absolute;inset:-.24em;border-radius:50%;animation:mount-spin 26s linear infinite;
-  background:
-    radial-gradient(circle,transparent .45em,rgba(30,95,116,.6) .455em .47em,transparent .475em),
-    repeating-conic-gradient(from 39deg,rgba(30,95,116,.8) 0 12deg,transparent 12deg 13deg,rgba(35,107,88,.6) 13deg 21deg,transparent 21deg 81deg,rgba(35,107,88,.6) 81deg 89deg,transparent 89deg 90deg);
-  -webkit-mask:radial-gradient(circle,transparent .41em,#000 .44em .66em,transparent .74em);
-  mask:radial-gradient(circle,transparent .41em,#000 .44em .66em,transparent .74em);
-}
-.terrain-base.focus::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 .45em .02em rgba(30,95,116,.45);animation:mount-breathe 3.6s ease-in-out infinite}
-
-/* 4）冲锋：右上双箭纹，火金流光（只改颜色与动效，不动定位与尺寸） */
-.slot.rushing .rise,.slot.rushing .rise svg{color:#d49a38}
-.slot.rushing .rise svg{
-  filter:drop-shadow(0 0 .05em rgba(212,154,56,.9)) drop-shadow(0 0 .22em rgba(180,51,34,.6));
-  animation:mount-rush 1.2s ease-in-out infinite;
-}
-
+/* 金焰贴近左下边缘，给右上角的临时干扰和右下角的星签留出空间。 */
+.piece .rise{display:none;position:absolute;bottom:-3%;left:-4%;width:.27em;height:.4em;
+  filter:drop-shadow(0 0 .025em #964111) drop-shadow(0 0 .048em #f9be42);transform-origin:left bottom}
+.slot.rushing .rise{display:block;animation:mount-rush 1.35s ease-in-out infinite}
+.rise:before,.rise:after{content:'';position:absolute;inset:0;clip-path:polygon(40% 100%,4% 81%,0 30%,34% 59%,51% 1%,60% 52%,100% 25%,88% 80%,66% 100%);
+  background:linear-gradient(#fff6bf 12%,#ffd663 64%,#d76b1e)}
+.rise:after{inset:48% 21% 4%;background:#fff6c2}
 @keyframes mount-spin{to{transform:rotate(360deg)}}
 @keyframes mount-breathe{50%{opacity:.3}}
-@keyframes mount-rush{
-  0%,100%{color:#b43322;opacity:.86;scale:1;filter:drop-shadow(0 0 .04em #d49a38) drop-shadow(0 0 .14em rgba(180,51,34,.6))}
-  45%{color:#d49a38;opacity:1;scale:1.06;filter:drop-shadow(0 0 .07em #f7f0d6) drop-shadow(0 0 .3em rgba(212,154,56,.8))}
-}
+@keyframes mount-rush{50%{scale:1 1.14;opacity:.82}}
 
 /* 低特效与系统减动效：一律静止，只留静态配色 */
-body.quiet .terrain-base.focus::before,body.quiet .terrain-base.focus::after,body.quiet .slot.rushing .rise svg{animation:none}
-body.quiet .slot.rushing .rise svg{filter:none}
+body.quiet .terrain-base.focus::before,body.quiet .terrain-base.focus::after,body.quiet .slot.rushing .rise{animation:none}
 @media (prefers-reduced-motion:reduce){
-  .terrain-base.focus::before,.terrain-base.focus::after,.slot.rushing .rise svg{animation:none}
+  .terrain-base.focus::before,.terrain-base.focus::after,.slot.rushing .rise{animation:none}
+}
+
+/* 棋盘宽度随可用高度变化。小格保留星数与古碑标记，省去星形和待字。 */
+@container battlefield (max-width:335px){
+  #land .slot .piece .rank{min-width:.96em;padding:.02em .11em .04em;bottom:-7%;right:-5%;border-radius:.2em}
+  #land .slot .piece .rank svg{display:none}
+  #land .slot:not(.stele) .piece .rank:before{content:none}
+  #land .slot .piece .letter{font-size:.59em;padding-bottom:.22em;translate:-.11em -.04em}
+  #land .slot.join-b .rank{right:13%;bottom:2%}
+  #land .slot.join-r .rank{right:3%}
+  #land .slot.stele .piece .rank{min-width:1.72em;right:-2%}
+  #land .slot.stele .piece .letter{font-size:.55em;padding-bottom:.54em;translate:0 -.04em}
+  #land .slot[data-hex] .piece .letter{font-size:.49em;padding:0;translate:-.15em .025em}
+  #land .slot[data-hex=howl] .piece .letter{translate:0 -.03em}
+  .hex{inset:-.79em 0 0}
+  .hex small{bottom:-.16em}
+  .slot.rushing .rise{width:.23em;height:.29em}
 }

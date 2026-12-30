@@ -73,7 +73,7 @@
       if(action==='kill'&&p.m.k==='将')action='victory';
       if(action==='skill'&&p.t.awake)action='special';
       const t=this.ctx.currentTime;
-      // 按真实时间限流。五倍速下也保留预警的独立发声窗口。
+      // 按真实时间限流。高倍速下也保留预警的独立发声窗口。
       if(t<this.hushUntil&&['attack','skill','kill','special','critical'].includes(action))return;
       if(t-(this.last[action]??-1)<(quietTime[action]??.06))return;
       this.last[action]=t;
@@ -117,7 +117,9 @@
           this.drum(.13);this.chime(p.awakened.length?967:638,.13);
           if(p.awakened.length)this.noiseHit(380,3840,.23,.43);
           break;
-        case 'boss':case 'start':this.drum(.24);this.drum(.145,.18);break;
+        case 'start':this.drum(.16);break;
+        case 'waveClear':this.chime(784,.14);this.chime(1175,.09,.105);break;
+        case 'boss':this.drum(.24);this.drum(.145,.18);break;
         case 'victory':this.drum(.14);this.chime(535,.135);break;
         case 'tactic':this.drum(.22);this.noiseHit(230,2300,.205,.43);break;
         case 'leak':case 'lost':this.tone(243,51,.18,.45,'triangle');this.noiseHit(2340,175,.19,.27);break;

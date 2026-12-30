@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const COLS=10, ROWS=9, FIELD=COLS*ROWS, PACK=5, STASH=FIELD+PACK, BENCH=PACK+1, SIZE=FIELD+BENCH;
-  const STEP=1/60, VERSION=5, LIFE=5, TOOL='铲', SHADOW='影', MAX_STAR=7;
+  const STEP=1/60, VERSION=6, LIFE=5, TOOL='铲', SHADOW='影', MAX_STAR=7;
   const dirs=[[-1,0],[1,0],[0,-1],[0,1]];
   const row=i=>Math.floor(i/COLS), col=i=>i%COLS, cell=(x,y)=>y*COLS+x;
   const inside=(x,y)=>x>=0&&x<COLS&&y>=0&&y<ROWS;

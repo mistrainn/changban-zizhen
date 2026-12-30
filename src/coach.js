@@ -10,7 +10,7 @@
   const entry=`<button class="learn-entry" data-do="lessons">${symbol('book')}<b>新手教程</b><span>布阵与军府</span>${symbol('next')}</button>`;
   const intro=`${rule}
     <p class="intro-goal">敌军正向阿斗进军。在弯道旁布兵，把相邻的字拼成名将，守住城门。</p>
-    <p class="small">跟着亮框点选或拖动，战后再学怎么用军功。</p>
+    <p class="small">首波点「开战」，之后破波领桃，自动迎敌。选牌时倒计时会等你。</p>
     <div class="dialog-actions"><button class="btn" data-do="skip-intro">跳过教程</button>
     <button class="btn green" data-focus data-do="deploy">开始布阵${symbol('next')}</button></div>
     <div class="footlinks"><button data-do="old-player">已有存档？前往导入</button></div>`;
@@ -34,7 +34,7 @@
       pair+arrow+symbol('knot'),
       symbol('stone')+arrow+tile('敌')
     ];
-    return t.done?symbol('check')+' 布阵完成':scenes[t.index];
+    return scenes[t.index];
   }
   function ring(el,active,pad=3){
     const r=el.getBoundingClientRect(),x=r.left-pad,y=r.top-pad,w=r.width+pad*2,h=r.height+pad*2;
@@ -77,21 +77,19 @@
       observer.observe(document.body);
       for(const id of ['app','board','bench','coach'])observer.observe($(id));
     }
-    render(t,{selected,paused,practice,speed,dragging,mobs}){
+    render(t,{selected,practice,speed,dragging}){
       const chosen=!!t&&selected===t.from;
-      const key=t?[t.index,t.button,t.done,chosen,paused,practice,speed,dragging].join(','):'';
+      const key=t?[t.index,t.button,chosen,practice,speed,dragging].join(','):'';
       if(key===this.key)return;
       clearTimeout(this.timer);
-      this.key=key;this.step=t;this.chosen=chosen;this.paused=paused;this.speed=speed;
+      this.key=key;this.step=t;this.chosen=chosen;this.speed=speed;
       $('app').classList.toggle('coaching',!!t);
       $('coach').hidden=!t;
       $('coachMarks').toggleAttribute('hidden',!t);
       if(!t){$('coachMarks').replaceChildren();return;}
-      const waiting=t.button==='speed',review=t.done&&practice;
+      const waiting=t.button==='speed';
       const action=t.card?(dragging?'拖到'+t.aim+'松手':chosen?'再点'+t.aim:'先点兵营里的「'+t.card+'」'):
-        waiting&&paused?'点「继续」，等待战法就绪':waiting&&speed>1?'已加速至 '+speed+'×，看白起出招':
-        t.button==='tactic'?'点「落石」，击溃场上 '+mobs+' 人':review?'点「继续」，看演练战报':t.action;
-      const why=review?'接下来推演至守城结束，用这场演练的军功学习备战。':t.why;
+        waiting&&speed>1?'已加速至 '+speed+'×，看白起出招':t.action;
       this.action=action;
       $('coachExit').textContent=practice?'退出演练':'跳过引导';
       $('coachStep').textContent=(practice?'演练':'首战')+' '+(t.index+1)+'/9';
@@ -99,7 +97,7 @@
       $('coachAction').classList.remove('correcting');
       $('coachAction').textContent=action;
       $('coachExample').innerHTML=illustration(t);
-      $('coachReason').textContent=why;
+      $('coachReason').textContent=t.why;
       $('coachMeter').style.transform='scaleX('+(t.index+1)/9+')';
       $('coach').dataset.step=String(t.index+1);
       this.point();
@@ -110,10 +108,10 @@
       if(t.card){
         const from=cell(t.from),to=cell(t.to);
         marks=arc(from,to)+ring(from,!this.chosen,0)+ring(to,this.chosen,t.to===C.STASH?0:1);
-      }else if(t.button==='speed'&&!this.paused&&this.speed>1){
+      }else if(t.button==='speed'&&this.speed>1){
         marks='';
       }else{
-        const el=t.button==='speed'?(this.paused?$('primary'):document.querySelector('[data-rate="3"]')):$(t.button);
+        const el=t.button==='speed'?document.querySelector('[data-rate="3"]'):$(t.button);
         marks=ring(el,true,2);
       }
       $('coachMarks').innerHTML=marks;
@@ -140,7 +138,7 @@
       rulers:upgrade+'2、4 级加补给，3、5 级解锁专长。',
       fields:'花军功解锁战场就能自选战法，升阶缩短冷却。路线依旧随机。',
       picks:cards.length?'已钦点「'+cards.join('、')+'」，权重 ×'+C.weight+'，抽中会亮印。':'首个位置免费。试着钦点「李」，下局更容易抽到它。',
-      trials:'累计军功解锁天命，花掉也算。叠加挑战能提高战绩军功，坚守 3 分钟可获印记。',
+      trials:'累计军功解锁天命，花掉也算。叠加挑战能提高战绩军功，破 '+C.markWaves+' 波或坚持 3 分钟可获印记。',
       home:practice?'演练即将结束。正式备战时可以切到纯净无尽，单独记录原始规则下的成绩。':'下局按此编成出战。纯净无尽关闭局外加成，另记成绩，照常赚军功。'
     };
     const text=p.plan.pure&&tab!=='home'&&tab!=='book'?'纯净无尽不使用这些加成。点「切回养成」可继续配置。':explanation[tab];

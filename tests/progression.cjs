@@ -12,13 +12,14 @@ function buy(p,key,id,level=1){
   while(p[key][id]<level)assert.equal(C.purchase(p,key,id),'');
   assert.equal(C.equip(p,key==='fields'?'field':'ruler',id),'');
 }
-function grid(seed=77,p=C.newProfile(),emit=()=>{}){
+function grid(seed=77,p=C.newProfile(),emit=()=>{},wave=1){
   const s=C.fresh(seed,p);
+  for(let n=2;n<=wave;n++)C.prepareWave(s,n);
   s.path=[0,1,2,3,4,5,6,7,8,9,19,29,39,49,59,69,79,89,88,87,86,85,84,83,82,81,80];
   s.open=Array.from({length:FIELD},(_,i)=>!s.path.includes(i));
   s.slots=Array(SIZE).fill(null);
   s.ground.fill('');
-  s.phase='fight';s.bossAt=s.spawnIn=999;
+  s.phase='fight';
   assert.ok(C.validate(s));
   return new Game(1,emit,s);
 }
@@ -43,13 +44,51 @@ function strip(x){
   return s;
 }
 module.exports=test=>{
+  test('军府只提醒可解锁的新内容，同页同价只报一次，新增价位和别页不受影响',()=>{
+    const p=funded(40),s=C.fresh(81,p);
+    const hints=()=>C.pendingUnlocks(p,s).map(u=>u.key);
+    assert.deepEqual(hints(),[]);
+    p.merit=p.earned=90;
+    assert.deepEqual(hints(),['rulers/90',...C.fields.map(()=>'fields/55')]);
+    assert.equal(C.viewUnlocks(p,s,'fields'),true);
+    assert.deepEqual(p.viewedUnlocks,['fields/55']);
+    assert.equal(C.viewUnlocks(p,s,'fields'),false);
+    assert.deepEqual(hints(),['rulers/90']);
+    assert.equal(C.viewUnlocks(p,s,'rulers'),true);
+    assert.equal(C.purchase(p,'fields',C.fields[0]),'');
+    p.merit+=55;p.earned+=55;
+    assert.deepEqual(hints(),[]);
+    p.merit+=70;p.earned+=70;
+    assert.deepEqual(hints(),['rulers/130','rulers/150','picks/160']);
+    assert.ok(C.validProfile(p));
+    assert.deepEqual(unpack(JSON.parse(encode(p,s))).profile.viewedUnlocks,p.viewedUnlocks);
+    for(const values of [['fields/55','fields/55'],['unknown'],null]){
+      assert.equal(C.validProfile({...p,viewedUnlocks:values}),false);
+    }
+  });
+  test('战斗、纯净和仅可升阶时不报解锁，结算仍可查看新内容',()=>{
+    const p=funded(),s=C.fresh(82,p);
+    s.phase='fight';
+    assert.deepEqual(C.pendingUnlocks(p,s),[]);
+    assert.equal(C.viewUnlocks(p,s,'rulers'),false);
+    s.phase='ended';
+    assert.ok(C.pendingUnlocks(p,s).length>0);
+    p.plan.pure=true;
+    assert.deepEqual(C.pendingUnlocks(p,s),[]);
+    p.plan.pure=false;
+    for(const k of C.lords)if(!p.rulers[k])assert.equal(C.purchase(p,'rulers',k),'');
+    for(const k of C.fields)assert.equal(C.purchase(p,'fields',k),'');
+    assert.equal(C.purchase(p,'slots',''),'');
+    assert.ok(C.validProfile(p));
+    assert.deepEqual(C.pendingUnlocks(p,s),[]);
+  });
   test('字谱只采集实战，预览、暂停时撤牌、封冻与同名复数不会多记出战',()=>{
     const p=C.newProfile(),g=grid(),s=g.s;
     row(g,'赵云');row(g,'赵云',21);
     g.probe(11,31);assert.deepEqual(s.run.log,C.emptyLog());
-    g.put(11,31);s.frozen[21]=2;g.rebuild();
+    g.put(11,31);s.hexes[21]={skill:'sima',left:2};g.rebuild();
     g.tick();assert.deepEqual(s.run.log,C.emptyLog());
-    s.frozen.fill(0);g.put(31,11);g.tick();
+    s.hexes.fill(null);g.put(31,11);g.tick();
     g.put(11,31);g.tick();g.put(31,11);g.tick();
     assert.deepEqual(s.run.log.heroes,{赵云:0});
     assert.equal(C.settle(p,s),null);
@@ -156,21 +195,37 @@ module.exports=test=>{
     assert.equal(g.terms.crit.points,0);assert.equal(new Game(88,()=>{},null,p).terms.crit.points,4);
   });
 
+  test('战场升级前两级回本更快，后段仍保留长期投入',()=>{
+    const p=funded();
+    assert.deepEqual([0,1,2,3,4].map(level=>{
+      const q=C.clone(p);q.fields.官渡=level;
+      return C.priceFor(q,'fields','官渡');
+    }),[55,30,70,130,210]);
+  });
+
   test('国君、战场与钦点位的消费守恒，未解锁、军功不足和满级都不扣款',()=>{
     const p=funded(54),orig=clone(p);
     assert.ok(C.equip(p,'field','虎牢关'));assert.ok(C.equip(p,'ruler','wei'));
     assert.equal(C.purchase(p,'fields','虎牢关'),'还差 1 军功');
     assert.deepEqual(p,orig);
     const full=funded();
+    let spent=0;
     for(const [key,ids] of [['rulers',C.lords],['fields',C.fields]]){
       for(const id of ids){
-        buy(full,key,id,5);
+        while(full[key][id]<5){
+          const price=C.priceFor(full,key,id);
+          assert.equal(C.purchase(full,key,id),'');
+          spent+=price;
+        }
+        assert.equal(C.equip(full,key==='fields'?'field':'ruler',id),'');
         const balance=full.merit;
         assert.ok(C.purchase(full,key,id));assert.equal(full.merit,balance);
       }
     }
-    assert.equal(C.purchase(full,'slots',''),'');assert.ok(C.purchase(full,'slots',''));
-    assert.equal(full.earned-full.merit,5*(60+120+210+330)+90+130+150+180+3*(55+40+80+150+240)+160);
+    const slotPrice=C.priceFor(full,'slots','');
+    assert.equal(C.purchase(full,'slots',''),'');spent+=slotPrice;
+    assert.ok(C.purchase(full,'slots',''));
+    assert.equal(full.earned-full.merit,spent);
     assert.ok(C.validProfile(full));
     assert.equal(C.equip(full,'trials','rock'),'');
     assert.ok(C.validProfile(full));
@@ -284,12 +339,12 @@ module.exports=test=>{
     for(const id of ['frail','exile'])C.equip(p,'trials',id);
     assert.equal(C.difficulty(p.plan.trials),145);
     for(const [seed,seconds] of [[11,179],[12,180],[13,199]]){
-      const g=grid(seed,p),s=g.s;
+      const g=grid(seed,p,undefined,5),s=g.s;
       assert.equal(s.life,3);s.time=seconds;
       g.spawn(true).d=s.path.length-1;g.tick();
       assert.equal(s.phase,'ended');assert.equal(s.court.used,false);assert.equal(s.court.routed,0);
       const bill=C.settle(p,s);
-      assert.equal(bill.total,Math.floor(Math.floor(seconds/10)*1.45));
+      assert.equal(bill.total,Math.floor(12*1.45));
       assert.equal(bill.unlocked.length,seconds===180?2:0);
       assert.equal(C.hasMark(p,'exile'),seconds>=180);
       assert.equal(C.hasMark(p,'frail'),seconds>=180);
@@ -298,38 +353,38 @@ module.exports=test=>{
     }
   });
 
-  test('两分钟新手有基础军功，天命加成只算战绩，刷新或导回战前存档无法再次领赏',()=>{
+  test('按破波结算基础军功，天命只加成战绩，刷新或导回战前存档无法再次领赏',()=>{
     const p=funded(C.trialUnlock);C.equip(p,'trials','rock');
-    const g=grid(882,p);row(g,'杜牧');row(g,'张角',31);g.tick();
+    const g=grid(882,p,undefined,5);row(g,'杜牧');row(g,'张角',31);g.tick();
     const s=g.s;s.time=120;
     const same=clone(s);finish(g);
     const bill=C.settle(p,s);
-    assert.equal(bill.parts.time,12);assert.equal(bill.first,8+8+12);
+    assert.equal(bill.parts.waves,12);assert.equal(bill.first,8+8+12);
     assert.equal(bill.bonus,1);assert.equal(bill.total,41);
     assert.equal(p.merit,C.trialUnlock+41);
     const copy=clone(p);
     assert.equal(C.settle(p,s),null);assert.equal(C.settle(p,same,true),null);
     assert.deepEqual(p,copy);
-    const early=grid(661,p);
+    const early=grid(661,p,undefined,2);
     early.s.time=59;assert.equal(C.settle(p,early.s,true),null);
-    early.s.time=60;assert.equal(C.settle(p,early.s,true).total,6);
-    const short=grid(83,p);short.s.time=46;finish(short);
-    assert.equal(C.settle(p,short.s).total,4);
+    early.s.time=60;assert.equal(C.settle(p,early.s,true).total,3);
+    const short=grid(83,p,undefined,3);short.s.time=46;finish(short);
+    assert.equal(C.settle(p,short.s).total,6);
     assert.ok(C.validProfile(p));
   });
   test('天命分四档开放，消费不倒扣累计进度，未达标的词条不能装备，跨档才通知',()=>{
     for(const [i,id] of C.stages.entries()){
       const cost=450*(i+1);
       assert.equal(C.trials[id].unlock,cost);
-      const p=funded(cost-1);
+      const p=funded(cost-3);
       buy(p,'fields','官渡');
       assert.ok(C.equip(p,'trials',id));assert.deepEqual(p.plan.trials,[]);
       const invalid=clone(p);invalid.plan.trials=[id];assert.equal(C.validProfile(invalid),false);
-      const a=grid(100+i,p);a.s.time=10;finish(a);
+      const a=grid(100+i,p,undefined,2);a.s.time=30;finish(a);
       assert.deepEqual(C.settle(p,a.s).opened,[id]);
       assert.equal(p.earned,cost);assert.equal(p.merit,cost-55);
       assert.equal(C.equip(p,'trials',id),'');assert.ok(C.validProfile(p));
-      const b=grid(400+i,p);b.s.time=20;finish(b);
+      const b=grid(400+i,p,undefined,2);b.s.time=30;finish(b);
       assert.deepEqual(C.settle(p,b.s).opened,[]);
     }
   });
@@ -364,6 +419,7 @@ module.exports=test=>{
       a.start();b.start();
       let i=0;
       while(a.active&&i<60*900){
+        if(a.s.phase==='prep'){assert.ok(a.start());assert.ok(b.start());}
         if(i%60===0){
           assert.equal(a.recruit(),b.recruit());assert.equal(a.useTactic(),b.useTactic());
           assert.deepEqual(strip(b.s),a.s);

@@ -3,11 +3,10 @@
   'use strict';
   const common=typeof module!=='undefined'&&module.exports;
   const C=common?{...require('./field.js'),...require('./units.js'),...require('./camps.js'),
-    ...require('./progress.js'),...require('./war.js'),...require('./generals.js')}:root.Changban;
+    ...require('./progress.js'),...require('./war.js'),...require('./waves.js'),...require('./generals.js')}:root.Changban;
   const {point,dist2,pathAt,stepRandom,tally,feat,foes,bosses}=C;
   const alive=m=>m.hp>0;
   const inside=(a,b,r)=>dist2(a,b)<=r*r;
-  const veteran=time=>Math.min(1,Math.max(0,(time-720)/600));
   const falling=(c,k,dt)=>{if(c[k])c[k]=Math.max(0,c[k]-dt);};
   class Battle{
     displace(m,amount,resist=1){
@@ -114,16 +113,20 @@
     damageByLife(m,amount,owner='战法'){
       if(!alive(m))return false;
       // 战法在持久战中逐渐衰减。名将的破敌与天罚按各自固定比例扣除。
-      if(owner==='战法')amount*=(m.aura==='ward'?.7:1)*(1-.5*veteran(this.s.time));
+      if(owner==='战法')amount*=(m.aura==='ward'?.7:1)*(1-.5*C.veteran(this.s.wave));
       return this.applyDamage(m,amount,null,1,owner);
     }
     applyDamage(m,amount,t=null,bonus=1,owner='',crit=false,execute=false){
       if(!alive(m))return false;
       const s=this.s,isBoss=m.k==='将',before=m.hp+m.shield,hadShield=m.shield>0;
       const key=t?.k||owner||'战法',row=tally(s,key);
-      const absorbed=Math.min(m.shield,amount);
-      m.shield-=absorbed;
-      m.hp=Math.max(0,m.hp-(amount-absorbed));
+      // 先比较总耐久。带小数护盾时先加再减会让足额伤害留下极小的正生命。
+      if(amount>=before){m.hp=m.shield=0;}
+      else{
+        const absorbed=Math.min(m.shield,amount);
+        m.shield-=absorbed;
+        m.hp=Math.max(0,m.hp-(amount-absorbed));
+      }
       if(t?.k==='白起'&&t.awake&&m.hp/m.max<=(isBoss?.2:.4)){
         execute=execute||m.hp>0;
         m.hp=0;m.shield=0;
@@ -154,6 +157,7 @@
       const recover=isBoss&&s.life<this.terms.life;
       if(isBoss){
         s.defeated++;
+        this.disperseGuards(m);
         if(recover){s.life++;if(this.terms.escort)this.pendingRefresh=true;}
         if(this.terms.cut)s.tactic=Math.max(0,s.tactic-this.terms.cut);
       }
@@ -177,7 +181,9 @@
       if(!extra)c.wait=t.cd;
       c.strikes++;
       if(t.hero){C.heroStrike(this,t,list);return;}
-      const first=(d.style==='charge'&&list.find(m=>m.k==='疾'))||list[0];
+      // 同一帧里骑兵可能已将原本的先头敌军击退，弓兵始终瞄准此刻离城最近者。
+      const first=d.style==='execute'?list.reduce((a,b)=>a.d>=b.d?a:b):
+        (d.style==='charge'&&list.find(m=>m.k==='疾'))||list[0];
       const line=(n,r)=>[first,...s.mobs.filter(m=>m!==first&&alive(m)&&Math.abs(m.d-first.d)<r)].slice(0,n);
       let targets=[first],mult=1;
       if(d.style==='whirl')targets=s.mobs.filter(m=>alive(m)&&inside(first,m,c.strikes%3?1.15:1.6));
@@ -202,7 +208,7 @@
       if(t.disabled||!t.hero)return;
       if(t.k==='韩信'){
         if(!this.mineSpace(t))return;
-      }else if(!list.length&&!(t.k==='杜甫'&&this.s.frozen.some(Boolean)))return;
+      }else if(!list.length&&!(t.k==='杜甫'&&this.s.hexes.some(C.isFrost)))return;
       C.cast(this,t,list);
     }
     addZone(z){
@@ -311,7 +317,7 @@
               if(scope.length)break;
             }
           }
-          if(scope.length||t.k==='韩信'||t.k==='杜甫'&&s.frozen.some(Boolean))this.castSkill(t,scope);
+          if(scope.length||t.k==='韩信'||t.k==='杜甫'&&s.hexes.some(C.isFrost))this.castSkill(t,scope);
         }
         if(!c.wait)this.attack(t,cast?this.targets(t):list);
       }

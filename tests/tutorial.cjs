@@ -88,15 +88,15 @@ module.exports=test=>{
   });
   test('教学战法保留真实冷却和击破，跨存档不会多放一次，真实收兵只结算一次',()=>{
     const {game,profile}=fresh();
-    while(game.s.phase==='setup')perform(game);
+    while(game.s.phase==='prep')perform(game);
     assert.equal(T.task(game.s).button,'speed');
     assert.ok(!T.accepts(T.task(game.s),'tactic'));
     assert.equal(game.useTactic(),false);
     while(game.active&&game.s.time<20&&T.task(game.s).button==='speed')game.tick();
     const {state}=read(encode(profile,game.s,'board'),true);
     const copy=new C.Game(1,()=>{},state,profile);
-    assert.equal(T.task(state).button,'tactic');
-    assert.ok(!T.accepts(T.task(state),'primary'));
+    assert.equal(T.task(state).button,'primary');
+    assert.ok(T.accepts(T.task(state),'primary'));
     assert.equal(state.tactic,0);
     assert.ok(state.run.log.heroes.白起>0);
     assert.ok(state.mobs.length>1&&state.mobs.length<=7);
@@ -104,10 +104,10 @@ module.exports=test=>{
     assert.ok(copy.useTactic());
     assert.equal(state.kills,expected);
     assert.equal(state.tactic,C.battlefields.虎牢关.cd);
-    assert.ok(T.task(read(encode(profile,state,'board'),true).state).done);
+    assert.equal(T.task(read(encode(profile,state,'board'),true).state),null);
     assert.equal(copy.useTactic(),false);
     assert.equal(C.settle(profile,state,true),null);
-    while(copy.active&&state.time<C.retireAt)copy.tick();
+    while(copy.active&&state.time<C.retireAt){if(state.phase==='prep')assert.ok(copy.start());copy.tick();}
     const receipt=C.settle(profile,state,true);
     assert.ok(receipt.total>0);
     assert.deepEqual(receipt.finds.bonds,['诗剑双绝']);

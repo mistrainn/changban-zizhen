@@ -26,6 +26,7 @@
     board(game){
       const {s}=game,gate=$('capital');
       const target=C.point(s.path.at(-1));
+      gate.classList.toggle('top-row',target.y===.5);
       gate.style.left=(target.x-.5)*100/C.COLS+'%';
       gate.style.top=(target.y-.5)*100/C.ROWS+'%';
       $('sovereign').textContent=game.ruler.name;
@@ -37,7 +38,7 @@
         const piece=node.querySelector('.piece');
         if(!piece)continue;
         if(ts.length){
-          if(!piece.querySelector('.rise'))piece.insertAdjacentHTML('beforeend','<i class="rise">'+icon('power')+'</i>');
+          if(!piece.querySelector('.rise'))piece.insertAdjacentHTML('beforeend','<i class="rise" aria-hidden="true"></i>');
           this.units.push({i,node,ts,rapid:false});
         }
       }
