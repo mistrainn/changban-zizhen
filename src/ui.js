@@ -21,10 +21,23 @@ const blink = (node, cls) => {
 const placeName = (i) =>
   i < FIELD ? row(i) + 1 + '行' + (col(i) + 1) + '列' : i === STASH ? '留牌位' : '兵营 ' + (i - FIELD + 1);
 
+// 名将牌匾只依赖职责色系。新增英雄只需把技能风格放进一个可复用的轴，不增加独立贴图。
+const HERO_ROLE = {
+  martial: ['spear', 'smash', 'hammer', 'roar', 'reap', 'sweep', 'quake', 'pursuit', 'breach'],
+  cavalry: ['dash', 'charge', 'raid', 'rush', 'hunt', 'ambush', 'crescent'],
+  ranged: ['arrow', 'pierce', 'rain', 'volley', 'fire', 'spring'],
+  stratagem: ['net', 'guide', 'arc', 'thunder', 'order', 'pillar'],
+  elegant: ['poem'],
+};
+const heroRole = (style) => Object.keys(HERO_ROLE).find((role) => HERO_ROLE[role].includes(style)) || '';
+
 function face(u, ts = []) {
   const k = u.k,
     tool = k === TOOL,
-    d = soldiers[k];
+    d = soldiers[k],
+    hero = ts.find((t) => t.hero),
+    style = hero?.def?.style || '',
+    role = hero ? heroRole(style) || 'elegant' : '';
   const cls = tool
     ? 'tool'
     : k === SHADOW
@@ -39,7 +52,7 @@ function face(u, ts = []) {
     { 弓: 'inkbow', 刀: 'blade', 枪: 'lance', 骑: 'steed', 谋: 'fan', 索: 'camp', 铲: 'shovel', 影: 'knot' }[
       k
     ] || 'scroll';
-  return `<span class="piece ${cls}" ${tool ? '' : 'data-lv="' + u.lv + '"'} ${d ? 'style="--paint:' + d.color + '"' : ''}>${icon(art, 'watermark')}<span class="letter">${k}</span><span class="rank">${rank}</span></span>`;
+  return `<span class="piece ${cls}${role ? ' hero-' + role : ''}" ${hero ? 'data-hero="' + hero.k + '" ' : ''}${tool ? '' : 'data-lv="' + u.lv + '"'} ${d ? 'style="--paint:' + d.color + '"' : ''}>${icon(art, 'watermark')}<span class="letter">${k}</span><span class="rank">${rank}</span></span>`;
 }
 
 export { $, icon, set, strTime, button, blink, placeName, face };

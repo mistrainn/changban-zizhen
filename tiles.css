@@ -7,7 +7,7 @@
    - 不改字号与排版：.letter / .rank / .watermark 只给颜色与阴影。
    - 不在 .piece 本体写 animation / transform / filter / border / outline，
      动效一律挂在 ::before 上，方便你自由绑定 paperPress / sealPress。
-   - 不用 ::after。::before 沿用现有“内框”，只重着色与加光。
+   - 材质沿用 ::before 作为内框。职责色徽单独使用 ::after，避免增加额外节点。
    - 降权：材质 = .piece:where([data-lv="N"]) → (0,1,0)；
      子元素 = .piece[data-lv="N"] :where(.x) → (0,2,0)。
      因此 .slot.picked .piece、.word.awake .rank、.piece.word .letter、
@@ -465,3 +465,36 @@ body.quiet .piece:where([data-lv="3"])::before,
 body.quiet .piece:where([data-lv="4"])::before,
 body.quiet .piece:where([data-lv="7"])::before,
 body.quiet .piece.shadow::before{ animation:none !important; }
+
+/* 名将色系矩阵：按职责复用五套牌匾气质，新增名将只需归入一类。 */
+#land .piece[class*="hero-"]::after{content:'';position:absolute;right:7%;top:7%;width:.19em;height:.19em;border-radius:20% 60% 20% 60%;background:var(--hero-mark);box-shadow:0 0 0 .035em rgba(247,240,214,.5);rotate:18deg}
+#land .piece[class*="hero-"] .watermark{opacity:.25;color:var(--hero-mark)}
+#land .piece.hero-martial{--hero-mark:#c45a38}
+#land .piece.hero-cavalry{--hero-mark:#8ab4c4}
+#land .piece.hero-ranged{--hero-mark:#d6a34b}
+#land .piece.hero-stratagem{--hero-mark:#78aa86}
+#land .piece.hero-elegant{--hero-mark:#b58bc5}
+#land .piece.hero-martial:where([data-lv="3"],[data-lv="4"],[data-lv="5"],[data-lv="6"],[data-lv="7"]){
+  --tk-rim:#b34b31;--tk-lip:#5f231d;
+  background-image:linear-gradient(145deg,rgba(234,153,93,.28),transparent 38%,rgba(18,12,13,.3)),linear-gradient(160deg,#61302d,#351a20 56%,#201115)}
+#land .piece.hero-cavalry:where([data-lv="3"],[data-lv="4"],[data-lv="5"],[data-lv="6"],[data-lv="7"]){
+  --tk-rim:#7eaabd;--tk-lip:#243d4a;
+  background-image:linear-gradient(145deg,rgba(196,229,225,.3),transparent 40%,rgba(13,25,31,.3)),linear-gradient(160deg,#355c68,#203b45 54%,#15232c)}
+#land .piece.hero-ranged:where([data-lv="3"],[data-lv="4"],[data-lv="5"],[data-lv="6"],[data-lv="7"]){
+  --tk-rim:#d0a14b;--tk-lip:#5b3a1c;
+  background-image:linear-gradient(145deg,rgba(247,222,149,.3),transparent 39%,rgba(34,22,13,.3)),linear-gradient(160deg,#665332,#3c3022 55%,#231b17)}
+#land .piece.hero-stratagem:where([data-lv="3"],[data-lv="4"],[data-lv="5"],[data-lv="6"],[data-lv="7"]){
+  --tk-rim:#75a184;--tk-lip:#1d3c35;
+  background-image:linear-gradient(145deg,rgba(189,226,175,.3),transparent 40%,rgba(10,27,24,.3)),linear-gradient(160deg,#3e6753,#23463c 55%,#142d29)}
+#land .piece.hero-elegant:where([data-lv="3"],[data-lv="4"],[data-lv="5"],[data-lv="6"],[data-lv="7"]){
+  --tk-rim:#aa83ba;--tk-lip:#3c2849;
+  background-image:linear-gradient(145deg,rgba(226,190,227,.3),transparent 40%,rgba(21,14,28,.3)),linear-gradient(160deg,#594467,#352943 55%,#211a2d)}
+
+/* 星级的成长落在器物暗纹上：同一个字会从素木短意象长成错金兵器。 */
+#land .piece.basic[data-lv="1"] .watermark,
+#land .piece.basic[data-lv="2"] .watermark{opacity:.08;transform:scale(.78);}
+#land .piece.basic[data-lv="3"] .watermark,
+#land .piece.basic[data-lv="4"] .watermark{opacity:.2;transform:scale(.94);filter:drop-shadow(0 .02em .02em rgba(29,40,36,.28))}
+#land .piece.basic[data-lv="5"] .watermark,
+#land .piece.basic[data-lv="6"] .watermark,
+#land .piece.basic[data-lv="7"] .watermark{opacity:.3;transform:scale(1.08);filter:drop-shadow(0 0 .035em rgba(212,154,56,.62))}

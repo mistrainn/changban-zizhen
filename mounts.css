@@ -104,12 +104,12 @@
 #land .slot.top-row.stele:not(.joined) .piece{top:0}
 #land .slot.top-row[data-ground=rock] .landmark svg{top:-8%;height:110%}
 .terrain-base.focus{inset:0 1% 1%;clip-path:polygon(24% 0,76% 0,100% 22%,100% 78%,76% 100%,24% 100%,0 78%,0 22%);
-  background:linear-gradient(90deg,#8bb7a2,#37645f 24% 76%,#1b4144)}
+  background:linear-gradient(90deg,#93aa9d,#496963 24% 76%,#334b4d)}
 .terrain-base.focus:before{content:'';position:absolute;inset:0 0 8%;clip-path:inherit;
-  background:radial-gradient(circle,#e0f6c9 0 8%,transparent 9% 22%,#336c5b 23% 24%,transparent 25% 35%,#45726a 36% 38%,transparent 39% 58%,#e7d99d 59% 61%,#35665d 62%),
-    repeating-conic-gradient(#639897 0 4deg,#bed4b8 5deg 37deg,#518480 38deg 45deg)}
+  background:radial-gradient(circle,#d3e3c5 0 8%,transparent 9% 22%,#54776b 23% 24%,transparent 25% 35%,#64847a 36% 38%,transparent 39% 58%,#d3c99e 59% 61%,#5a7a70 62%),
+    repeating-conic-gradient(#708f87 0 4deg,#b9c9b4 5deg 37deg,#66847b 38deg 45deg)}
 .terrain-base.focus:after{content:'';position:absolute;inset:2% 5% 10%;border-radius:50%;animation:mount-spin 25s linear infinite;
-  background:repeating-conic-gradient(#ecf8cc 0 6deg,transparent 7deg 13deg,#f9edb476 14deg 20deg,transparent 21deg 45deg);
+  background:repeating-conic-gradient(#e1e8c7 0 6deg,transparent 7deg 13deg,#e8ddae76 14deg 20deg,transparent 21deg 45deg);
   mask:radial-gradient(circle,transparent 48%,black 49% 65%,transparent 66%)}
 #land .opened[data-ground=focus]:not(.frozen,.mergeable,.escape):after{content:'';position:absolute;inset:-12% 5% 22%;pointer-events:none;
   background:radial-gradient(ellipse at 10% 65%,#bcffe4a1,transparent 13%),radial-gradient(ellipse at 88% 35%,#e4ffcdba,transparent 12%);animation:vapor 3.8s infinite}
@@ -119,7 +119,7 @@
 #land .joined .terrain-base.focus{clip-path:polygon(8% 90%,92% 90%,76% 100%,24% 100%)}
 #land .joined.join-b .terrain-base{display:none}
 #land .slot[data-ground=rock]{background:none}
-#land .slot[data-ground=rock] .landmark svg{top:-26%;width:112%;height:130%;transform-origin:center 86%;transform:perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.45));filter:drop-shadow(.095em .145em .042em #2e281f8c)}
+#land .slot[data-ground=rock] .landmark svg{top:-26%;width:112%;height:130%;transform-origin:center 86%;transform:perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.45));filter:grayscale(.9) sepia(.42) hue-rotate(315deg) saturate(.68) contrast(1.12) drop-shadow(.095em .145em .042em #2e281f8c)}
 #land .slot.stele:not(.joined) .piece{inset:-14% 13% 14% 9%;transform-origin:center 90%;transform:perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.38));filter:drop-shadow(.048em .02em #354e4d) drop-shadow(.09em .14em .055em #261d1678)}
 #land .stele:not(.joined):before{content:'';position:absolute;inset:78% 4% 9%;border-radius:10%;
   background:linear-gradient(#b0baa5,#7a8d83 46%,#485550 47%);box-shadow:0 .048em #233635,.055em .087em .035em #241b1475}

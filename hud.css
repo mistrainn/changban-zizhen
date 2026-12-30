@@ -15,6 +15,9 @@
   align-items:center;column-gap:calc(.52*var(--p));position:relative;isolation:isolate;
   padding-left:calc(.22*var(--p));padding-bottom:calc(.37*var(--p));
 }
+#app[data-field="官渡"]{--lacquer:repeating-linear-gradient(94deg,#fff0bd04 0 1px,transparent 1px 5px,#24150d1c 6px 7px,transparent 7px 13px),linear-gradient(157deg,#4a2a1feb,#2d1d16f7 69%,#211913f5)}
+#app[data-field="八卦阵"]{--lacquer:repeating-linear-gradient(94deg,#e5f4dc05 0 1px,transparent 1px 5px,#071b2018 6px 7px,transparent 7px 13px),linear-gradient(157deg,#143d3beb,#0c2e2cf7 69%,#0d2528f5)}
+#app[data-field="虎牢关"]{--lacquer:repeating-linear-gradient(94deg,#f2e7cb04 0 1px,transparent 1px 5px,#060d101b 6px 7px,transparent 7px 13px),linear-gradient(157deg,#26383beb,#172729f7 69%,#111b20f5)}
 #app:before{
   content:'';grid-area:1 / 2 / 5 / 3;align-self:stretch;pointer-events:none;z-index:-1;
   border:1px solid #b89153;border-radius:6px;
@@ -328,4 +331,53 @@ nav button svg{width:53%;height:53%}
 @media(max-width:365px){
   .first-merit{font-size:.86em}
   .folio-info dl div{display:block}
+}
+
+/* 路线 A · 竖屏移动端满幅棋盘：横向十格撑满，纵向格子拉成字牌比例。 */
+@media (pointer:coarse) and (max-aspect-ratio:6/5){
+  :root{
+    --p:calc((var(--w) - 8px) / 10);
+    --rail:calc(10*var(--p) + 6px);
+    --f:clamp(10px,calc(.36*var(--p)),22px);
+    --depth:1720px;
+  }
+  body{overflow-y:auto;align-items:flex-start;background-size:auto 100%,cover}
+  #app{width:var(--rail);gap:calc(.52*var(--u));padding:0;align-self:flex-start}
+  header,#report,#lineup,#barracks{width:100%;padding-inline:3px}
+  header{height:calc(9.5*var(--v));padding-inline:7px}
+  .brand h1{font-size:calc(.57*var(--p))}
+  .brand i{font-size:calc(2.3*var(--u))}
+  nav{gap:calc(.12*var(--p))}
+  nav button,#office{height:calc(8.6*var(--v))}
+  nav button:not(#office){width:calc(8.6*var(--v))}
+  #office{width:calc(18*var(--u))}
+  #report{grid-template-rows:1fr;height:calc(8.7*var(--v));gap:0;padding:0 7px}
+  #report .metrics{display:none}
+  #alarm{height:100%;font-size:.84em;padding-inline:.55em}
+  #frame{width:var(--rail);padding:3px;margin:0;border-radius:3px;transform:none}
+  /* 竖屏仍保留十行棋盘，但每格必须是方印，避免字牌被拉成瘦长匾。 */
+  #board{width:calc(10*var(--p));height:calc(10*var(--p));}
+  .tray-lip{height:calc(.6*var(--p))}
+  #lineup{height:calc(11.5*var(--v));grid-template-rows:1fr;gap:0;padding-block:0 .2em;border-radius:4px}
+  #app[data-phase=prep] #lineup #tactic{display:none}
+  #app[data-phase=prep] #lineup #roster{grid-area:1/1}
+  #app[data-phase=fight] #lineup{height:calc(15.5*var(--v));grid-template-rows:calc(6.5*var(--v)) minmax(0,1fr);gap:calc(.55*var(--u))}
+  #roster{font-size:.78em}
+  #tactic{gap:calc(2*var(--u));padding-inline:calc(2.5*var(--u))}
+  #tactic b{font-size:1.35em}
+  .totem{width:calc(7.5*var(--v))}
+  #barracks{margin-top:calc(-.45*var(--u));height:calc(.6*var(--w) + 95px);grid-template-rows:1fr 2.5fr 2.1fr 1fr;gap:calc(1.2*var(--u));padding-block:calc(1.1*var(--u)) calc(1.25*var(--u));border-radius:4px}
+  .cap h2{font-size:1.15em}
+  #hint{font-size:.72em}
+  #bench{padding-inline:calc(1.1*var(--u));gap:calc(.7*var(--u))}
+  #bench .slot{font-size:calc(12.8*var(--u))}
+  .actions{gap:calc(1.4*var(--u))}
+  .actions .btn{font-size:calc(5.8*var(--u))}
+  /* 充能只留在按钮底缘，文字始终落在统一底色上。 */
+  #primary.charging i{inset:auto 0 0;height:3px;transform-origin:left;border-right:0}
+  #speed{transform:none;justify-self:end;grid-template-columns:repeat(3,1fr);gap:.28em;width:calc(24*var(--u));align-self:center}
+  #speed:before{grid-column:1/-1;inset:-.16em - .2em;border-radius:50%;background:transparent;border:0;box-shadow:none}
+  #speed span{display:none}
+  #speed button{width:calc(7.4*var(--u));height:calc(7.4*var(--u));padding:0;border-radius:50%;font-size:.72em;background:linear-gradient(145deg,#17382f,#0b241f);box-shadow:inset 0 0 0 1px #8a744a,0 1px 2px #031511}
+  #speed button.on{background:radial-gradient(circle at 36% 25%,#fff1c8,#d3aa5f 70%,#8d5c28);box-shadow:inset 0 0 0 1px #f8e2a7,0 1px 3px #031511;color:#3b2818}
 }

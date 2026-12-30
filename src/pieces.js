@@ -140,14 +140,241 @@ function token(c, shape, face, edge, ew, thick, rot) {
   c.restore();
 }
 
+/* 敌军不再是圆片：同一格里是三名错落的墨卒，靠姿态和兵器表现行军。 */
+function inkFootman(c, x, y, s, face, spear) {
+  c.save();
+  c.translate(x, y);
+  c.scale(s, s);
+  c.fillStyle = INK;
+  c.beginPath();
+  c.arc(0, -11, 4.2, 0, tau);
+  c.fill();
+  c.beginPath();
+  c.moveTo(-7, 12);
+  c.quadraticCurveTo(-8, -4, -3, -7);
+  c.quadraticCurveTo(0, -9, 4, -6);
+  c.quadraticCurveTo(8, -2, 7, 12);
+  c.lineTo(3, 14);
+  c.lineTo(0, 6);
+  c.lineTo(-3, 14);
+  c.closePath();
+  c.fill();
+  c.fillStyle = face;
+  c.globalAlpha = 0.86;
+  c.beginPath();
+  c.moveTo(-5, 1);
+  c.quadraticCurveTo(0, -4, 5, 1);
+  c.lineTo(3, 9);
+  c.lineTo(-4, 9);
+  c.closePath();
+  c.fill();
+  c.globalAlpha = 1;
+  c.strokeStyle = INK;
+  c.lineWidth = 2.3;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(-2, 10);
+  c.lineTo(-4, 17);
+  c.moveTo(2, 10);
+  c.lineTo(5, 17);
+  c.stroke();
+  if (spear) {
+    c.lineWidth = 1.55;
+    c.beginPath();
+    c.moveTo(7, 11);
+    c.lineTo(11, -22);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(11, -22);
+    c.lineTo(7.5, -16);
+    c.lineTo(14.5, -17);
+    c.closePath();
+    c.fillStyle = rgba(JIN, 0.85);
+    c.fill();
+  }
+  c.restore();
+}
+function inkFootmen(c, r, face, k) {
+  c.save();
+  c.fillStyle = rgba(INK, 0.22);
+  c.beginPath();
+  c.ellipse(0, 16, r * 0.74, r * 0.22, 0, 0, tau);
+  c.fill();
+  inkFootman(c, -r * 0.47, 2, 0.68, face, false);
+  inkFootman(c, r * 0.08, -3, 0.84, face, true);
+  inkFootman(c, r * 0.48, 4, 0.62, face, false);
+  if (k && k !== '卒') txt(c, k, 0, r * 0.58, 15, YUE, INK, 2.2);
+  c.restore();
+}
+function inkRider(c, r, face) {
+  c.save();
+  c.fillStyle = rgba(INK, 0.22);
+  c.beginPath();
+  c.ellipse(0, r * 0.55, r * 1.04, r * 0.22, 0, 0, tau);
+  c.fill();
+  c.fillStyle = INK;
+  c.beginPath();
+  c.moveTo(-r * 0.88, 5);
+  c.quadraticCurveTo(-r * 0.4, -r * 0.48, r * 0.35, -r * 0.16);
+  c.quadraticCurveTo(r * 0.88, -r * 0.01, r * 0.9, r * 0.39);
+  c.lineTo(r * 0.45, r * 0.53);
+  c.lineTo(r * 0.12, r * 0.26);
+  c.lineTo(-r * 0.38, r * 0.54);
+  c.lineTo(-r * 0.88, r * 0.38);
+  c.closePath();
+  c.fill();
+  c.fillStyle = face;
+  c.globalAlpha = 0.82;
+  c.beginPath();
+  c.moveTo(-r * 0.5, -r * 0.06);
+  c.quadraticCurveTo(-r * 0.05, -r * 0.42, r * 0.42, -r * 0.12);
+  c.lineTo(r * 0.16, r * 0.27);
+  c.lineTo(-r * 0.39, r * 0.28);
+  c.closePath();
+  c.fill();
+  c.globalAlpha = 1;
+  c.beginPath();
+  c.arc(r * 0.48, -r * 0.18, r * 0.18, 0, tau);
+  c.fillStyle = INK;
+  c.fill();
+  c.strokeStyle = INK;
+  c.lineWidth = 2;
+  c.lineCap = 'round';
+  for (const x of [-r * 0.48, r * 0.25]) {
+    c.beginPath();
+    c.moveTo(x, r * 0.22);
+    c.lineTo(x - r * 0.12, r * 0.69);
+    c.stroke();
+  }
+  c.restore();
+}
+function inkShieldman(c, r, face, k, armor) {
+  c.save();
+  c.fillStyle = rgba(INK, 0.22);
+  c.beginPath();
+  c.ellipse(0, 16, r * 0.8, r * 0.22, 0, 0, tau);
+  c.fill();
+  // 身后只留两条腿和头盔，前景由盾面承担识别，不再是一个六角圆片。
+  c.fillStyle = INK;
+  c.beginPath();
+  c.arc(r * 0.17, -12, 4.7, 0, tau);
+  c.fill();
+  c.beginPath();
+  c.moveTo(-1, -7);
+  c.quadraticCurveTo(7, -2, 8, 12);
+  c.lineTo(4, 14);
+  c.lineTo(1, 7);
+  c.lineTo(-2, 15);
+  c.lineTo(-7, 13);
+  c.closePath();
+  c.fill();
+  c.strokeStyle = INK;
+  c.lineWidth = 2.3;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(2, 10);
+  c.lineTo(0, 18);
+  c.moveTo(7, 10);
+  c.lineTo(10, 17);
+  c.stroke();
+  // 盾是略偏向行进方向的方盾，留一块月白边和一枚青铜铆钉。
+  c.save();
+  c.translate(-r * 0.46, -1);
+  c.rotate(-0.06);
+  c.beginPath();
+  c.moveTo(-r * 0.46, -r * 0.72);
+  c.quadraticCurveTo(-r * 0.08, -r * 0.9, r * 0.3, -r * 0.65);
+  c.lineTo(r * 0.28, r * 0.48);
+  c.quadraticCurveTo(0, r * 0.8, -r * 0.28, r * 0.48);
+  c.closePath();
+  c.fillStyle = INK;
+  c.fill();
+  c.save();
+  c.scale(.88, .9);
+  c.translate(r * 0.02, r * 0.01);
+  c.fillStyle = face;
+  c.fill();
+  c.strokeStyle = armor ? JIN : rgba(SILK, 0.7);
+  c.lineWidth = 2.2;
+  c.stroke();
+  c.restore();
+  c.fillStyle = rgba(YUE, 0.48);
+  c.fillRect(-1.1, -r * 0.62, 2.2, r * 1.08);
+  c.fillStyle = JIN;
+  c.beginPath();
+  c.arc(0, -r * 0.08, 2.2, 0, tau);
+  c.fill();
+  if (k) txt(c, k, 0, r * 0.24, 13, YUE, INK, 1.8);
+  c.restore();
+  c.restore();
+}
+function inkMedic(c, r, face, k) {
+  c.save();
+  c.fillStyle = rgba(INK, 0.22);
+  c.beginPath();
+  c.ellipse(0, 16, r * 0.58, r * 0.2, 0, 0, tau);
+  c.fill();
+  c.fillStyle = INK;
+  c.beginPath();
+  c.arc(0, -10, 4.5, 0, tau);
+  c.fill();
+  c.beginPath();
+  c.moveTo(-8, 12);
+  c.quadraticCurveTo(-7, -4, 0, -7);
+  c.quadraticCurveTo(8, -4, 8, 12);
+  c.closePath();
+  c.fill();
+  c.fillStyle = face;
+  c.globalAlpha = 0.82;
+  c.beginPath();
+  c.moveTo(-5, -1);
+  c.lineTo(5, -1);
+  c.lineTo(4, 8);
+  c.lineTo(-4, 8);
+  c.closePath();
+  c.fill();
+  c.globalAlpha = 1;
+  c.strokeStyle = JIN;
+  c.lineWidth = 1.8;
+  c.beginPath();
+  c.moveTo(11, -2);
+  c.lineTo(11, 16);
+  c.stroke();
+  c.fillStyle = rgba(JIN, 0.85);
+  c.beginPath();
+  c.arc(11, -4, 4, 0, tau);
+  c.fill();
+  if (k) txt(c, k, 0, 13, 14, YUE, INK, 2);
+  c.restore();
+}
+function battleFlag(c, q, w, h) {
+  c.save();
+  c.rotate(-0.08);
+  c.strokeStyle = INK;
+  c.lineWidth = 2.4;
+  c.beginPath();
+  c.moveTo(w * 0.66, h * 1.05);
+  c.lineTo(w * 0.66, -h * 1.64);
+  c.stroke();
+  c.fillStyle = q.flash > 0 ? mix(ZHU, YUE, q.flash * 0.5) : ZHU;
+  c.beginPath();
+  c.moveTo(w * 0.66, -h * 1.58);
+  c.quadraticCurveTo(w * 1.08, -h * 1.45, w * 0.9, -h * 0.98);
+  c.lineTo(w * 0.65, -h * 0.84);
+  c.closePath();
+  c.fill();
+  txt(c, q.k[0], w * 0.79, -h * 1.2, Math.max(13, h * 0.46), YUE, INK, 2.2);
+  c.restore();
+}
+
 /* ---------- 单枚兵棋 ---------- */
 function piece(c, q) {
   const { r, wide, k, kind, hd, still } = q;
   const face = q.flash > 0 ? mix(q.face, YUE, 0.55 * q.flash) : q.face;
-  const edge = q.flash > 0 ? mix(INK, YUE, q.flash * 0.85) : INK;
   if (kind === '将') {
     const w = wide / 2,
       h = r;
+    battleFlag(c, q, w, h);
     c.save();
     c.shadowColor = 'rgba(29,40,36,.5)';
     c.shadowBlur = still ? 0 : 12;
@@ -182,99 +409,20 @@ function piece(c, q) {
     return;
   }
   if (kind === '疾') {
-    token(c, (c2) => arrowShape(c2, r), face, edge, 4.5, 4, hd);
-    c.save();
-    c.rotate(hd);
-    c.beginPath();
-    c.moveTo(r * 0.9, 0);
-    c.lineTo(-r * 0.02, r * 0.6);
-    c.moveTo(r * 0.9, 0);
-    c.lineTo(-r * 0.02, -r * 0.6);
-    c.lineCap = 'round';
-    c.strokeStyle = rgba(YUE, 0.34);
-    c.lineWidth = 1.2;
-    c.stroke();
-    c.restore();
-    txt(c, k, Math.cos(hd) * r * 0.14, Math.sin(hd) * r * 0.14 + 1, 30, YUE, INK, 3.2);
+    inkRider(c, r, face);
     return;
   }
   if (kind === '盾') {
-    token(c, (c2) => hexShape(c2, r), face, edge, 5, 6, 0);
-    hexShape(c, r - 6.5);
-    c.strokeStyle = rgba(SILK, 0.22);
-    c.lineWidth = 1.2;
-    c.stroke();
-    c.fillStyle = rgba(SILK, 0.5);
-    for (let i = 0; i < 6; i++) {
-      const a = -Math.PI / 2 + (i * tau) / 6;
-      c.beginPath();
-      c.arc(Math.cos(a) * (r - 6.5), Math.sin(a) * (r - 6.5), 1.5, 0, tau);
-      c.fill();
-    }
-    // 有盾时沿六角包一圈月白甲片，盾越薄甲片越少。
-    const n = Math.ceil(6 * clamp(q.shield, 0, 1) - 1e-6),
-      R = r + 4;
-    if (n > 0) {
-      c.lineCap = 'butt';
-      for (let pass = 0; pass < 2; pass++) {
-        c.strokeStyle = pass ? YUE : INK;
-        c.lineWidth = pass ? 4.2 : 6.6;
-        c.beginPath();
-        for (let i = 0; i < n; i++) {
-          const a0 = -Math.PI / 2 + ((i + 0.1) * tau) / 6,
-            a1 = -Math.PI / 2 + ((i + 0.9) * tau) / 6;
-          c.moveTo(Math.cos(a0) * R, Math.sin(a0) * R);
-          c.lineTo(Math.cos(a1) * R, Math.sin(a1) * R);
-        }
-        c.stroke();
-      }
-    }
+    inkShieldman(c, r, face, k, q.shield > 0.5);
     txt(c, k, 0, 1, 33, SILK, INK, 3.2);
     return;
   }
   if (kind === '医') {
-    const jade = q.flash > 0 ? mix(JADE, YUE, q.flash * 0.85) : JADE,
-      rb = r * 0.88;
-    token(c, (c2) => pouchShape(c2, r), face, jade, 4.5, 4.5, 0);
-    c.beginPath();
-    c.arc(0, 3, rb - 5, -Math.PI / 2 + 0.55, Math.PI * 1.5 - 0.55);
-    c.strokeStyle = rgba(JADE, 0.5);
-    c.lineWidth = 1.1;
-    c.stroke();
-    // 束口朱绳
-    const py = 3 - Math.sqrt(rb * rb - 36) - 0.4;
-    c.lineCap = 'round';
-    c.beginPath();
-    c.moveTo(-9, py);
-    c.lineTo(9, py);
-    c.strokeStyle = INK;
-    c.lineWidth = 4.4;
-    c.stroke();
-    c.strokeStyle = ZHU;
-    c.lineWidth = 2.4;
-    c.stroke();
-    txt(c, k, 0, 4, 31, YUE, INK, 3.2);
+    inkMedic(c, r, face, k);
     return;
   }
-  // 步卒：暗铁厚边赭红木兵棋
-  token(
-    c,
-    (c2) => {
-      c2.beginPath();
-      c2.arc(0, 0, r, 0, tau);
-    },
-    face,
-    edge,
-    5,
-    5,
-    0
-  );
-  c.beginPath();
-  c.arc(0, 0, r - 6.5, 0, tau);
-  c.strokeStyle = rgba(SILK, 0.3);
-  c.lineWidth = 1.1;
-  c.stroke();
-  txt(c, k, 0, 1, 33, YUE, INK, 3.2);
+  // 步卒：三名错落的浓墨小卒，保留一星朱砂盔缨的亮点。
+  inkFootmen(c, r, face, k);
 }
 
 /* ---------- 状态：霜纱、火星、裂痕、索、印 ---------- */
@@ -564,7 +712,8 @@ function setup(m, scene) {
   if (boss && !info) return null;
   const kind = foes[m.k] ? m.k : '卒',
     k = boss ? info.name : m.k;
-  const r = boss ? 34 : kind === '盾' ? 28 : 24,
+  // 敌军在手机棋盘上必须先被看见，再看清兵种，整体放大约两成。
+  const r = boss ? 34 : kind === '盾' ? 33 : 29,
     wide = boss ? (k.length === 3 ? 86 : 76) : r * 2;
   return {
     kind,
@@ -600,7 +749,7 @@ function drawEnemy(c, m, scene, air) {
     q = setup(m, sc);
   if (!q) return;
   const { r, wide, id, t, still, kind, boss, info } = q;
-  const x = air?.x ?? m.x * P,
+  let x = air?.x ?? m.x * P,
     y = air?.y ?? m.y * P,
     h = air?.h || 0;
   // 受击：约 0.1 秒内 1.16×0.86 挤压后回弹。
@@ -612,6 +761,14 @@ function drawEnemy(c, m, scene, air) {
   const prep = boss && m.prep > 0 ? clamp(1 - m.prep / info.wind, 0, 1) : 0;
   const rage = m.rage > 0 || (boss && info.skill === 'lubu' && m.hp <= m.max * 0.5);
   const moving = !air && !still && !(m.stun > 0);
+  if (moving) {
+    // 各队列略错开半个身位，沿路线走出横向呼吸，不再像车轮压着单一中线。
+    const sway = Math.sin(m.d * 1.72 + id * 1.91) * (boss ? 2.1 : kind === '疾' ? 4.2 : 3.1),
+      nx = -Math.sin(q.hd),
+      ny = Math.cos(q.hd);
+    x += nx * sway;
+    y += ny * sway;
+  }
   const step = Math.abs(Math.sin(m.d * Math.PI));
   const hop = moving ? step * (kind === '疾' ? 2.4 : kind === '盾' ? 1.3 : boss ? 1.6 : 3) : 0;
   const tilt = moving
@@ -631,6 +788,15 @@ function drawEnemy(c, m, scene, air) {
   c.translate(0, -hop);
   c.rotate(tilt + h * 0.005);
   c.scale(1 + 0.16 * kk, 1 - 0.14 * kk);
+  // 暖白纸光托住浓墨脚影，灰石路和山影不会吞掉小兵轮廓。
+  const halo = c.createRadialGradient(0, r * 0.2, 1, 0, r * 0.2, r * 1.1);
+  halo.addColorStop(0, 'rgba(255,246,211,.22)');
+  halo.addColorStop(0.52, 'rgba(255,246,211,.11)');
+  halo.addColorStop(1, 'rgba(255,246,211,0)');
+  c.fillStyle = halo;
+  c.beginPath();
+  c.ellipse(0, r * 0.2, wide * 0.62, r * 0.66, 0, 0, tau);
+  c.fill();
   if (prep > 0) inkAura(c, q, prep);
   if (rage) rageWisps(c, q);
   piece(c, q);
