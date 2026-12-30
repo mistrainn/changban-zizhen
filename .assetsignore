@@ -6,6 +6,8 @@
 !/src/
 !/src/*.js
 !/assets/
+!/assets/art/
+!/assets/art/*.webp
 !/assets/*.woff2
 !/assets/*.svg
 !/assets/OFL.txt

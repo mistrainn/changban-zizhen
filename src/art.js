@@ -1,0 +1,100 @@
+/* 静态美术资源。资源加载失败时由绘制模块继续使用程序化后备方案。 */
+const FIELD_ART = Object.freeze({
+  guandu: 'assets/art/field-guandu.webp',
+  bagua: 'assets/art/field-bagua.webp',
+  hulao: 'assets/art/field-hulao.webp',
+});
+const TEXTURE_ART = Object.freeze({
+  jade: 'assets/art/tex-jade.webp',
+  paper: 'assets/art/tex-paper.webp',
+  road: 'assets/art/tex-road.webp',
+});
+const LANDMARK_ART = Object.freeze({
+  'road-gate': 'assets/art/road-gate.webp',
+  'road-oil': 'assets/art/road-oil.webp',
+  'road-shoal': 'assets/art/road-shoal.webp',
+  'road-slope': 'assets/art/road-slope.webp',
+});
+const ENEMY_ART = Object.freeze({
+  foot: 'assets/art/enemy-foot.webp',
+  rider: 'assets/art/enemy-rider.webp',
+  shield: 'assets/art/enemy-shield.webp',
+  medic: 'assets/art/enemy-medic.webp',
+});
+const BOSS_ART = Object.freeze({
+  plaque: 'assets/art/boss-plaque.webp',
+  flag: 'assets/art/boss-flag.webp',
+});
+const VFX_ART = Object.freeze({
+  ring: 'assets/art/vfx-ring.webp',
+  slash: 'assets/art/vfx-slash.webp',
+  splash: 'assets/art/vfx-splash.webp',
+  pierce: 'assets/art/vfx-pierce.webp',
+  lightning: 'assets/art/vfx-lightning.webp',
+  flame: 'assets/art/vfx-flame.webp',
+  warning: 'assets/art/vfx-warning.webp',
+  stone: 'assets/art/vfx-stone.webp',
+  hammer: 'assets/art/vfx-hammer.webp',
+  mine: 'assets/art/vfx-mine.webp',
+  frost: 'assets/art/vfx-frost.webp',
+  crack: 'assets/art/vfx-crack.webp',
+  pillar: 'assets/art/vfx-pillar.webp',
+  cloud: 'assets/art/vfx-cloud.webp',
+});
+const STATIC_ART = Object.freeze(['paper', 'road', ...Object.keys(LANDMARK_ART)]);
+const sources = { ...FIELD_ART, ...TEXTURE_ART, ...LANDMARK_ART, ...ENEMY_ART, ...BOSS_ART, ...VFX_ART };
+
+const cache = new Map();
+const readyListeners = new Set();
+
+function notifyReady(name) {
+  for (const listener of readyListeners) listener(name);
+}
+
+function getArt(name) {
+  const src = sources[name];
+  if (typeof Image === 'undefined' || !src) return null;
+  let entry = cache.get(src);
+  if (!entry) {
+    const image = new Image();
+    entry = { image, ready: false };
+    image.decoding = 'async';
+    image.onload = () => {
+      entry.ready = true;
+      notifyReady(name);
+    };
+    image.onerror = () => {
+      entry.ready = false;
+    };
+    image.src = src;
+    cache.set(src, entry);
+  }
+  return entry.ready ? entry.image : null;
+}
+
+function onArtReady(listener) {
+  if (typeof Image === 'undefined') return () => {};
+  readyListeners.add(listener);
+  return () => readyListeners.delete(listener);
+}
+
+function preloadArt(
+  names = [...Object.keys(VFX_ART), ...STATIC_ART, ...Object.keys(ENEMY_ART), ...Object.keys(BOSS_ART)]
+) {
+  for (const name of names) getArt(name);
+}
+
+preloadArt();
+
+export {
+  FIELD_ART,
+  TEXTURE_ART,
+  LANDMARK_ART,
+  ENEMY_ART,
+  BOSS_ART,
+  VFX_ART,
+  STATIC_ART,
+  getArt,
+  onArtReady,
+  preloadArt,
+};

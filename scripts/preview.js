@@ -11,9 +11,10 @@ const types = {
   '.css': 'text/css; charset=utf-8',
   '.woff2': 'font/woff2',
   '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
 };
 const allowed =
-  /^\/(index\.html|demo\.(?:html|js)|[\w-]+\.css|src\/[\w-]+\.js|assets\/[\w-]+\.(?:woff2|svg))$/;
+  /^\/(index\.html|demo\.(?:html|js)|[\w-]+\.css|src\/[\w-]+\.js|assets\/[\w-]+\.(?:woff2|svg)|assets\/art\/[\w-]+\.webp)$/;
 
 export async function preview(port = 0) {
   const server = createServer(async (request, response) => {

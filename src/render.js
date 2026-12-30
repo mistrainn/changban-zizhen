@@ -1,8 +1,9 @@
 /* 字阵显示层。地图只在开局和缩放时绘制，战斗坐标始终以格为单位。 */
 import * as ink from './ink.js';
 import * as plaque from './plaque.js';
+import { getArt, onArtReady } from './art.js';
 import { COLS, ROWS, FIELD, point, pathAt, dist2, row } from './field.js';
-import { boardArt, drawWeather } from './landscape.js';
+import { boardArt, drawWeather, usesMapArt } from './landscape.js';
 import { drawEnemy, drawRemains, drawWarnings } from './pieces.js';
 
 const vermilion = '#b43322',
@@ -82,6 +83,16 @@ function castShadow(c, p, arrow) {
   c.ellipse(arrow ? -21 : 0, 0, arrow ? 23 : 29, arrow ? 4 : 12, 0, 0, tau);
   c.fill();
   c.restore();
+}
+// 墨柱上段延到屏顶，底部的飞溅保持原比例，落笔点始终压在目标上。
+function drawPillar(c, image, x, y, r) {
+  const width = 148 + 36 * Math.sin(Math.PI * r);
+  const split = image.height * 0.625;
+  const joint = y - width * 0.26;
+  const top = Math.min(0, joint - width * 0.625);
+  const left = x - width / 2;
+  c.drawImage(image, 0, 0, image.width, split, left, top, width, joint - top);
+  c.drawImage(image, 0, split, image.width, image.height - split, left, joint, width, width * 0.375);
 }
 function rect(c, x, y, w, h, r, fill, stroke, width = 1) {
   c.beginPath();
@@ -170,6 +181,14 @@ class Scene {
     this.aim = el('aim').getContext('2d');
     this.fg = el('battle').getContext('2d');
     this._reduced = reduced ?? doc.defaultView.matchMedia('(prefers-reduced-motion:reduce)').matches;
+    // 同一帧到达的多张路面图只重绘一次地图。兵身和特效随战斗帧更新。
+    this._stopArtReady = onArtReady((name) => {
+      if (this._mapFrame != null || !usesMapArt(this.game, name)) return;
+      this._mapFrame = doc.defaultView.requestAnimationFrame(() => {
+        this._mapFrame = null;
+        boardArt(this.map, this.game);
+      });
+    });
     this.shake = 0;
     this.reset(game);
   }
@@ -213,6 +232,12 @@ class Scene {
     boardArt(this.map, this.game);
     this.preview(this.range);
     this.draw(0);
+  }
+  destroy() {
+    this._stopArtReady?.();
+    this._stopArtReady = null;
+    if (this._mapFrame != null) this.board.ownerDocument.defaultView.cancelAnimationFrame(this._mapFrame);
+    this._mapFrame = null;
   }
   preview(input, plan = this.game) {
     this.range = input;
@@ -524,11 +549,12 @@ class Scene {
         const end = xy(p.center);
         for (const a of p.from.slice(0, 8)) this.add('dashLine', xy(a), 0.38, { to: end, color: vermilion });
         this.add('ring', src, 0.53, { color: vermilion, span: p.r * P });
+        this.add('cloud', end, 0.5, { size: 112, color: vermilion });
         this.bursts(end, 20, vermilion);
       } else if (skillStyle === 'thunder') {
         // 雷法的最后一弹更亮。同一目标连中时交替劈落，避免画成一束静止的线。
         this.add('thunder', src, 0.33 + targets.length * 0.051, { pts: targets.map(xy) });
-        if (p.punished) this.add('pillar', xy(p.punished), 0.56, {});
+        if (p.punished) this.add('pillar', xy(p.punished), 0.56, { color: purple });
       } else if (skillStyle === 'hammer') {
         const spot = xy(p.center);
         this.add('hammer', src, 0.44, { q: spot });
@@ -552,11 +578,12 @@ class Scene {
           this.add('rain', t.awake ? { x: W / 2, y: H / 2 } : src, 0.7, {
             r: t.awake ? W * 0.55 : t.range * P,
           });
+        if (skillStyle === 'spring') this.add('cloud', src, 0.58, { size: t.awake ? 150 : 102, color: blue });
         if (skillStyle === 'order')
           for (const ally of targets) this.add('dashLine', src, 0.44, { to: xy(ally), color: gold });
       } else if (skillStyle === 'pillar') {
         const tgt = xy(p.target || targets[0] || t);
-        this.add('pillar', tgt, 0.52, {});
+        this.add('pillar', tgt, 0.52, { color: gold });
         this.bursts(tgt, p.stacks ? 28 : 18, gold);
       } else if (skillStyle === 'crescent') {
         this.add('crescent', src, 0.46, { r: (t.range + 0.38) * P, color: green });
@@ -587,12 +614,14 @@ class Scene {
       } else if (skillStyle === 'rain') {
         const ctr = xy(p.zone);
         this.add('rain', ctr, 0.55, { r: p.zone.r * P });
+        this.add('cloud', ctr, 0.58, { size: Math.min(170, p.zone.r * P * 1.15), color: green });
         this.bursts(ctr, 16, green);
       }
     } else if (ev === 'heal') {
       this.add('ring', xy(p.m), 0.6, { color: green, span: P * 2 });
+      this.add('cloud', xy(p.m), 0.48, { size: 82, color: green });
     } else if (ev === 'warning') {
-      this.add('ring', xy(p.boss), 0.55, { color: vermilion, span: P });
+      this.add('warning', xy(p.boss), 0.55, { color: vermilion, span: P });
     } else if (ev === 'bossSkill') {
       const b = p.boss,
         pt = xy(b);
@@ -614,8 +643,10 @@ class Scene {
       } else if (p.skill === 'caocao') {
         this.add('ring', pt, 0.6, { color: gold, span: 2.6 * P });
       } else if (p.skill === 'sima') {
-        for (const c of p.cells || []) {
-          this.add('freezeBolt', pt, 0.5, { to: at(c) });
+        for (const i of p.hitCells) {
+          const to = at(i);
+          to.y -= this.lift({ left: i });
+          this.add('freezeBolt', pt, 0.5, { to });
         }
       } else if (p.skill === 'qin') {
         for (const ln of p.lines || []) {
@@ -693,10 +724,18 @@ class Scene {
       if (z.style === 'mine') {
         c.save();
         c.translate(x, y);
-        c.rotate(-0.12);
-        circle(c, 0, 0, 32, '#236b58e6', z.awake ? purple : paleGold, 3);
-        circle(c, 0, 0, 26, null, '#f7f0d67d', 2);
-        text(c, 0, 0, '伏', 38, moon);
+        // 伏兵踩中才消失，没有其他区域的 ttl。
+        const size = this.reduced ? 82 : 82 + Math.sin(this.t * 4.2) * 2;
+        const seal = getArt('mine');
+        if (seal) {
+          // 粮草和石路上也要看得清阵心的绳结。
+          circle(c, 0, 0, size * 0.34, '#e1eed6d9', z.awake ? purple : green, 3);
+          c.drawImage(seal, -size / 2, -size / 2, size, size);
+        } else {
+          circle(c, 0, 0, 32, '#236b58e6', z.awake ? purple : paleGold, 3);
+          circle(c, 0, 0, 26, null, '#f7f0d67d', 2);
+          text(c, 0, 0, '伏', 38, moon);
+        }
         c.restore();
         continue;
       }
@@ -826,18 +865,19 @@ class Scene {
       const r = special ? 70 : 46;
       c.translate(len, 0);
       c.rotate(q * 2.2 - 1.1);
-      ink.brush(
-        c,
-        [
-          { x: -r * 0.44, y: -r },
-          { x: r * 0.18, y: -r * 0.55 },
-          { x: r * 0.46, y: 0 },
-          { x: r * 0.18, y: r * 0.55 },
-          { x: -r * 0.4, y: r },
-        ],
-        special ? 22 : 14,
-        color
-      );
+      if (!ink.slash(c, r, color, q))
+        ink.brush(
+          c,
+          [
+            { x: -r * 0.44, y: -r },
+            { x: r * 0.18, y: -r * 0.55 },
+            { x: r * 0.46, y: 0 },
+            { x: r * 0.18, y: r * 0.55 },
+            { x: -r * 0.4, y: r },
+          ],
+          special ? 22 : 14,
+          color
+        );
     } else if (f.type === 'arrow') {
       ink.brush(
         c,
@@ -913,42 +953,54 @@ class Scene {
         this.stain(p, 'crack');
         this.bursts(p, 11, gold, 'shard');
       }
+      const swing = Math.min(1, r * 1.65) * 2.3;
+      const hammer = getArt('hammer');
       c.translate(p.x, p.y - p.h);
-      c.rotate(Math.min(1, r * 1.65) * 2.3 - 1.65);
-      line(c, 0, 0, 0, -84, black, 12);
-      line(c, -2, 0, -2, -84, gold, 5);
-      rect(c, -33, -19, 66, 38, 7, '#764222', paleGold, 3);
-      rect(c, -28, -16, 56, 25, 4, gold, black, 2);
-      for (const u of [-19, 14]) rect(c, u, -19, 5, 35, 2, moon);
+      if (hammer) {
+        // 锤头在原图右上，绕锤头挥动，让落点、阴影和地裂重合。
+        if (f.q.x < x) c.scale(-1, 1);
+        c.rotate(swing - 0.75);
+        c.drawImage(hammer, -86, -46, 136, 136);
+      } else {
+        c.rotate(swing - 1.65);
+        line(c, 0, 0, 0, -84, black, 12);
+        line(c, -2, 0, -2, -84, gold, 5);
+        rect(c, -33, -19, 66, 38, 7, '#764222', paleGold, 3);
+        rect(c, -28, -16, 56, 25, 4, gold, black, 2);
+        for (const u of [-19, 14]) rect(c, u, -19, 5, 35, 2, moon);
+      }
     } else if (f.type === 'stone') {
       const k = clamp((r - f.delay) / 0.38, 0, 1),
         land = clamp((r - 0.38 - f.delay) / 0.3, 0, 1);
       if (!k) return;
       if (k < 1) {
-        c.translate(f.pose.x, f.pose.y - f.pose.h);
-        c.rotate(k * 1.1);
-        for (const dx of [-16, 1, 16]) line(c, dx + 12, -72, dx, 0, '#d49a38ba', 8);
-        c.beginPath();
-        c.moveTo(-29, -12);
-        c.lineTo(-8, -32);
-        c.lineTo(20, -24);
-        c.lineTo(31, 10);
-        c.lineTo(10, 30);
-        c.lineTo(-26, 20);
-        c.closePath();
-        c.fillStyle = '#62432f';
-        c.fill();
-        c.strokeStyle = paleGold;
-        c.lineWidth = 4;
-        c.stroke();
-        c.beginPath();
-        c.moveTo(-25, -11);
-        c.lineTo(-6, -27);
-        c.lineTo(14, -21);
-        c.lineTo(-7, 1);
-        c.closePath();
-        c.fillStyle = gold;
-        c.fill();
+        // 石块右上方的飞白是下坠拖尾，保持朝上，石心对准投影。
+        if (!ink.drawArt(c, 'stone', f.pose.x + 5, f.pose.y - f.pose.h - 10, 112, 1, (k - 0.5) * 0.25)) {
+          c.translate(f.pose.x, f.pose.y - f.pose.h);
+          c.rotate(k * 1.1);
+          for (const dx of [-16, 1, 16]) line(c, dx + 12, -72, dx, 0, '#d49a38ba', 8);
+          c.beginPath();
+          c.moveTo(-29, -12);
+          c.lineTo(-8, -32);
+          c.lineTo(20, -24);
+          c.lineTo(31, 10);
+          c.lineTo(10, 30);
+          c.lineTo(-26, 20);
+          c.closePath();
+          c.fillStyle = '#62432f';
+          c.fill();
+          c.strokeStyle = paleGold;
+          c.lineWidth = 4;
+          c.stroke();
+          c.beginPath();
+          c.moveTo(-25, -11);
+          c.lineTo(-6, -27);
+          c.lineTo(14, -21);
+          c.lineTo(-7, 1);
+          c.closePath();
+          c.fillStyle = gold;
+          c.fill();
+        }
       } else {
         if (!f.landed) {
           f.landed = true;
@@ -978,6 +1030,8 @@ class Scene {
         const k = r * 1.9 - i / f.pts.length;
         if (k < 0 || k > 1) continue;
         const h = 42 * Math.sin(k * Math.PI);
+        if (ink.stamp(c, 'flame', p.x, p.y + 8, 116 * Math.max(0.55, Math.sin(k * Math.PI)), vermilion, 0.72))
+          continue;
         c.save();
         c.translate(p.x, p.y + 14);
         c.beginPath();
@@ -990,6 +1044,12 @@ class Scene {
         circle(c, 0, -0.3 * h, h * 0.28, paleGold);
         c.restore();
       }
+    } else if (f.type === 'cloud') {
+      const pulse = Math.sin(r * Math.PI),
+        size = (f.size || 96) * (0.72 + pulse * 0.3),
+        alpha = (1 - r) * 0.82;
+      if (!ink.stamp(c, 'cloud', x, y, size, f.color || green, alpha, (r - 0.5) * 0.18))
+        ink.ring(c, x, y, size * 0.28, 4 * (1 - r) + 1, f.color || green);
     } else if (f.type === 'tag')
       text(
         c,
@@ -1045,7 +1105,12 @@ class Scene {
         black,
         'Georgia'
       );
-    else if (f.type === 'ring') ink.ring(c, x, y, 6 + f.span * (1 - (1 - r) ** 2), 8 * (1 - r) + 1, f.color);
+    else if (f.type === 'warning') {
+      const radius = 6 + f.span * (1 - (1 - r) ** 2);
+      if (!ink.stamp(c, 'warning', x, y, radius * 2.15, f.color, 1 - r * 0.7, r * 0.25))
+        ink.ring(c, x, y, radius, 8 * (1 - r) + 1, f.color);
+    } else if (f.type === 'ring')
+      ink.ring(c, x, y, 6 + f.span * (1 - (1 - r) ** 2), 8 * (1 - r) + 1, f.color);
     else if (f.type === 'sunArrow') {
       const head = f.pose,
         trail = [];
@@ -1085,6 +1150,10 @@ class Scene {
             y: a.y + ((b.y - a.y) * j) / 5 + (j % 2 ? -9 : 9),
           });
         points.push(b);
+        if (ink.stamp(c, 'lightning', b.x, b.y - 78, 176, i === n - 1 ? gold : purple, 0.82)) {
+          circle(c, b.x, b.y, 10 + age * 9, null, purple, 4);
+          continue;
+        }
         ink.brush(c, points, 12 + i * 0.75, i === n - 1 ? gold : purple);
         circle(c, b.x, b.y, 10 + age * 9, null, purple, 4);
       }
@@ -1121,18 +1190,21 @@ class Scene {
       circle(c, x + (f.to.x - x) * n, y + (f.to.y - y) * n, 8, moon, f.color, 2.5);
     } else if (f.type === 'freezeBolt') {
       ink.brush(c, [{ x, y }, f.to], 11 * (1 - r) + 2, blue);
-      circle(c, f.to.x, f.to.y, 40 * r, null, blue, 4 * (1 - r) + 1);
+      if (!ink.stamp(c, 'frost', f.to.x, f.to.y, 110 * Math.min(1, r * 3), blue, 0.94))
+        circle(c, f.to.x, f.to.y, 40 * r, null, blue, 4 * (1 - r) + 1);
     } else if (f.type === 'pillar') {
+      const pillar = f.color && getArt('pillar');
+      if (pillar) drawPillar(c, pillar, x, y, r);
       ink.brush(
         c,
         [
           { x, y: 0 },
           { x, y: y + 24 },
         ],
-        58 * (1 - r * 0.6),
-        gold
+        (pillar ? 9 : 58) * (1 - r * 0.6),
+        f.color || gold
       );
-      ink.ring(c, x, y, 95 * (1 - (1 - r) ** 2), 6 * (1 - r) + 2, gold);
+      ink.ring(c, x, y, 95 * (1 - (1 - r) ** 2), 6 * (1 - r) + 2, f.color || gold);
     } else if (f.type === 'crescent') {
       c.translate(x, y);
       c.rotate((f.angle || 0) - 1.3 + r * 3.8);
@@ -1141,7 +1213,10 @@ class Scene {
         points.push({ x: Math.cos(i * 0.096) * f.r, y: Math.sin(i * 0.096) * f.r });
       ink.brush(c, points, f.fan ? 8 * (1 - r) + 1 : 26 * (1 - r) + 5, f.color);
     } else if (f.type === 'quake') {
-      ink.ring(c, x, y, f.r * (1 - (1 - r) ** 2), 7 * (1 - r) + 2, gold);
+      const radius = f.r * (1 - (1 - r) ** 2);
+      ink.ring(c, x, y, radius, 7 * (1 - r) + 2, gold);
+      // 震波向外绽裂，散开后只保留地面上的墨痕。
+      if (ink.stamp(c, 'crack', x, y, radius * 1.85, black, 0.6 * (1 - r))) return;
       for (let i = 0; i < 8; i++) {
         const a = (i * tau) / 8 + 0.2;
         ink.brush(

@@ -96,7 +96,7 @@ function mount(root, plan) {
         '" transform="translate(1 5)" fill="#132624" stroke="#382c1c" stroke-width="3"/>' +
         '<path d="' +
         d +
-        '" fill="url(#plaque-jade)" stroke="#513615" stroke-width="5"/>' +
+        '" fill="url(#plaque-jade-texture)" stroke="#513615" stroke-width="5"/>' +
         '<path d="' +
         d +
         '" fill="none" stroke="url(#plaque-gilt)" stroke-width="3"/>' +
@@ -114,6 +114,10 @@ function mount(root, plan) {
     ? '<svg class="plaques" viewBox="0 0 960 864" preserveAspectRatio="none"><defs>' +
       '<linearGradient id="plaque-jade" x2=".35" y2="1"><stop stop-color="#326958"/><stop offset="1" stop-color="#122e2d"/></linearGradient>' +
       '<linearGradient id="plaque-gilt" x2=".3" y2="1"><stop stop-color="#fff0b5"/><stop offset=".46" stop-color="#c58d3a"/><stop offset=".7" stop-color="#f7d78e"/><stop offset="1" stop-color="#976122"/></linearGradient>' +
+      '<pattern id="plaque-jade-texture" patternUnits="userSpaceOnUse" width="512" height="512">' +
+      '<rect width="512" height="512" fill="url(#plaque-jade)"/>' +
+      '<image href="assets/art/tex-jade.webp" width="512" height="512" opacity=".42" preserveAspectRatio="xMidYMid slice"/>' +
+      '</pattern>' +
       '</defs>' +
       shapes +
       '</svg>'

@@ -243,6 +243,9 @@ button:focus-visible{outline-color:#f6c569}
 .landmark{position:absolute;display:grid;place-items:center;width:100%;height:100%;color:#754638;pointer-events:none;mix-blend-mode:multiply;opacity:.72}
 .landmark svg{position:absolute;top:2%;width:82%;height:78%;fill:none;stroke:currentColor;stroke-width:2.5;
   filter:grayscale(.92) sepia(.48) hue-rotate(315deg) saturate(.72) contrast(1.12) drop-shadow(0 .02em .018em #694a273a);opacity:.62}
+.landmark:has(svg[data-art]){mix-blend-mode:normal;opacity:.92}
+.landmark svg[data-art]{background:var(--icon-art) center/contain no-repeat;filter:drop-shadow(0 .025em .022em #3b2b1f44);opacity:1}
+.landmark svg[data-art] use{display:none}
 .landmark b{position:absolute;bottom:4%;min-width:1.2em;border-radius:.18em;
   background:rgba(242,229,198,.66);box-shadow:0 0 0 1px currentColor;font:.295em/1.03 var(--brush);padding:.03em .09em}
 .slot[data-ground=high] .landmark,.slot[data-ground=focus] .landmark,
@@ -296,7 +299,9 @@ body.quiet *,body.quiet *:before,body.quiet *:after{animation-duration:.01ms!imp
 /* 宫门与虎符共用路线终点，血格始终朝向玩家。 */
 #capital{position:absolute;width:10%;height:calc(100% / 9);z-index:5;flex-direction:column;font-size:var(--p);touch-action:none;isolation:isolate}
 #capital>*{pointer-events:none}
+#capital .capital-art{position:absolute;inset:-27% -35% -17%;width:170%;height:144%;z-index:-1;object-fit:contain;filter:drop-shadow(.07em .11em .044em #221b16b0)}
 #capital .palace{position:absolute;inset:0;width:100%;height:100%;z-index:-1;filter:drop-shadow(0 .017em .012em #452e1d70)}
+#capital .palace{z-index:-2;opacity:.28}
 #capital.long-name b{font-size:.27em;top:46%;white-space:nowrap}
 #capital b{position:absolute;top:42%;font:normal .353em/1 var(--brush);color:#fff5c4;letter-spacing:-.04em;text-shadow:0 1px #142921}
 #hearts{display:flex;position:absolute;inset:79% 7% auto;height:14%;border-radius:.03em;background:#292016;gap:.023em;padding:.018em;box-shadow:0 0 0 .011em #e6c789}
@@ -418,6 +423,8 @@ body:not(.quiet) #bench .writ-mark{animation:stamp-in .35s ease-out both}
 .slot[data-hex=howl]{--hex-bg:#682042;--hex-edge:#ffb3be;--hex-wash:#a3275540}
 .slot[data-hex=riot]{--hex-bg:#503776;--hex-edge:#d1b0ff;--hex-wash:#66409152}
 .slot[data-hex=sima]{--hex-bg:#164f79;--hex-edge:#96dcff;--hex-wash:#328ac65c}
+.slot[data-hex=sima] .hex:before{content:'';position:absolute;inset:.55em -5% -5%;pointer-events:none;z-index:-1;
+  background:var(--hex-edge);mask:url("assets/art/vfx-frost.webp") center/contain no-repeat;opacity:.78}
 #land .slot[data-hex] :is(.piece,.pad){outline:1.5px solid var(--hex-bg);outline-offset:-1px;
   box-shadow:0 0 0 1px var(--hex-edge),inset 0 0 .21em var(--hex-wash)}
 .hex{display:flex;align-items:flex-start;justify-content:flex-end;position:absolute;z-index:10;inset:-.64em 0 0;
