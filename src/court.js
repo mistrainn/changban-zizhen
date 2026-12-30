@@ -27,11 +27,11 @@
       third:['急诏','战法冷却再缩短 25%。施法后场上余敌受到的兵将伤害提高 40%，持续 6 秒。'],
       fifth:['敕令','施法后，出战武将技能立刻就绪，下次出招免冷却。每将最多存一道令。']}
   };
-  const startFood=level=>level>=4?30:level>=2?24:22;
+  const startFood=level=>level>=4?18:level>=3?14:level>=2?12:10;
   function promotion(id,level){
     const r=rulers[id];
-    return [null,[r.style,r.desc],['备粮','开局桃子从 22 增至 24 枚。'],r.third,
-      ['增援','开局桃子从 24 增至 30 枚。每失去 1 点体力，驰援额外给 2 桃。'],r.fifth][level];
+    return [null,[r.style,r.desc],['备粮','开局桃子从 10 增至 12 枚。'],r.third,
+      ['增援','开局桃子从 14 增至 18 枚。每失去 1 点体力，驰援额外给 2 桃。'],r.fifth][level];
   }
   // 只依据这局锁定的国君与等级。纯净局和无军府的旧战局无高阶效果，改编成不会即时换能力。
   function talents(run){

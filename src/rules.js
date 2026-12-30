@@ -42,8 +42,8 @@
     shuffle(hand,random).forEach((k,i)=>give(FIELD+i,k));
     const s={
       ...battlefield,court:C.newCourt(),war:{},ver:VERSION,seed,phase:'prep',path,open,slots,id,clocks:{},
-      drawRng:bag.v,enemyRng:(seed^0x135a981d)>>>0,food:22,draws:0,dry:0,dug:0,merges:0,
-      time:0,life:LIFE,kills:0,defeated:0,peakCamp:0,peakAwake:0,mobs:[],zones:[],hexes:Array(FIELD).fill(null),
+      drawRng:bag.v,enemyRng:(seed^0x135a981d)>>>0,food:10,draws:0,dry:0,dug:0,merges:0,
+      time:0,life:LIFE,kills:0,defeated:0,peakCamp:0,peakAwake:0,breathWave:0,mobs:[],zones:[],hexes:Array(FIELD).fill(null),
       nextId:0,bossId:0
     };
     C.prepareWave(s,1);
@@ -88,6 +88,7 @@
     const nums=(o,keys)=>o&&keys.every(k=>Number.isFinite(o[k])&&o[k]>=0&&o[k]<1e90);
     if(!['seed','drawRng','enemyRng','id','food','draws','dry','dug','merges','life','kills','defeated','nextId','bossId'].every(k=>uint(s[k])))return false;
     if(s.awoke!==undefined&&typeof s.awoke!=='boolean')return false;
+    if(s.breathWave!==undefined&&(!Number.isSafeInteger(s.breathWave)||s.breathWave<0||s.breathWave>s.wave))return false;
     if([s.peakCamp,s.peakAwake].some(v=>v!==undefined&&(!uint(v)||v>FIELD*2)))return false;
     if(!s.seed||s.seed>0xffffffff||s.life>LIFE||(s.life===0)!==(s.phase==='ended')||s.bossId>=bosses.length)return false;
     if(!nums(s,['time'])||!connected(s.path)||s.path.length<20)return false;
@@ -507,6 +508,7 @@
     start() {
       const s=this.s;
       if(s.phase!=='prep'||!this.ready)return false;
+      delete s.breathWave;
       s.phase='fight';
       this.release();
       this.emit('start',{wave:this.wave});
@@ -534,6 +536,8 @@
       if(s.court.line!==null){s.court.line=null;this.emit('guardEnd',{count:s.court.routed});}
       const duration=s.waveTime;
       C.prepareWave(s,s.wave+1);
+      // 呼吸窗的起点只在清空在场敌军后记录，不能从本波出兵或预览时间推算。
+      s.breathWave=s.wave;
       this.wave=C.wavePlan(s);this.cursor=0;
       this.rebuild();
       this.emit('waveClear',{wave,duration,reward:wave.reward,next:this.wave});
@@ -548,7 +552,7 @@
       // 极端长局只增加后段控制抗性，前 46 波逐帧保持旧规则，避免医兵和击退在高波形成无尽控制循环。
       const m={k,id:++s.nextId,boss:idx,d,hp,max:hp,speed,armor:leader?.armor??def.armor,tenacity:def.tenacity+(1-def.tenacity)*.4*C.veteran(s.wave)+(1-def.tenacity)*.25*ramp(s.wave,46,60),
         slow:0,stun:0,shield:k==='盾'?Math.round(hp*.2):0,armorBreak:0,haste:0,rage:0,aura:'',
-        burn:0,burnDps:0,fireLeft:0,fireRate:0,weaken:0,mark:0,snare:0,ropeSlow:0,pulse:k==='医'?4:5,bossCd:boss?this.bossDelay(leader)*.64:0,prep:0,cells:[],...pathAt(s.path,d)};
+        burn:0,burnDps:0,fireLeft:0,fireRate:0,weaken:0,mark:0,snare:0,ropeSlow:0,pulse:k==='医'?4:k==='疾'?2.2:5,bossCd:boss?this.bossDelay(leader)*.64:0,prep:0,cells:[],...pathAt(s.path,d)};
       s.mobs.push(m);
       if(boss)this.emit('boss',{mob:m});
       return m;
@@ -620,7 +624,7 @@
               for(const other of s.mobs)if(other!==m&&alive(other)&&!other.burn&&!other.fireLeft&&!other.flame&&!other.noHeal&&!other.chaos&&inside(m,other,2))
                 other.hp=Math.min(other.max,other.hp+other.max*.08*(other.chill?.65:1));
               this.emit('heal',{m});
-            }else{m.pulse=5;if(!m.blocked&&!m.chaos)m.haste=1.3;}
+            }else{m.pulse=2.2;if(!m.blocked&&!m.chaos)m.haste=1.3;}
           }
         }
       }

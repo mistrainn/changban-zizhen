@@ -232,7 +232,7 @@ module.exports=test=>{
     C.disrupt(g,'blaze',[i]);s.tactic=0;
     const food=s.food,reward=g.wave.reward,count=s.mobs.length;
     assert.ok(g.useTactic());assert.equal(s.wave,2);
-    assert.equal(s.food,food+count*2+reward);
+      assert.equal(s.food,food+count*C.foes.卒.drop+reward);
     assert.ok(s.hexes.every(x=>!x));assert.equal(s.phase,'prep');
     const before=C.clone(s);
     g.tick();g.checkClear();assert.equal(g.useTactic(),false);assert.deepEqual(s,before);

@@ -233,7 +233,7 @@ module.exports=test=>{
   test('刘恒前十批锁价，后续逐步追平，击破敌将不能把体力加到五点',()=>{
     const p=funded();buy(p,'rulers','wei',5);
     const g=new Game(543,()=>{},null,p),s=g.s;
-    assert.equal(s.food,30);assert.equal(s.life,4);
+    assert.equal(s.food,18);assert.equal(s.life,4);
     s.food=3000;
     for(let n=0;n<25;n++){
       const cost=g.cost,before=s.food;
@@ -253,6 +253,7 @@ module.exports=test=>{
       const p=funded();buy(p,'rulers',id);
       const g=new Game(544,()=>{},null,p),s=g.s;
       const item=clone(s.slots[STASH]);
+      s.food=100;
       assert.equal(item.k,k);assert.equal(g.recruit(),'');assert.deepEqual(s.slots[STASH],item);
       const dest=k==='影'?s.slots.findIndex((u,i)=>i<FIELD&&u?.k==='弓'):
         s.open.findIndex((open,i)=>!open&&g.onLand(i));

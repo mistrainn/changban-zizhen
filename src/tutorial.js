@@ -12,7 +12,7 @@
     {from:90,to:26,card:'铲',title:'开出新阵位',aim:'「白」正下方的地格',why:'李白成将！随机抽到的铲子能开一格。'},
     {from:92,to:C.STASH,card:'刀',title:'留住好牌',aim:'最右边的「留」',why:'换牌会舍弃兵营余牌。留牌位能保住一张。'}
   ];
-  const draw={button:'recruit',title:'补充兵营',action:'花 20 桃，点「换五张」',why:'击破敌军赚桃子。换牌越来越贵，先用好手牌。'};
+  const draw={button:'recruit',title:'补充兵营',action:'花 '+C.levelCost(0)+' 桃，点「换五张」',why:'击破敌军赚桃子。换牌越来越贵，先用好手牌。'};
   const chain={from:93,to:26,card:'起',title:'竖排连营',aim:'「白」下方的新格',why:'上姓下名也成将。两将共用一个「白」。'};
   const march={button:'primary',title:'守住城门',action:'点「开战」，守住第一波',why:'破波后自动迎敌。选牌或拖牌时，休整倒计时会等你。'};
   const wait={button:'speed',title:'战法蓄力',action:'武将自动出招，可点 3× 加速',why:'迎敌不停表。拖牌自动缓时，松手恢复倍速。'};
@@ -22,18 +22,25 @@
   const hallPage=step=>pages.find(key=>hallStep(key)===step);
   // 用棋盘推导下一步，刷新、撤销或取消选中都不依赖另外保存的步数。
   function task(s){
-    if(s.seed!==seed||s.field!=='虎牢关'||!s.run||s.phase==='ended'||s.wave!==1||s.carry)return null;
+    if(s.seed!==seed||s.field!=='虎牢关'||!s.run||s.phase==='ended'||(s.wave!==1&&!(s.wave===2&&s.draws<=1))||s.carry)return null;
     let item,index;
     if(s.phase==='prep'){
       if(!s.draws){
+        if(s.wave>1){index=6;item=draw;}
+        else {
         index=moves.findIndex(m=>s.slots[m.from]);
-        if(index<0){index=5;item=draw;}
+        if(index<0){
+          // 首波先用起手牌开战。破波后才给第一次换牌，避免教程带头教玩家零秒抽牌。
+          if(s.wave===1){index=5;item=march;}
+          else {index=6;item=draw;}
+        }
         else item=moves[index];
+        }
       }else if(s.draws===1){
-        if(s.slots[chain.to]?.k==='起'){index=7;item=march;}
-        else {index=6;item=chain;}
+        if(s.slots[chain.to]?.k==='起'){index=5;item=march;}
+        else {index=7;item=chain;}
       }
-      if(!item||(item.card&&s.slots[item.from]?.k!==item.card)||(item===draw&&s.food<20))return null;
+        if(!item||(item.card&&s.slots[item.from]?.k!==item.card)||(item===draw&&s.food<C.levelCost(0)))return null;
     }else{
       index=8;
       // 首战起始冷却为 16 秒。施放后不再限制操作，清波时也会自动结束教学。
@@ -62,6 +69,8 @@
   // 重温军府时用相同开局跑完一战。演练档从不接收正式档案，也不能向正式档案结算。
   function example(){
     const profile=C.newProfile(),game=new C.Game(seed,()=>{},null,profile);
+    // 军府演练只展示操作流程，不代表正式局的开局粮草。
+    game.s.food=100;
     for(const action of [...moves,draw,chain]){
       const error=action===draw?game.recruit():game.put(action.from,action.to).error;
       if(error)throw Error(error);

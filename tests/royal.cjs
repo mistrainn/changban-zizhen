@@ -38,7 +38,7 @@ module.exports=test=>{
     for(const id of C.lords){
       for(const lv of [1,2,3,4,5]){
         const p=B.makeProfile('max4:'+id+':'+lv),g=new Game(132,()=>{},null,p),s=g.s;
-        assert.equal(s.food,[0,22,24,24,30,30][lv]);
+        assert.equal(s.food,[0,10,12,14,18,18][lv]);
         assert.equal(s.life,id==='wei'?3:4);assert.equal(g.terms.guard,false);
         assert.equal(C.reliefPerLife(20,id,lv),(id==='han'?7:5)+(lv>=4?2:0));
         assert.equal(C.planChanged(s,p),false);
@@ -193,12 +193,13 @@ module.exports=test=>{
   });
   test('点将只统计付费兵营的真实命中，留牌、搬动、消耗和读档均不增记',()=>{
     const p=B.makeProfile('picks'),g=new Game(1136,()=>{},null,p),s=g.s;
-    assert.equal(s.run.hits||0,0);assert.equal(g.recruit(),'');
+    s.food=100;assert.equal(s.run.hits||0,0);assert.equal(g.recruit(),'');
     assert.deepEqual(s.slots.slice(FIELD,STASH).map(u=>u.writ||''),['','','','李','白']);
     assert.equal(s.run.hits,2);assert.equal(g.put(93,STASH).type,'move');
     const saved=body(p,s);assert.deepEqual(saved.state,s);
     const copy=new Game(1,()=>{},saved.state,saved.profile);
     assert.equal(copy.s.run.hits,2);
+    copy.s.food=0;
     assert.equal(copy.recruit(),'桃子不足，击破敌军可获得补给');
     assert.equal(copy.s.run.hits,2);copy.s.food=500;
     const old=copy.s.slots[STASH];

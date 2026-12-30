@@ -540,7 +540,8 @@
   // 首波整备不计时。破波和载入整备存档都从对应波次的完整呼吸窗开始。
   function beginBreath(){
     const s=game.s;
-    breath=!practice&&s.phase==='prep'&&C.inProgress(s)?
+    const cleared=s.breathWave===s.wave||s.breathWave===undefined&&s.phase==='prep'&&s.wave>1;
+    breath=!practice&&s.phase==='prep'&&C.inProgress(s)&&cleared?
       {left:C.breathSeconds(C.clearedWaves(s)),busy:false}:null;
   }
   function syncBreath(elapsed=0){

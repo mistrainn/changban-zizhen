@@ -63,11 +63,11 @@
 
   // 护甲 a 抵消 a/(100+a) 的物理伤害。韧性按比例缩短眩晕、减速与击退。
   const foes={
-    卒:{name:'步卒',hp:38,speed:.99,armor:0,tenacity:0,drop:2,harm:1,color:'#9b3a28',desc:'成群行进，适合用范围攻击。'},
-    疾:{name:'疾兵',hp:26,speed:1.48,armor:0,tenacity:.1,drop:2,harm:1,color:'#b55617',desc:'每 5 秒疾驰 1.3 秒，提速 45%。'},
-    盾:{name:'盾兵',hp:53,speed:.78,armor:65,tenacity:.35,drop:3,harm:1,color:'#5c5044',desc:'携带额外 20% 生命的护盾，破甲可以让友军集火。'},
-    医:{name:'军医',hp:33,speed:.9,armor:8,tenacity:0,drop:4,harm:1,color:'#547535',desc:'每 4 秒为周围 2 格的友军恢复 8% 生命。'},
-    将:{name:'敌将',hp:440,speed:.86,armor:22,tenacity:.6,drop:18,harm:3,color:'#8f1f2e',desc:'击破后可为国君恢复 1 点体力。'}
+    卒:{name:'步卒',hp:38,speed:.99,armor:0,tenacity:0,drop:1,harm:1,color:'#9b3a28',desc:'成群行进，适合用范围攻击。'},
+    疾:{name:'疾兵',hp:26,speed:1.48,armor:0,tenacity:.1,drop:1,harm:1,color:'#b55617',desc:'入场约 2.2 秒后疾驰 1.3 秒，提速 45%。'},
+    盾:{name:'盾兵',hp:53,speed:.78,armor:65,tenacity:.35,drop:2,harm:1,color:'#5c5044',desc:'携带额外 20% 生命的护盾，破甲可以让友军集火。'},
+    医:{name:'军医',hp:33,speed:.9,armor:8,tenacity:0,drop:2,harm:1,color:'#547535',desc:'每 4 秒为周围 2 格的友军恢复 8% 生命。'},
+    将:{name:'敌将',hp:440,speed:.86,armor:22,tenacity:.6,drop:12,harm:3,color:'#8f1f2e',desc:'击破后可为国君恢复 1 点体力。'}
   };
   const bosses=[
     {name:'陆逊',skill:'blaze',tag:'火烧连营',cd:10.5,wind:2.4,hp:1.05,speed:.95,armor:14,
