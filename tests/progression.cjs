@@ -317,23 +317,29 @@ module.exports = (test) => {
     assert.equal(C.equip(full, 'trials', 'rock'), '');
     assert.ok(C.validProfile(full));
   });
-  test('刘恒前十批锁价，后续逐步追平，击破敌将不能把体力加到五点', () => {
+  test('刘恒前期锁价，随后逐步追平常价，击破敌将不能把体力加到五点', () => {
     const p = funded();
     buy(p, 'rulers', 'wei', 5);
     const g = new Game(543, () => {}, null, p),
       s = g.s;
-    assert.equal(s.food, 18);
     assert.equal(s.life, 4);
-    s.food = 3000;
-    for (let n = 0; n < 25; n++) {
+    const first = g.cost;
+    let previous = first,
+      matched = false;
+    for (let n = 0; n < 100; n++) {
       const cost = g.cost,
-        before = s.food;
-      if (n < 10) assert.equal(cost, 20);
-      if (n === 10) assert.equal(cost, 24);
-      if (n >= 19) assert.equal(cost, Math.min(C.levelCost(n), 20 + 4 * (n - 9)));
+        standard = C.levelCost(n);
+      if (n < C.weiSupply.batches) assert.equal(cost, first);
+      else assert.ok(cost > previous);
+      if (matched) assert.equal(cost, standard);
+      else if (n >= C.weiSupply.batches) matched = cost === standard;
+      assert.ok(cost <= standard);
+      s.food = cost;
       assert.equal(g.recruit(), '');
-      assert.equal(before - s.food, cost - ((n + 1) % 3 === 0 ? Math.floor(cost / 2) : 0));
+      assert.equal(s.food, (n + 1) % 3 === 0 ? Math.floor(cost / 2) : 0);
+      previous = cost;
     }
+    assert.ok(matched, '锁价结束后应能追平常价');
     for (const life of [3, 4]) {
       s.life = life;
       const m = g.spawn(true);

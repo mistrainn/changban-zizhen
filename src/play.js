@@ -83,6 +83,11 @@
     practice = null,
     coach;
   const currentTask = () => (lesson === 'board' ? T.task(game.s) : null);
+  function finishBoardIfDone() {
+    if (lesson !== 'board' || currentTask()) return;
+    lesson = 'first';
+    if (practice) queueMicrotask(() => practiceReport());
+  }
   function teach() {
     if (!coach || (lesson !== 'board' && !coach.step)) return;
     coach.render(currentTask(), {
@@ -709,7 +714,7 @@
       updateDiscoveries();
     }
     if (ev === 'waveClear') {
-      if (lesson === 'board') lesson = 'first';
+      finishBoardIfDone();
       beginBreath();
       grace = 0;
       waveHUD.banner('第 ' + p.wave.n + ' 波已破 · 桃子 +' + p.reward, true);
@@ -718,7 +723,6 @@
       updateHUD();
       updateDiscoveries();
       save();
-      if (practice) queueMicrotask(() => practiceReport());
       return;
     }
     if (ev === 'warning') waveHUD.banner('敌将读条 · ' + p.name);
@@ -837,6 +841,7 @@
       if (undo.length > 24) undo.shift();
     }
     if (r.type === 'merge' && !pref.quietFX) converge(a, b);
+    finishBoardIfDone();
     changed = true;
     select(-1);
     drawGrid(r);
@@ -891,6 +896,7 @@
       notice(msg);
       return;
     }
+    finishBoardIfDone();
     undo = [];
     changed = true;
     select(-1);
@@ -927,7 +933,7 @@
         : null;
   }
   function syncBreath(elapsed = 0) {
-    const busy = selected >= 0 || !!drag || !game.ready;
+    const busy = selected >= 0 || !!drag || !game.ready || !!currentTask();
     if (!busy) breath.left = breath.busy ? 1.5 : Math.max(0, breath.left - elapsed);
     breath.busy = busy;
   }
@@ -1933,7 +1939,6 @@
       inspectTactic();
       return;
     }
-    if (lesson === 'board') lesson = 'first';
     undo = [];
     select(-1);
     drawGrid();

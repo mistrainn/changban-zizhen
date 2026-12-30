@@ -56,19 +56,15 @@ module.exports = (test) => {
       held;
     for (const [i, kind] of kinds.entries()) {
       const t = T.task(restored.s);
-      assert.equal(t.index, i);
-      assert.equal(T.accepts(t, 'recruit'), i === 6);
-      assert.equal(T.accepts(t, 'primary'), i === 5);
+      assert.equal(T.accepts(t, 'recruit'), kind === 'draw');
+      assert.equal(T.accepts(t, 'primary'), kind === 'start');
       assert.ok(!T.accepts(t, 'swapmap') && !T.accepts(t, 'tactic'));
       const prev = C.clone(restored.s);
       assert.equal(perform(restored), kind);
       if (kind === 'start') {
-        for (let n = 0; n < 1800 && restored.s.phase === 'fight'; n++) restored.tick();
-        for (const m of restored.s.mobs) restored.damageMob(m, m.hp + m.shield, null, true);
-        restored.tick();
+        while (restored.s.phase === 'fight' && restored.s.time < 60) restored.tick();
       }
       assert.ok(C.validate(restored.s));
-      assert.equal(T.task(prev).index, i);
       if (i === 0) assert.ok(restored.byCell[t.to][0].coverage.length >= 3);
       if (i === 1) assert.equal(restored.s.slots[t.to].lv, 2);
       if (i === 2)
@@ -87,7 +83,8 @@ module.exports = (test) => {
       }
       if (i === 5) {
         assert.deepEqual(restored.s.slots[C.STASH], held);
-        assert.ok(restored.s.wave >= 2 && ['prep', 'fight'].includes(restored.s.phase));
+        assert.equal(restored.s.wave, 2);
+        assert.equal(restored.s.phase, 'prep');
       }
       const beforeDraw = prev.food;
       if (i === 6) assert.equal(restored.s.food, beforeDraw - purchase);
@@ -95,7 +92,8 @@ module.exports = (test) => {
       first.open();
       assert.ok(first.save(profile, restored.s, 'board'));
       const loaded = mk().open();
-      assert.ok(['board', 'first'].includes(T.initial(loaded)));
+      assert.equal(T.initial(loaded), i === kinds.length - 1 ? 'first' : 'board');
+      assert.deepEqual(T.task(loaded.state), T.task(restored.s));
       restored = new C.Game(1, () => {}, loaded.state, loaded.profile);
     }
     const heroes = restored.towers.filter((t) => t.hero);
@@ -109,7 +107,14 @@ module.exports = (test) => {
     assert.equal(heroes[0].right, heroes[1].left);
     assert.ok(heroes.every((t) => t.coverage.length > 0 && t.camp === 2 && t.piercing));
     assert.equal(restored.buffs[0].bond.name, '诗剑双绝');
-    assert.ok(C.totalFinds(C.firstFinds(profile, restored.s.run.log)) >= 0);
+    assert.equal(T.task(restored.s), null);
+    const finds = () => C.firstFinds(profile, restored.s.run.log);
+    assert.deepEqual(finds().heroes, ['李白']);
+    assert.deepEqual(finds().bonds, []);
+    assert.ok(restored.start());
+    restored.tick();
+    assert.deepEqual(finds().heroes, ['李白', '白起']);
+    assert.deepEqual(finds().bonds, ['诗剑双绝']);
   });
   test('教学战法保留真实冷却和击破，跨存档不会多放一次，真实收兵只结算一次', () => {
     const { game, profile } = fresh();
@@ -117,22 +122,25 @@ module.exports = (test) => {
     assert.equal(T.task(game.s).button, 'speed');
     assert.ok(!T.accepts(T.task(game.s), 'tactic'));
     assert.equal(game.useTactic(), false);
-    while (game.active && game.s.time < 20 && T.task(game.s).button === 'speed') game.tick();
+    while (game.s.phase === 'fight' && game.s.time < 60 && !game.canCast) game.tick();
     const { state } = read(encode(profile, game.s, 'board'), true);
     const copy = new C.Game(1, () => {}, state, profile);
     assert.equal(T.task(state).button, 'primary');
     assert.ok(T.accepts(T.task(state), 'primary'));
     assert.equal(state.tactic, 0);
-    assert.ok(state.run.log.heroes && typeof state.run.log.heroes === 'object');
-    assert.ok(state.mobs.length > 1 && state.mobs.length <= 7);
+    assert.ok(state.run.log.heroes.李白 > 0);
+    assert.ok(state.mobs.length > 0);
     const expected = state.kills + state.mobs.length;
     assert.ok(copy.useTactic());
     assert.equal(state.kills, expected);
     assert.equal(state.tactic, C.battlefields.虎牢关.cd);
-    assert.ok(
-      [null, 'recruit'].includes(T.task(read(encode(profile, state, 'board'), true).state)?.button || null)
-    );
     assert.equal(copy.useTactic(), false);
+    while (state.phase === 'fight' && state.time < 60) copy.tick();
+    const after = read(encode(profile, state, 'board'), true);
+    assert.equal(T.initial(after), 'board');
+    assert.equal(T.task(after.state).button, 'recruit');
+    after.state.food = 0;
+    assert.equal(T.initial(after), 'first', '余额不足时交还操作权');
     assert.equal(C.settle(profile, state, true), null);
     while (copy.active && state.time < C.retireAt) {
       if (state.phase === 'prep') assert.ok(copy.start());
@@ -140,7 +148,8 @@ module.exports = (test) => {
     }
     const receipt = C.settle(profile, state, true);
     assert.ok(receipt.total > 0);
-    assert.ok(Array.isArray(receipt.finds.bonds));
+    assert.deepEqual(receipt.finds.heroes, ['李白']);
+    assert.deepEqual(receipt.finds.bonds, []);
     assert.equal(C.settle(profile, state, true), null);
     assert.equal(profile.merit, receipt.total);
     assert.ok(C.validProfile(profile));
@@ -151,6 +160,7 @@ module.exports = (test) => {
       s = a.game.s;
     assert.ok(C.validate(s) && s.phase === 'ended' && s.time > C.retireAt);
     assert.ok(C.validProfile(a.profile));
+    assert.deepEqual(a.receipt.finds.bonds, ['诗剑双绝']);
     assert.equal(a.profile.earned, C.estimate(C.newProfile(), s).total);
     const before = C.clone(b.profile);
     assert.deepEqual(before, a.profile);

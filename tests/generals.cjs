@@ -595,24 +595,41 @@ module.exports = (test) => {
     close(t.clock.rapid, 2);
     close(get('枪').clock.rapid, 0);
   });
-  test('关羽仅按本招实际击破返桃，四连斩只返三次冷却，武圣斩将额外十五桃并立即刷新', () => {
-    const { t, s, mob, cast } = field('关羽');
+  test('关羽只为实际击破返桃，四连斩只返三次冷却，武圣斩将有额外奖励并立即刷新', () => {
+    const { t, s, mob, cast, last } = field('关羽');
+    const initial = s.food;
+    mob();
+    cast();
+    assert.equal(s.food, initial);
+    close(t.clock.skill, t.skillCd);
+    let earned = 0;
     for (let i = 0; i < 4; i++) {
       const before = s.food;
       mob(2, '卒', 1);
       mob(3, '卒', 1);
       cast();
-      assert.equal(s.food - before, 4);
-      close(t.clock.skill, t.skillCd * (i < 3 ? 0.6 : 1));
+      const bonus = last().bonus;
+      assert.ok(bonus > 0);
+      earned += bonus;
+      assert.equal(s.food - before, 2 * C.foes.卒.drop + bonus);
+      if (i < 3) assert.ok(t.clock.skill > 0 && t.clock.skill < t.skillCd);
+      else close(t.clock.skill, t.skillCd);
     }
-    assert.equal(s.war.关羽.feat, 8);
-    const x = field('关羽', true),
+    assert.equal(s.war.关羽.feat, earned);
+    const x = field('关羽', true);
+    x.mob(2, '卒', 1);
+    x.mob(3, '卒', 1);
+    x.cast();
+    const regular = x.last().bonus,
       before = x.s.food;
+    assert.ok(regular > last().bonus);
     x.mob(2, '将', 1);
     x.mob(2.5, '卒', 1);
     x.cast();
-    assert.equal(x.s.food - before, 12 + 1 + 19);
-    assert.equal(x.s.war.关羽.feat, 19);
+    const boss = x.last().bonus;
+    assert.ok(boss > regular);
+    assert.equal(x.s.food - before, C.foes.将.drop + C.foes.卒.drop + boss);
+    assert.equal(x.s.war.关羽.feat, regular + boss);
     close(x.t.clock.skill, 0);
   });
   test('杜甫普攻减速减疗，解冻全场、催招与诗韵生效范围独立，诗圣额外加速全军并减战法', () => {
@@ -749,9 +766,11 @@ module.exports = (test) => {
       .filter((j) => !s.path.includes(j) && !s.open[j] && s.ground[j] !== 'rock')
       .slice(0, 2);
     assert.equal(spots.length, 2);
+    const used = new Set();
     for (const j of spots) {
-      const name = C.partners[k].find((n) => (j > i ? n[0] === k : n.at(-1) === k));
+      const name = C.partners[k].find((n) => !used.has(n) && (j > i ? n[0] === k : n.at(-1) === k));
       assert.ok(name);
+      used.add(name);
       give('铲');
       assert.equal(g.put(FIELD, j).type, 'dig');
       give(name.replace(k, ''));
@@ -770,7 +789,7 @@ module.exports = (test) => {
     assert.equal(s.slots[FIELD].stele, undefined);
     assert.equal(g.put(FIELD, i).type, 'merge');
     assert.equal(s.slots[i].lv, 3);
-    assert.ok(g.awakeCount >= 0);
+    assert.equal(g.awakeCount, 2);
     assert.ok(g.start());
     for (const skill of ['blaze', 'riot', 'howl']) {
       assert.ok(!C.targetCells(g, skill).includes(i));

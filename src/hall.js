@@ -117,7 +117,7 @@
         })
         .join(
           ''
-        )}</div><p class="muted-row">2 级开局 24 桃。4 级开局 30 桃，每点体力多获 2 桃驰援。所有国君均有一次虎符救驾。天命「背水」会禁用虎符。</p>`
+        )}</div><p class="muted-row">2 级开局 ${C.startFood(2)} 桃，3 级 ${C.startFood(3)} 桃。4 级开局 ${C.startFood(4)} 桃，每点体力多获 2 桃驰援。所有国君均有一次虎符救驾。天命「背水」会禁用虎符。</p>`
     );
   }
   function fieldPage(p) {

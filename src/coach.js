@@ -24,18 +24,17 @@
       `<span class="practice-tile">${name}${label ? '<small>' + label + '</small>' : ''}</span>`;
     const arrow = symbol('next');
     const pair = `<div class="mini-pair">${tile('李')}${tile('白')}${tile('起')}</div>`;
-    const scenes = [
-      tile('枪') + arrow + tile('＋'),
-      tile('弓', '★1') + ' + ' + tile('弓', '★1') + arrow + tile('弓', '★2'),
-      rule,
-      symbol('shovel') + arrow + tile('＋'),
-      tile('刀') + arrow + tile('留'),
-      symbol('peach') + ' 20 ' + arrow + ' 五张',
-      pair,
-      pair + arrow + symbol('knot'),
-      symbol('stone') + arrow + tile('敌'),
-    ];
-    return scenes[t.index];
+    if (t.fighting) return symbol('stone') + arrow + tile('敌');
+    if (t.button === 'recruit') return symbol('peach') + ' ' + t.cost + ' ' + arrow + ' 五张';
+    if (t.button === 'primary') return rule + arrow + tile('敌');
+    return {
+      枪: tile('枪') + arrow + tile('＋'),
+      弓: tile('弓', '★1') + ' + ' + tile('弓', '★1') + arrow + tile('弓', '★2'),
+      白: rule,
+      铲: symbol('shovel') + arrow + tile('＋'),
+      刀: tile('刀') + arrow + tile('留'),
+      起: pair + arrow + symbol('knot'),
+    }[t.card];
   }
   function ring(el, active, pad = 3) {
     const r = el.getBoundingClientRect(),
@@ -117,17 +116,17 @@
             ? '再点' + t.aim
             : '先点兵营里的「' + t.card + '」'
         : waiting && speed > 1
-          ? '已加速至 ' + speed + '×，看白起出招'
+          ? '已加速至 ' + speed + '×，看李白出招'
           : t.action;
       this.action = action;
       $('coachExit').textContent = practice ? '退出演练' : '跳过引导';
-      $('coachStep').textContent = (practice ? '演练' : '首战') + ' ' + (t.index + 1) + '/9';
+      $('coachStep').textContent = (practice ? '演练' : '首战') + ' ' + (t.index + 1) + '/' + T.stepCount;
       $('coachTitle').textContent = t.title;
       $('coachAction').classList.remove('correcting');
       $('coachAction').textContent = action;
       $('coachExample').innerHTML = illustration(t);
       $('coachReason').textContent = t.why;
-      $('coachMeter').style.transform = 'scaleX(' + (t.index + 1) / 9 + ')';
+      $('coachMeter').style.transform = 'scaleX(' + (t.index + 1) / T.stepCount + ')';
       $('coach').dataset.step = String(t.index + 1);
       this.point();
     }

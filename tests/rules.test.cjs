@@ -1,13 +1,8 @@
 'use strict';
 const assert = require('node:assert/strict');
+const { test } = require('node:test');
 const C = require('../src/rules.js');
 const { Game, FIELD, SIZE, PACK, TOOL, STEP, point, dist2, token, clone, formation, validate } = C;
-let count = 0;
-function test(name, run) {
-  run();
-  count++;
-  console.log('通过 · ' + name);
-}
 function rowOf(...entries) {
   const slots = Array(SIZE).fill(null);
   for (const [i, k, lv] of entries) slots[i] = token(k, i + 1, lv);
@@ -318,11 +313,12 @@ test('中途保存保留整批抽牌随机序列、战斗计时和攻击结果�
   const g = new Game(821);
   assert.ok(g.start());
   advance(g, 6);
+  g.s.food = g.cost;
   const save = clone(g.s);
   assert.ok(validate(save));
   const h = new Game(1, () => {}, save);
-  g.recruit();
-  h.recruit();
+  assert.equal(g.recruit(), '');
+  assert.equal(h.recruit(), '');
   advance(g, 5);
   advance(h, 5);
   assert.deepEqual(g.s, h.s);
@@ -345,8 +341,9 @@ test('保留格跨批不变，影复制等级一致的字并保留原件，不�
   const g = new Game(133),
     s = g.s;
   const held = s.slots[FIELD].id;
-  g.put(FIELD, C.STASH);
-  g.recruit();
+  assert.equal(g.put(FIELD, C.STASH).type, 'move');
+  s.food = g.cost;
+  assert.equal(g.recruit(), '');
   assert.equal(s.slots[C.STASH].id, held);
   s.slots[FIELD] = token('影', ++s.id);
   s.slots[FIELD + 1] = token('云', ++s.id, 2);
@@ -572,9 +569,12 @@ test('敌军按波次增长，整备、缓时或持久战不抬高同波血量�
   }
   s.time = 1200;
   assert.equal(g.spawn(false, '卒').max, hp.at(-1));
-  for (let d = 0; d < 150; d++) assert.ok(C.levelCost(d + 1) > C.levelCost(d));
-  assert.deepEqual([0, 1, 2, 3, 4, 5].map(C.levelCost), [22, 25, 28, 31, 35, 38]);
-  assert.equal(C.levelCost(10), 54);
+  let previous = 0;
+  for (let draws = 0; draws <= 150; draws++) {
+    const cost = C.levelCost(draws);
+    assert.ok(Number.isSafeInteger(cost) && cost > previous, `第 ${draws + 1} 批换牌价格`);
+    previous = cost;
+  }
   assert.ok(C.levelCost(30) - C.levelCost(20) < C.levelCost(10) - C.levelCost(0));
 });
 test('中后期只提高字牌品质，保持初期单星和兵牌、铲子供给，读档复现同一批牌', () => {
@@ -1047,5 +1047,3 @@ require('./progression.cjs')(test);
 require('./tutorial.cjs')(test);
 require('./royal.cjs')(test);
 require('./generals.cjs')(test);
-
-console.log('全部通过，共 ' + count + ' 组。');

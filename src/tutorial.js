@@ -49,6 +49,7 @@
   ];
   const draw = {
     button: 'recruit',
+    cost: C.levelCost(0),
     title: '补充兵营',
     action: '花 ' + C.levelCost(0) + ' 桃，点「换五张」',
     why: '击破敌军赚桃子。换牌越来越贵，先用好手牌。',
@@ -69,115 +70,91 @@
   };
   const wait = {
     button: 'speed',
+    fighting: true,
     title: '战法蓄力',
     action: '武将自动出招，可点 3× 加速',
     why: '迎敌不停表。拖牌自动缓时，松手恢复倍速。',
   };
   const cast = {
     button: 'primary',
+    fighting: true,
     title: '释放战法',
     action: '点「落石」清敌',
     why: '落石击溃最前的 7 名普通敌人。错过也能自动破波。',
   };
+  const steps = [...moves, march, wait, draw, chain];
   const pages = ['book', 'rulers', 'fields', 'picks', 'trials', 'home'];
   const hallStep = (key) => (pages.includes(key) ? 'hall/' + key : '');
   const hallPage = (step) => pages.find((key) => hallStep(key) === step);
   // 用棋盘推导下一步，刷新、撤销或取消选中都不依赖另外保存的步数。
   function task(s) {
-    if (
-      s.seed !== seed ||
-      s.field !== '虎牢关' ||
-      !s.run ||
-      s.phase === 'ended' ||
-      (s.wave !== 1 && !(s.wave === 2 && s.draws <= 1)) ||
-      s.carry
-    )
-      return null;
-    let item, index;
-    if (s.phase === 'prep') {
-      if (!s.draws) {
-        if (s.wave > 1) {
-          index = 6;
-          item = draw;
-        } else {
-          index = moves.findIndex((m) => s.slots[m.from]);
-          if (index < 0) {
-            // 首波先用起手牌开战。破波后才给第一次换牌，避免教程带头教玩家零秒抽牌。
-            if (s.wave === 1) {
-              index = 5;
-              item = march;
-            } else {
-              index = 6;
-              item = draw;
-            }
-          } else item = moves[index];
-        }
-      } else if (s.draws === 1) {
-        if (s.slots[chain.to]?.k === '起') {
-          index = 5;
-          item = march;
-        } else {
-          index = 7;
-          item = chain;
-        }
-      }
-      if (
-        !item ||
-        (item.card && s.slots[item.from]?.k !== item.card) ||
-        (item === draw && s.food < C.levelCost(0))
-      )
-        return null;
-    } else {
-      index = 8;
-      // 首战起始冷却为 16 秒。施放后不再限制操作，清波时也会自动结束教学。
-      if (s.tactic > 16) return null;
+    if (s.seed !== seed || s.field !== C.firstBattle.field || !s.run || s.carry) return null;
+    let item;
+    if (s.wave === 1 && s.phase === 'prep' && !s.draws) {
+      item = moves.find((m) => s.slots[m.from]) || march;
+    } else if (s.wave === 1 && s.phase === 'fight') {
       item = s.tactic || !s.mobs.length ? wait : cast;
+    } else if (
+      s.wave === 2 &&
+      s.phase === 'prep' &&
+      s.open[chain.to] &&
+      !s.slots[chain.to] &&
+      s.slots[16]?.k === '白'
+    ) {
+      // 首波破敌赚到补给后才换牌。旧档若已挪动卡牌或无法支付，就交还操作权。
+      if (!s.draws && s.food >= draw.cost) item = draw;
+      if (s.draws === 1) item = chain;
     }
-    return { ...item, index };
+    if (!item || (item.card && s.slots[item.from]?.k !== item.card)) return null;
+    return { ...item, index: steps.indexOf(item === cast ? wait : item) };
   }
   function initial(local, returning) {
     if (!local) return returning ? '' : 'welcome';
     const { lesson, state, profile } = local;
     if (hallPage(lesson)) return lesson;
     if (lesson === 'first') return 'first';
-    if (
-      lesson === 'board' &&
-      state.seed === seed &&
-      !profile.history.length &&
-      (state.wave > 1 || (state.phase === 'fight' && state.tactic > 16))
-    )
-      return 'first';
     if (!profile.history.length && (lesson === 'welcome' || lesson === 'board') && task(state)) return lesson;
+    if (lesson === 'board' && state.seed === seed && !profile.history.length) return 'first';
     return '';
   }
   function accepts(t, id) {
     if (!t) return true;
     if (id === 'sound' || id === 'menu') return true;
-    if (id === 'undo') return t.index < 8;
-    if (t.index === 8) return id === 'primary' || id === 'speed' || id === 'recruit';
+    if (id === 'undo') return !t.fighting;
+    if (t.fighting && id === 'speed') return true;
     return t.button === id;
   }
   // 重温军府时用相同开局跑完一战。演练档从不接收正式档案，也不能向正式档案结算。
   function example() {
     const profile = C.newProfile(),
       game = new C.Game(seed, () => {}, null, profile);
-    // 军府演练只展示操作流程，不代表正式局的开局粮草。
-    game.s.food = 100;
-    for (const action of [...moves, draw, chain]) {
-      const error = action === draw ? game.recruit() : game.put(action.from, action.to).error;
-      if (error) throw Error(error);
-    }
-    if (!game.start()) throw Error('演练未能开战');
     let castOnce = false;
     while (game.active && game.s.time < 1200) {
-      if (game.s.phase === 'prep' && !game.start()) throw Error('演练未能迎敌');
+      if (game.s.phase === 'prep') {
+        let action;
+        while ((action = task(game.s)) && (action.card || action.button === 'recruit')) {
+          const error = action.card ? game.put(action.from, action.to).error : game.recruit();
+          if (error) throw Error(error);
+        }
+        if (!game.start()) throw Error('演练未能迎敌');
+      }
       if (!castOnce && game.s.tactic === 0) castOnce = game.useTactic();
       game.tick();
     }
     const receipt = C.settle(profile, game.s);
     return { game, profile, receipt };
   }
-  const tutorial = { seed, task, initial, accepts, hallStep, hallPage, pages, example };
+  const tutorial = {
+    seed,
+    task,
+    initial,
+    accepts,
+    hallStep,
+    hallPage,
+    pages,
+    example,
+    stepCount: steps.length,
+  };
   if (common) module.exports = tutorial;
   else root.Changban.tutorial = tutorial;
 })(globalThis);

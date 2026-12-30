@@ -57,8 +57,11 @@
             : '';
   // 前几批递增更明显，十批后回到较缓的长期斜率。五张里兵、字、工具的总体比例不随时间变。
   // 前几次换牌要留出取舍空间，中后期仍能持续购买，不把成长卡死。
-  const levelCost = (n) =>
-    n <= 10 ? 22 + 3 * n + Math.floor(n / 4) : 54 + (n - 10) + Math.floor((n - 10) / 2);
+  function levelCost(draws) {
+    const early = Math.min(draws, 10);
+    const late = draws - early;
+    return 22 + 3 * early + Math.floor(early / 4) + late + Math.floor(late / 2);
+  }
   const ramp = (t, from, to) => Math.max(0, Math.min(1, (t - from) / (to - from)));
   const power = [0, 1, 1.77, 3.1, 5.35, 9.1, 15.45, 26];
   const token = (k, id, lv = 1) => ({ k, id, lv });
@@ -118,7 +121,7 @@
       clocks: {},
       drawRng: bag.v,
       enemyRng: (seed ^ 0x135a981d) >>> 0,
-      food: 10,
+      food: C.startFood(1),
       draws: 0,
       dry: 0,
       dug: 0,
@@ -510,7 +513,9 @@
       const n = this.s.draws,
         price = levelCost(n);
       if (this.s.court.ruler !== 'wei') return price;
-      return n < 10 ? 20 : Math.min(price, 20 + 4 * (n - 9));
+      const supply = C.weiSupply;
+      if (n < supply.batches) return supply.price;
+      return Math.min(price, supply.price + supply.step * (n - supply.batches + 1));
     }
     bossDelay(def) {
       return def.cd * this.terms.bossRate;

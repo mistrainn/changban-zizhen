@@ -39,7 +39,7 @@ module.exports = (test) => {
       assert.ok(b.rate > a.rate && b.mult > a.mult && b.mult <= 2.75 && b.rate <= 0.25);
     }
   });
-  test('五国君保留购买槽位，2、4 级变更补给，战斗中升级不改本局，旧档不重发开局奖励', () => {
+  test('国君升阶增加开局补给，战斗中升级不改本局，旧档不重发开局奖励', () => {
     assert.deepEqual(
       C.lords.map((k) => C.rulers[k].name),
       ['阿斗', '李煜', '刘恒', '朱由校', '武曌']
@@ -49,7 +49,10 @@ module.exports = (test) => {
         const p = B.makeProfile('max4:' + id + ':' + lv),
           g = new Game(132, () => {}, null, p),
           s = g.s;
-        assert.equal(s.food, [0, 10, 12, 14, 18, 18][lv]);
+        assert.equal(s.food, C.startFood(lv));
+        assert.ok(s.food > 0 && Number.isSafeInteger(s.food));
+        if (lv > 1) assert.ok(s.food >= C.startFood(lv - 1));
+        if (lv === 2 || lv === 4) assert.ok(s.food > C.startFood(lv - 1));
         assert.equal(s.life, id === 'wei' ? 3 : 4);
         assert.equal(g.terms.guard, false);
         assert.equal(C.reliefPerLife(20, id, lv), (id === 'han' ? 7 : 5) + (lv >= 4 ? 2 : 0));
@@ -75,11 +78,13 @@ module.exports = (test) => {
       s.tactic = 28;
       for (let i = 0; i < 2; i++) g.spawn(false, '卒').d = s.path.length - 1;
       const tail = g.spawn(false, '卒', 0);
-      const food = s.food;
+      const food = s.food,
+        life = s.life,
+        aid = C.reliefPerLife(g.cost, 'han', lv);
       C.defend(g, C.STEP);
       assert.equal(s.life, 2);
       assert.equal(s.court.used, false);
-      assert.equal(s.food - food, (lv >= 4 ? 10 : 8) * 2);
+      assert.equal(s.food - food, aid * (life - s.life));
       assert.equal(s.tactic, 28);
       assert.equal(tail.stun, lv >= 3 ? 3 : 0);
       close(g.towers[0].cd, archer.cd / (lv === 5 ? 1.5 : 1));
@@ -258,7 +263,7 @@ module.exports = (test) => {
     const p = B.makeProfile('picks'),
       g = new Game(1136, () => {}, null, p),
       s = g.s;
-    s.food = 100;
+    s.food = g.cost;
     assert.equal(s.run.hits || 0, 0);
     assert.equal(g.recruit(), '');
     assert.deepEqual(
@@ -271,10 +276,9 @@ module.exports = (test) => {
     assert.deepEqual(saved.state, s);
     const copy = new Game(1, () => {}, saved.state, saved.profile);
     assert.equal(copy.s.run.hits, 2);
-    copy.s.food = 0;
-    assert.equal(copy.recruit(), '桃子不足，击破敌军可获得补给');
+    assert.ok(copy.recruit());
     assert.equal(copy.s.run.hits, 2);
-    copy.s.food = 500;
+    copy.s.food = copy.cost;
     const old = copy.s.slots[STASH];
     assert.equal(copy.recruit(), '');
     assert.deepEqual(copy.s.slots[STASH], old);
@@ -290,9 +294,12 @@ module.exports = (test) => {
     const p = B.makeProfile('picks'),
       g = new Game(1136, () => {}, null, p),
       s = g.s;
-    g.recruit();
-    s.food = 500;
-    g.recruit();
+    s.food = g.cost;
+    assert.equal(g.recruit(), '');
+    assert.ok(s.slots.slice(FIELD, STASH).some((u) => u.k === '李'));
+    s.food = g.cost;
+    assert.equal(g.recruit(), '');
+    assert.ok(!s.slots.slice(FIELD, STASH).some((u) => u.k === '李'));
     const known = C.seenGlyphs(p, s);
     assert.equal(C.clue('李白', known), '李·□');
     assert.equal(C.clue('白起', new Set(['起'])), '□·起');

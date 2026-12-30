@@ -5,6 +5,7 @@
   const { has, foes, bosses, atRisk, dist2, landforms, landformAt } = common
     ? { ...require('./field.js'), ...require('./units.js'), ...require('./camps.js') }
     : root.Changban;
+  const weiSupply = { batches: 10, price: 20, step: 4 };
   // 五个内部键沿用旧档的购买、出战与价格记录。显示名称和能力以此处为准。
   const rulers = {
     han: {
@@ -36,7 +37,7 @@
       price: 130,
       style: '征兵',
       icon: 'camp',
-      desc: '基础体力 4 点。前 10 批固定 20 桃，之后每批涨 4 桃，直至常价。',
+      desc: `基础体力 4 点。前 ${weiSupply.batches} 批固定 ${weiSupply.price} 桃，之后每批涨 ${weiSupply.step} 桃，直至常价。`,
       third: ['轻徭', '每换 3 批，返还当批一半桃子，向下取整。'],
       fifth: ['精练', '返桃时最多两张牌额外升 1 星。优先钦点牌，跳过铲与影。'],
     },
@@ -66,12 +67,13 @@
   const startFood = (level) => (level >= 4 ? 18 : level >= 3 ? 14 : level >= 2 ? 12 : 10);
   function promotion(id, level) {
     const r = rulers[id];
+    const supplies = (rank) => `开局桃子从 ${startFood(rank - 1)} 增至 ${startFood(rank)} 枚。`;
     return [
       null,
       [r.style, r.desc],
-      ['备粮', '开局桃子从 10 增至 12 枚。'],
+      ['备粮', supplies(2)],
       r.third,
-      ['增援', '开局桃子从 14 增至 18 枚。每失去 1 点体力，驰援额外给 2 桃。'],
+      ['增援', supplies(4) + '每失去 1 点体力，驰援额外给 2 桃。'],
       r.fifth,
     ][level];
   }
@@ -225,6 +227,7 @@
     rulers,
     promotion,
     startFood,
+    weiSupply,
     talents,
     newCourt,
     validCourt,

@@ -1,6 +1,7 @@
 // 独立浏览器上下文，不使用玩家的 Chrome 档案。用可控时钟推进真实动画帧和战斗。
 'use strict';
 const assert = require('node:assert/strict');
+const { test: browserTest, before, afterEach, after } = require('node:test');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 const { chromium, webkit } = require('playwright-core');
@@ -13,15 +14,27 @@ const tap = (page, sel) => page.locator(sel).tap();
 const text = (page, sel) => page.locator(sel).textContent();
 const box = (page, sel) => page.locator(sel).boundingBox();
 const archive = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), A.archiveKey);
-const tests = [],
-  errors = [];
-const test = (name, run) => tests.push({ name, run });
+const errors = [];
+let browser;
+before(async () => {
+  browser = process.env.WEBKIT
+    ? await webkit.launch()
+    : await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
+});
+afterEach(async () => {
+  for (const context of browser?.contexts() ?? []) await context.close();
+  assert.deepEqual(errors.splice(0), [], '页面抛出未捕获异常');
+});
+after(async () => browser?.close());
+const test = (name, run) => browserTest(name, () => run(browser));
 
 function setup(wave = 1, merit = 0, seed = T.seed) {
   const profile = C.newProfile();
   profile.earned = profile.merit = merit;
   const state = C.fresh(seed, profile);
   for (let i = 2; i <= wave; i++) C.prepareWave(state, i);
+  // 手动跳波不会触发 Game.checkClear，补上真实破波存档中的休整标记。
+  if (wave > 1) state.breathWave = wave;
   state.time = (wave - 1) * 27;
   const game = new C.Game(seed, () => {}, state, profile);
   return { game, state, profile };
@@ -112,9 +125,15 @@ test('只有首波等开战，战法在呼吸中和波内无敌时不亮可释�
     assert.equal(await text(page, '#commandHint'), '待敌');
     assert.equal(await page.locator('#primary.cast,#primary.charging').count(), 0);
     assert.equal(await page.locator('#primary').getAttribute('aria-disabled'), 'true');
-    if (phase === 'prep') await tap(page, '#alarm');
-    else await page.clock.runFor(1000);
-    assert.ok([0, 1].includes(await page.locator('#primary.cast:not(.charging)').count()));
+    if (phase === 'prep') {
+      await tap(page, '#alarm');
+    } else {
+      // 波内空档的存档已处理 0 秒的敌军，推进到下一名入场。
+      const next = f.game.wave.events.find((event) => event.at > f.state.waveTime);
+      await page.clock.runFor(Math.ceil((next.at + 3 * C.STEP) * 1000));
+    }
+    assert.equal(await page.locator('#primary.cast:not(.charging)').count(), 1, phase);
+    assert.equal(await page.locator('#primary').getAttribute('aria-disabled'), 'false');
     await page.context().close();
   }
 });
@@ -125,12 +144,12 @@ test('敌将波后续档仍留六秒，最后一刻选牌再取消也留足 1.5 
   assert.equal((await archive(p)).state.phase, 'prep');
   await tap(p, slot(91));
   await p.clock.runFor(800);
-  assert.doesNotMatch(await text(p, '#eta'), /自动迎敌/);
+  assert.equal(await text(p, '#eta'), '');
   await tap(p, '#undo');
   await p.clock.runFor(1400);
   assert.equal((await archive(p)).state.phase, 'prep');
   await p.clock.runFor(200);
-  assert.ok(['prep', 'fight'].includes((await archive(p)).state.phase));
+  assert.equal((await archive(p)).state.phase, 'fight');
 });
 
 test('速开缺火力时等待布阵，补上后自动开战，等待期间不反复写盘', async (b) => {
@@ -142,7 +161,8 @@ test('速开缺火力时等待布阵，补上后自动开战，等待期间不�
   const writes = await p.evaluate(() => window.writes);
   await p.clock.runFor(5500);
   assert.equal(await p.evaluate(() => window.writes), writes);
-  assert.match(await text(p, '#alarm'), /布防|布兵|下波/);
+  assert.equal((await archive(p)).state.phase, 'prep');
+  assert.equal(await text(p, '#eta'), '');
   await tap(p, slot(91));
   await tap(p, slot(44));
   await p.clock.runFor(1350);
@@ -185,15 +205,15 @@ test('两拍切换棋盘与兵营不动，常规军情、冷却和兵种可见',
       p = await open(b, fixture, w, h);
     const layout = () => Promise.all(['#board', '#lineup', '#bench', '#speed'].map((sel) => box(p, sel)));
     const before = await layout();
-    assert.equal(await p.locator('#troops b').count(), 2);
-    assert.deepEqual(await p.locator('#troops b').allTextContents(), ['步卒', '疾兵']);
+    const expectedTroops = fixture.game.wave.kinds.filter((k) => k !== '将').map((k) => C.foes[k].name);
+    assert.deepEqual(await p.locator('#troops b').allTextContents(), expectedTroops);
     assert.match(await p.locator('#alarm').getAttribute('aria-label'), /点此速开/);
     await tap(p, '#alarm');
     assert.equal((await archive(p)).state.phase, 'fight');
     await tap(p, '#alarm');
     assert.equal(await text(p, '#dlgTitle'), '本波军情');
     assert.ok((await text(p, '#sheet')).includes(fixture.game.wave.hint));
-    assert.ok(!(await text(p, '#sheet')).includes('陆逊'));
+    assert.equal(await p.locator('#sheet .boss-portrait').count(), 0);
     await tap(p, '#sheet .close');
     assert.deepEqual(await layout(), before);
     assert.equal(await p.locator('#primary.charging i').count(), 1);
@@ -338,26 +358,60 @@ test('场上与兵营都标合星，选中只圈匹配牌，受干扰目标恢�
   assert.deepEqual(await indices('.mergeable'), [52]);
 });
 
-test('首战按 3× 推进，落石就绪不逐帧写入，错过施放也能破波并结束引导', async (b) => {
+async function playLesson(page, cast) {
+  const start = setup();
+  for (let step; (step = T.task(start.state))?.card;) {
+    await tap(page, slot(step.from));
+    await tap(page, slot(step.to));
+    assert.equal(start.game.put(step.from, step.to).error, undefined);
+  }
+  await tap(page, '#primary');
+  await tap(page, '[data-rate="3"]');
+  await page.clock.runFor(Math.ceil((start.state.tactic * 1000) / 3) + 100);
+  assert.equal(await page.locator('#primary.cast').count(), 1);
+  const writes = await page.evaluate(() => window.writes);
+  if (cast) await tap(page, '#primary');
+  await page.clock.runFor(1200);
+  assert.ok((await page.evaluate(() => window.writes)) - writes <= 2, '战法就绪和破波不应每帧写入');
+  await page.clock.runFor((C.breathSeconds(1) + 1) * 1000);
+  assert.ok(await page.locator('#coach').isVisible());
+  await tap(page, '#recruit');
+}
+
+test('首战错过落石仍能破波，换牌后读档可继续竖排连营，完成后自动迎敌', async (b) => {
   const f = setup();
   f.lesson = 'board';
-  for (let step; (step = T.task(f.state))?.index < 5;) {
-    if (step.card) assert.equal(f.game.put(step.from, step.to).error, undefined);
-    else assert.equal(f.game.recruit(), '');
-  }
   const p = await open(b, f);
-  await tap(p, '#primary');
-  await tap(p, '[data-rate="3"]');
-  await p.clock.runFor(5500);
-  assert.equal(await text(p, '#coachTitle'), '释放战法');
-  const writes = await p.evaluate(() => window.writes);
-  await p.clock.runFor(1100);
-  assert.ok((await p.evaluate(() => window.writes)) - writes <= 2);
-  assert.ok((await archive(p)).state.time > 17);
-  await p.clock.runFor(9000);
+  await playLesson(p, false);
   const a = await archive(p);
-  assert.equal(a.lesson, 'first');
-  assert.ok(a.state.wave >= 2);
+  assert.equal(a.lesson, 'board');
+  assert.equal(a.state.wave, 2);
+  assert.equal(a.state.phase, 'prep');
+  assert.equal(a.state.draws, 1);
+  await p.reload();
+  await p.waitForSelector('body.ready');
+  assert.ok(await p.locator('#coach').isVisible());
+  await tap(p, slot(93));
+  await tap(p, slot(26));
+  const done = await archive(p);
+  assert.equal(done.state.slots[26].k, '起');
+  assert.equal(done.lesson, 'first');
+  assert.ok(await p.locator('#coach').isHidden());
+  await p.clock.runFor((C.breathSeconds(1) + 1) * 1000);
+  assert.equal((await archive(p)).state.phase, 'fight');
+});
+
+test('重练可放落石、完成连营并查看战报，退出后正式战局和军功保持不变', async (b) => {
+  const p = await open(b, setup(4, 123, 314));
+  await tap(p, '#menu');
+  await tap(p, '[data-do=lessons]');
+  await tap(p, '[data-do=practice-board]');
+  const before = await archive(p);
+  await playLesson(p, true);
+  await tap(p, slot(93));
+  await tap(p, slot(26));
+  await tap(p, '[data-do=leave]');
+  assert.deepEqual(await archive(p), before);
   assert.ok(await p.locator('#coach').isHidden());
 });
 
@@ -579,26 +633,3 @@ test('破波呼吸选牌暂停，取消后 1.5 秒自动迎敌', async (b) => {
 });
 
 require('./terrain-web.cjs')({ test, open, setup, slot, tap, text, archive });
-
-(async () => {
-  const browser = process.env.WEBKIT
-    ? await webkit.launch()
-    : await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome' });
-  try {
-    for (const { name, run } of tests) {
-      errors.length = 0;
-      try {
-        await run(browser);
-        assert.deepEqual(errors, []);
-        console.log('通过 · ' + name);
-      } finally {
-        for (const context of browser.contexts()) await context.close();
-      }
-    }
-  } finally {
-    await browser.close();
-  }
-})().catch((e) => {
-  console.error(e);
-  process.exitCode = 1;
-});
