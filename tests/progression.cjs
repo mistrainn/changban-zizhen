@@ -195,21 +195,37 @@ module.exports=test=>{
     assert.equal(g.terms.crit.points,0);assert.equal(new Game(88,()=>{},null,p).terms.crit.points,4);
   });
 
+  test('战场升级前两级回本更快，后段仍保留长期投入',()=>{
+    const p=funded();
+    assert.deepEqual([0,1,2,3,4].map(level=>{
+      const q=C.clone(p);q.fields.官渡=level;
+      return C.priceFor(q,'fields','官渡');
+    }),[55,30,70,130,210]);
+  });
+
   test('国君、战场与钦点位的消费守恒，未解锁、军功不足和满级都不扣款',()=>{
     const p=funded(54),orig=clone(p);
     assert.ok(C.equip(p,'field','虎牢关'));assert.ok(C.equip(p,'ruler','wei'));
     assert.equal(C.purchase(p,'fields','虎牢关'),'还差 1 军功');
     assert.deepEqual(p,orig);
     const full=funded();
+    let spent=0;
     for(const [key,ids] of [['rulers',C.lords],['fields',C.fields]]){
       for(const id of ids){
-        buy(full,key,id,5);
+        while(full[key][id]<5){
+          const price=C.priceFor(full,key,id);
+          assert.equal(C.purchase(full,key,id),'');
+          spent+=price;
+        }
+        assert.equal(C.equip(full,key==='fields'?'field':'ruler',id),'');
         const balance=full.merit;
         assert.ok(C.purchase(full,key,id));assert.equal(full.merit,balance);
       }
     }
-    assert.equal(C.purchase(full,'slots',''),'');assert.ok(C.purchase(full,'slots',''));
-    assert.equal(full.earned-full.merit,5*(60+120+210+330)+90+130+150+180+3*(55+40+80+150+240)+160);
+    const slotPrice=C.priceFor(full,'slots','');
+    assert.equal(C.purchase(full,'slots',''),'');spent+=slotPrice;
+    assert.ok(C.purchase(full,'slots',''));
+    assert.equal(full.earned-full.merit,spent);
     assert.ok(C.validProfile(full));
     assert.equal(C.equip(full,'trials','rock'),'');
     assert.ok(C.validProfile(full));

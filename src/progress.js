@@ -22,7 +22,8 @@
   const trialKeys=['haste','rock','frail','exile'],markTime=180,markWaves=6;
   const stages=[...trialKeys].sort((a,b)=>trials[a].unlock-trials[b].unlock);
   const trialUnlock=trials[stages[0]].unlock;
-  const prices={rulers:[0,60,120,210,330],fields:[55,40,80,150,240],slots:160};
+  // 战场是养成路线的第一项实战投资。前两级降低门槛，后两级仍保留长期目标。
+  const prices={rulers:[0,60,120,210,330],fields:[55,30,70,130,210],slots:160};
   const count=x=>Number.isSafeInteger(x)&&x>=0;
   const obj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
   const empty=()=>({heroes:{},bonds:{},awake:{},bosses:{}});

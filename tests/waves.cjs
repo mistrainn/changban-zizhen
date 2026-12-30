@@ -183,6 +183,18 @@ module.exports=test=>{
     }
   });
 
+  test('后段控制抗性从第 47 波才渐进，前 46 波保持逐帧规则',()=>{
+    const tenacity=n=>{
+      const g=atWave(n,C.newProfile(),9000+n);
+      g.s.phase='fight';
+      return g.spawn(false,'卒').tenacity;
+    };
+    const t46=tenacity(46),t47=tenacity(47),t60=tenacity(60);
+    assert.equal(t46,.4);
+    assert.ok(t47>t46&&t47<t60);
+    assert.equal(t60,.65);
+  });
+
   test('虎牢关 3411369293 第 22 波，落石消灭带小数护盾的敌人，击破和战功只计一次',()=>{
     const g=atWave(22,C.newProfile(),3411369293),s=g.s;
     s.field='虎牢关';s.phase='fight';s.tactic=0;

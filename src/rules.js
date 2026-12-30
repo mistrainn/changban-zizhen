@@ -485,7 +485,8 @@
       const pace=(s.wave-1)*32;
       const speed=def.speed*(leader?.speed??1)*(1+.36*(1-Math.exp(-pace/315)))*(s.path.length/39)**.41;
       const d=Math.max(0,Math.min(s.path.length-1.5,atDist));
-      const m={k,id:++s.nextId,boss:idx,d,hp,max:hp,speed,armor:leader?.armor??def.armor,tenacity:def.tenacity+(1-def.tenacity)*.4*C.veteran(s.wave),
+      // 极端长局只增加后段控制抗性，前 46 波逐帧保持旧规则，避免医兵和击退在高波形成无尽控制循环。
+      const m={k,id:++s.nextId,boss:idx,d,hp,max:hp,speed,armor:leader?.armor??def.armor,tenacity:def.tenacity+(1-def.tenacity)*.4*C.veteran(s.wave)+(1-def.tenacity)*.25*ramp(s.wave,46,60),
         slow:0,stun:0,shield:k==='盾'?Math.round(hp*.2):0,armorBreak:0,haste:0,rage:0,aura:'',
         burn:0,burnDps:0,fireLeft:0,fireRate:0,weaken:0,mark:0,snare:0,ropeSlow:0,pulse:k==='医'?4:5,bossCd:boss?this.bossDelay(leader)*.64:0,prep:0,cells:[],...pathAt(s.path,d)};
       s.mobs.push(m);
