@@ -3,7 +3,7 @@ import * as rules from './rules.js';
 import * as plaque from './plaque.js';
 import { FIELD, STASH, SHADOW, TOOL } from './field.js';
 import { soldiers } from './units.js';
-import { $, set, icon, face, placeName } from './ui.js';
+import { $, set, icon, face, landmark, placeName, roadLabel } from './ui.js';
 import { statusLine } from './emblems.js';
 import { seal as rankSeal, stampText } from './hall.js';
 
@@ -91,7 +91,7 @@ export function createBoardView(slots, emblems) {
         u = s.slots[i],
         ts = game.byCell[i] || [],
         road = game.road.has(i);
-      const roadName = road && rules.roadTitle(s, i);
+      const roadName = road && roadLabel(game, i);
       b.hidden = b.disabled = road && !roadName;
       b.classList.toggle('road-node', !!roadName);
       b.classList.toggle('locked', field && !road && !s.open[i]);
@@ -192,6 +192,7 @@ export function createBoardView(slots, emblems) {
           'afterbegin',
           `<span aria-hidden="true" class="terrain-base ${s.ground[i]}"></span>`
         );
+        if (!u) b.insertAdjacentHTML('beforeend', landmark(s.ground[i], true));
         if (u && s.ground[i] === 'inkwell')
           b.querySelector('.piece').insertAdjacentHTML(
             'beforeend',
@@ -202,11 +203,7 @@ export function createBoardView(slots, emblems) {
             'beforeend',
             '<i class="high-mark" aria-hidden="true">高</i>'
           );
-      } else if (ground)
-        b.insertAdjacentHTML(
-          'beforeend',
-          `<span class="landmark">${icon(s.ground[i] === 'camp' ? 'ruins' : s.ground[i])}<b>${ground.mark}</b></span>`
-        );
+      } else if (ground) b.insertAdjacentHTML('beforeend', landmark(s.ground[i]));
     }
     emblems.board(game);
     $('app').dataset.field = s.field;

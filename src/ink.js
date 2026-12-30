@@ -87,6 +87,26 @@ function drawArt(c, name, x, y, size, alpha = 1, angle = 0) {
   return stamp(c, name, x, y, size, null, alpha, angle);
 }
 
+// 路段、驻留阵法和领骑共用金边名牌。与地标一样，字高约为一格的四分之一。
+export function nameplate(c, x, y, label, color = '#47372b') {
+  const width = 26 * label.length + 14;
+  c.save();
+  c.translate(x, y);
+  c.beginPath();
+  c.roundRect(-width / 2, -15, width, 30, 5);
+  c.fillStyle = color;
+  c.fill();
+  c.strokeStyle = '#c59b59';
+  c.lineWidth = 2.4;
+  c.stroke();
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.font = '26px Zhen, STKaiti, KaiTi, serif';
+  c.fillStyle = '#fff2cd';
+  c.fillText(label, 0, 1);
+  c.restore();
+}
+
 // 两端锚在真实落点，折角处略微叠住飞白，直线只需一次贴图。
 function beam(c, points, width, color) {
   const ribbon = tintedArt(c, 'beam', color);

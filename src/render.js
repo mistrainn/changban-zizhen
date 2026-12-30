@@ -772,17 +772,21 @@ class Scene {
       this.add('tag', at(this.game.s.path.at(-1)), 0.92, { text: '−' + p.harm, bad: true });
   }
   drawZones(c) {
-    for (const z of this.game.s.zones || []) {
+    const { zones = [], path, landform } = this.game.s;
+    for (const z of zones) {
       const { x, y } = xy(z),
         r = z.r * P;
       if (z.style === 'mine') {
         c.save();
-        c.translate(x, y);
+        // 与路段名牌同格时把阵盘上提，给下面的路段名称留出一行。
+        const shared = landform?.[path[z.lane]] || z.lane === this.game.guardStart || z.lane === 0;
+        c.translate(x, y - (shared ? 23 : 11));
+        if (shared) c.scale(0.74, 0.74);
         // 伏兵踩中才消失，没有其他区域的 ttl。
         const size = this.reduced ? 82 : 82 + Math.sin(this.t * 4.2) * 2;
         const seal = getArt('mine');
         if (seal) {
-          // 粮草和石路上也要看得清阵心的绳结。
+          // 火油和石路上也要看得清阵心的绳结。
           circle(c, 0, 0, size * 0.34, '#e1eed6d9', z.awake ? purple : green, 3);
           c.drawImage(seal, -size / 2, -size / 2, size, size);
         } else {
@@ -791,6 +795,7 @@ class Scene {
           text(c, 0, 0, '伏', 38, moon);
         }
         c.restore();
+        ink.nameplate(c, x, y + (shared ? 0 : 31), '伏兵', z.awake ? '#533664' : '#1e504b');
         continue;
       }
       const alpha = Math.min(1, z.ttl * 0.8);
@@ -820,6 +825,12 @@ class Scene {
       c.lineWidth = 2;
       c.stroke();
       c.restore();
+      if (z.style === 'rain') {
+        c.save();
+        c.globalAlpha *= alpha;
+        ink.nameplate(c, clamp(x, 36, W - 36), clamp(y + r * 0.86, 16, H - 17), '箭阵', '#1e504b');
+        c.restore();
+      }
     }
   }
   drawRopes(c) {
@@ -838,6 +849,17 @@ class Scene {
         const p = at(this.game.s.path[j]);
         circle(c, p.x, p.y, 6, gold, moon, 2);
       }
+      const { path, landform, zones } = this.game.s;
+      const lane = rope.crossing.find(
+        (j) =>
+          !landform?.[path[j]] &&
+          j !== this.game.guardStart &&
+          !zones.some((z) => z.style === 'mine' && z.lane === j)
+      );
+      if (lane !== undefined) {
+        const p = at(this.game.s.path[lane]);
+        ink.nameplate(c, p.x, p.y + 31, '绊马索');
+      }
     }
   }
   drawGuard(c) {
@@ -855,7 +877,7 @@ class Scene {
       const distance = court.line + i * 0.95;
       if (distance > path.length - 1) continue;
       const { x, y } = i ? xy(pathAt(path, distance)) : lead;
-      const width = i ? 110 : 148,
+      const width = i ? 104 : 136,
         height = (width * guard.height) / guard.width;
       const stride = this.reduced ? 0 : Math.sin(this.t * 26 - i * 2) * 3;
       c.save();
@@ -866,9 +888,12 @@ class Scene {
       c.fillStyle = '#3f250956';
       c.fill();
       if (facesLeft(path, distance, -1)) c.scale(-1, 1);
-      c.drawImage(guard, -width * 0.45, -height * 0.64 + stride, width, height);
+      c.drawImage(guard, -width * 0.5, -height * 0.64 + stride, width, height);
       c.restore();
     }
+    // 贴下边行军时把名牌挪到马背上方，留出马蹄和底边路段的标记。
+    const tagY = lead.y > H - 64 ? lead.y - 78 : lead.y + 44;
+    ink.nameplate(c, clamp(lead.x, 48, W - 48), tagY, '虎贲卫', '#793b25');
   }
   shot(c, f, q) {
     const { x, y, color, special } = f,

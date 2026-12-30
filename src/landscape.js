@@ -2,7 +2,7 @@
    纯 Canvas 2D 动态绘制，静态底图可选；只用自带的定值随机序列，不触碰游戏随机数。 */
 import { COLS, ROWS, point } from './field.js';
 import { getArt, STATIC_ART } from './art.js';
-import { sealBase, stamp as paintArt } from './ink.js';
+import { nameplate, sealBase, stamp as paintArt } from './ink.js';
 
 const P = 96,
   W = COLS * P,
@@ -713,8 +713,8 @@ function road(c, path, at, T, rnd) {
 /* 印章：守、敌。 */
 function stamp(c, p, k, ink) {
   c.save();
-  c.translate(p.x, p.y);
-  const r = 34;
+  c.translate(p.x, p.y - 12);
+  const r = 31;
   if (k === '敌') {
     sealBase(c, 0, 0, 2 * r + 4);
   } else {
@@ -772,6 +772,7 @@ function marks(c, g, path, at) {
     const turn = path[j + 1] - path[j] !== path[j] - path[j - 1];
     if (j === gs) {
       stamp(c, p, '守', GREEN);
+      nameplate(c, p.x, p.y + 31, '缓兵', '#1e504b');
       continue;
     }
     if (g.s.landform?.[path[j]]) continue;
@@ -784,21 +785,22 @@ function marks(c, g, path, at) {
     const d = turn ? 14 : 22;
     routeNotch(c, p.x + Math.cos(th) * d, p.y + Math.sin(th) * d, th, turn ? 1 : 0.72);
   }
-  stamp(c, at(path[0]), '敌', CINNABAR);
-  const e = at(path[path.length - 1]),
-    sc = c.canvas.width / W;
+  const start = at(path[0]);
+  stamp(c, start, '敌', CINNABAR);
+  nameplate(c, start.x, start.y + 31, '敌营', '#793b25');
+  const e = at(path[path.length - 1]);
   c.save();
-  c.shadowColor = 'rgba(255,240,190,.85)';
-  c.shadowBlur = 15 * sc;
-  circle(c, e.x, e.y, 42, '#ffecb2', '#986335', 3);
+  c.beginPath();
+  c.ellipse(e.x, e.y + 14, 50, 10, 0, 0, tau);
+  c.fillStyle = 'rgba(59,40,21,.22)';
+  c.fill();
   c.restore();
-  circle(c, e.x, e.y, 34, null, 'rgba(212,154,56,.6)', 1.4);
 }
 
 /* 路貌只给中低饱和的底色，辨识度交给节点剪影和肌理，避免撞上兵牌。 */
 const wash = {
   shoal: ['rgba(49,91,91,.48)', 'rgba(86,125,119,.46)', 'rgba(151,177,158,.28)'],
-  oil: ['rgba(51,42,34,.52)', 'rgba(91,67,47,.40)', 'rgba(151,117,70,.22)'],
+  oil: ['rgba(81,53,29,.19)', 'rgba(91,67,47,.18)', 'rgba(151,117,70,.12)'],
   slope: ['rgba(83,73,58,.44)', 'rgba(125,108,78,.38)', 'rgba(185,159,111,.24)'],
 };
 function segmentWash(c, path, at, first, end, kind, water) {
@@ -924,13 +926,6 @@ function gateway(c, fort) {
       c.fill();
     }
   }
-  // 醒目关匾
-  rr(c, -23, 5, 46, 23, 4, fort ? '#7f4033' : '#735143', '#d8bd83', 2.2);
-  c.fillStyle = '#f0e2bd';
-  c.font = 'bold 16px ' + FONT;
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  c.fillText(fort ? '雄关' : '隘口', 0, 17.5);
   c.restore();
 }
 function slopeArrow(c, x) {
@@ -997,11 +992,11 @@ function trestle(c, entry, exit) {
   c.restore();
 }
 // 火油粮草：黑亮油渍 + 金黄草捆（朱绳）+ 醒目火舌，在官渡土路上清晰跳出。
-function hay(c) {
+function oilSpill(c) {
   c.save();
   c.lineCap = 'round';
   c.lineJoin = 'round';
-  if (artStamp(c, 'road-oil', 112)) {
+  if (artStamp(c, 'road-oil', 118)) {
     c.restore();
     return;
   }
@@ -1191,13 +1186,21 @@ function landforms(c, g, path, at, T) {
   if (!forms) return;
   const shoal = forms.includes('shoal') && getArt('road-shoal');
   const water = shoal && c.createPattern(shoal, 'repeat');
+  const names = { gate: T.key === 'hulao' ? '雄关' : '关津', oil: '火油', slope: '急坡', shoal: '浅滩' };
+  const plates = [];
   for (let j = 1; j < path.length - 1; j++) {
     const kind = forms[path[j]];
     if (!kind) continue;
-    if (wash[kind] && forms[path[j - 1]] !== kind) {
+    if (forms[path[j - 1]] !== kind) {
       let end = j + 1;
       while (forms[path[end]] === kind) end++;
-      segmentWash(c, path, at, j, end, kind, water);
+      if (wash[kind]) segmentWash(c, path, at, j, end, kind, water);
+      // 一整段共用一块牌。转弯时取最下排的中点，避免名牌跑到弯道外的字牌上。
+      const cells = path.slice(j, end).map(at);
+      const y = Math.max(...cells.map((p) => p.y));
+      const row = cells.filter((p) => p.y === y);
+      const x = row.reduce((sum, p) => sum + p.x, 0) / row.length;
+      plates.push({ kind, x, y: y + 31 });
     }
     const p = at(path[j]),
       next = at(path[j + 1]);
@@ -1205,13 +1208,20 @@ function landforms(c, g, path, at, T) {
     c.translate(p.x, p.y);
     if (kind === 'oil' || kind === 'shoal') c.scale(0.74, 0.74);
     if (kind === 'shoal') landformRipples(c, T.key === 'bagua', water);
-    if (kind === 'gate') gateway(c, T.key === 'hulao');
+    if (kind === 'gate') {
+      c.translate(0, -12);
+      gateway(c, T.key === 'hulao');
+    }
     if (kind === 'slope') {
       const prev = at(path[j - 1]);
       trestle(c, Math.atan2(p.y - prev.y, p.x - prev.x), Math.atan2(next.y - p.y, next.x - p.x));
     }
-    if (kind === 'oil') hay(c);
+    if (kind === 'oil') oilSpill(c);
     c.restore();
+  }
+  for (const { kind, x, y } of plates) {
+    const color = kind === 'shoal' ? '#1e504b' : kind === 'oil' ? '#793b25' : undefined;
+    nameplate(c, x, y, names[kind], color);
   }
 }
 

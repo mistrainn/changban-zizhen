@@ -1,7 +1,9 @@
 import * as plaque from './src/plaque.js';
-import { Game, token } from './src/rules.js';
+import { Game, newProfile, token } from './src/rules.js';
+import { landmark } from './src/ui.js';
 import { Scene } from './src/render.js';
 import { bossPortrait } from './src/pieces.js';
+import { renderCapital } from './src/emblems.js';
 import { bosses, heroes, soldiers } from './src/units.js';
 import { defend } from './src/court.js';
 import { col, pathAt, row, SHADOW, stepRandom } from './src/field.js';
@@ -82,9 +84,18 @@ function showSkill(t, targets, extra = {}) {
 function build(field) {
   stop();
   scene?.destroy();
-  game = new Game(572291, (event, p) => {
-    if (event === 'rout' || event === 'bossSkill') canvasEvent(event, p);
-  });
+  // 用独立的三级阿斗展示缓兵路段，无需读取玩家的军府和存档。
+  const profile = newProfile();
+  profile.rulers.han = 3;
+  game = new Game(
+    572291,
+    (event, p) => {
+      if (event === 'rout' || event === 'bossSkill') canvasEvent(event, p);
+      if (event === 'guardEnd') renderCapital(game);
+    },
+    null,
+    profile
+  );
   // 演示镜头与牌位固定，不随正式局的战场选路变化。
   const path = [
     3, 13, 23, 33, 32, 42, 41, 51, 50, 60, 70, 71, 72, 82, 83, 84, 85, 86, 87, 88, 89, 79, 69, 59, 49, 48, 38,
@@ -104,7 +115,7 @@ function build(field) {
   );
   game.s.phase = 'fight';
   game.s.mobs = [];
-  const defaultBoss = { 官渡: '曹操', 八卦阵: '司马懿', 虎牢关: '吕布' };
+  const defaultBoss = { 官渡: '陆逊', 八卦阵: '司马懿', 虎牢关: '吕布' };
   game.s.bossId = bossChoice ?? bosses.findIndex((b) => b.name === defaultBoss[field]);
   const enemy = bosses[game.s.bossId];
   $('bossSkill').textContent = enemy.name + ' · ' + enemy.tag;
@@ -114,19 +125,19 @@ function build(field) {
   if (field === '虎牢关' && !game.s.landform.includes('slope')) {
     game.s.landform[6] = game.s.landform[7] = 'slope';
   }
-  // 演示的伏兵固定在左下转角，官渡粮草挪到同一条路的下段。
+  // 演示的伏兵固定在左下转角，官渡火油挪到同一条路的下段。
   if (game.s.landform[71] === 'oil') {
     game.s.landform[71] = game.s.landform[72] = '';
-    game.s.landform[85] = game.s.landform[86] = 'oil';
+    game.s.landform[84] = game.s.landform[85] = 'oil';
   }
   game.s.slots.fill(null);
   game.s.slots[a] = token('白', ++game.s.id, 7);
   game.s.slots[b] = token('起', ++game.s.id, 7);
   // 固定地图中部留出一组混合材质的折角连营，复用正式局的阵型和绘制逻辑。
-  game.s.ground[18] = 'rock';
-  game.s.ground[64] = '';
+  const sites = { 18: 'rock', 20: 'high', 29: 'chest', 52: 'focus', 67: 'inkwell', 74: 'camp' };
+  game.s.ground.fill('');
+  Object.assign(game.s.ground, sites);
   game.s.ground[68] = 'high';
-  for (const i of [14, 16, 17, 63]) game.s.ground[i] = '';
   game.s.slots[12] = { ...token('李', ++game.s.id, 2), stele: true };
   for (const [i, k, lv] of [
     [14, '索', 2],
@@ -141,6 +152,7 @@ function build(field) {
     game.s.slots[i] = token(k, ++game.s.id, lv);
   }
   game.rebuild();
+  renderCapital(game);
   const t = game.towers.find((u) => u.k === '白起'),
     plan = plaque.layout(game);
   const land = $('land'),
@@ -149,15 +161,18 @@ function build(field) {
   links.replaceChildren();
   plaque.mount($('mounts'), plan);
   const pair = [];
-  for (const i of squares) {
+  for (const i of [...squares, ...Object.keys(sites).map(Number)]) {
     const slot = document.createElement('span'),
       u = game.s.slots[i],
       ground = game.s.ground[i];
-    slot.className = 'slot opened' + (u?.stele ? ' stele' : '');
+    slot.className = (game.s.open[i] ? 'slot opened' : 'slot locked') + (u?.stele ? ' stele' : '');
     slot.dataset.ground = ground || '';
     slot.style.gridArea = row(i) + 1 + ' / ' + (col(i) + 1);
     plaque.decorate(slot, i, plan);
-    slot.innerHTML = ground ? '<span class="terrain-base ' + ground + '"></span>' : '';
+    if (ground)
+      slot.innerHTML = game.s.open[i]
+        ? '<span class="terrain-base ' + ground + '"></span>'
+        : landmark(ground);
     if (u) {
       const tile = document.createElement('span');
       const kind = u.stele ? 'word' : u.k === SHADOW ? 'shadow' : soldiers[u.k] ? 'basic' : 'word awake';
@@ -312,7 +327,16 @@ function build(field) {
     [8.45, '斩将', () => defeat(boss, 18), 0.16],
     [8.72, '刀光', () => canvasEvent('attack', { t: guan, targets: [a3] })],
     [8.93, guan.def.skillName, () => showSkill(guan, [a2, a3]), 0.22],
-    [9.43, mu.def.skillName, () => showSkill(mu, [a2, a3], { zone: { x: a3.x, y: a3.y, r: 1.8 } }), 0.17],
+    [
+      9.43,
+      mu.def.skillName,
+      () => {
+        const zone = { style: 'rain', x: a3.x, y: a3.y, r: 1.8, ttl: 4 };
+        game.s.zones.push(zone);
+        showSkill(mu, [a2, a3], { zone });
+      },
+      0.17,
+    ],
     [
       9.99,
       du.def.skillName,
@@ -329,9 +353,10 @@ function build(field) {
       () => {
         game.s.court.used = true;
         game.s.court.line = path.length - 1;
+        renderCapital(game);
         canvasEvent('guard', {});
       },
-      1.87,
+      1.83,
     ],
   ];
   const select = $('act');
@@ -358,6 +383,13 @@ function stop() {
 }
 function advance(dt) {
   if (game.s.court.line !== null) defend(game, dt);
+  // 演示只推进阵法的展示时间，不结算伤害。
+  for (const z of game.s.zones) {
+    if (z.style === 'rain') {
+      z.ttl -= dt;
+      if (z.ttl <= 0) game.s.zones = game.s.zones.filter((item) => item !== z);
+    }
+  }
   scene.draw(dt);
 }
 function complete() {

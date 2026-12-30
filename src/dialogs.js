@@ -2,7 +2,7 @@
 import * as rules from './rules.js';
 import { FIELD, STASH, TOOL, SHADOW } from './field.js';
 import { basics, bosses, foes, soldiers } from './units.js';
-import { icon, face, placeName, button } from './ui.js';
+import { icon, face, placeName, button, roadLabel } from './ui.js';
 import { seal as rankSeal, critLabel } from './hall.js';
 import { boostList } from './emblems.js';
 import { lessons } from './coach.js';
@@ -206,8 +206,15 @@ function cellInfo(game, profile, i) {
   if (i === s.path.at(-1)) return courtInfo(game);
   if (game.road.has(i)) {
     const landform = rules.landforms[s.landform?.[i]],
-      roadName = rules.roadTitle(s, i);
-    const effect = landform ? '<p class="copy">' + landform.desc + '</p>' : '';
+      roadName = roadLabel(game, i);
+    const lane = s.path.indexOf(i);
+    const mines = s.zones.filter((z) => z.style === 'mine' && z.lane === lane);
+    let effect = landform ? '<p class="copy">' + landform.desc + '</p>' : '';
+    if (mines.length)
+      effect += `<p class="copy"><b>伏兵 ×${mines.length}</b>敌军踩中时攻击周围 1.55 格，并使敌人减速 65%、易伤 30%，持续 3 秒。${mines.some((z) => z.awake) ? '兵仙伏阵额外击退 1 格。' : ''}</p>`;
+    if (lane >= game.guardStart)
+      effect +=
+        '<p class="copy"><b>阿斗 · 缓兵</b> 从绿色「守」印到王城，兵将命中青色路段里的敌军时，直接伤害提高 45%。</p>';
     const m = s.mobs
       .filter((m) => rules.dist2(rules.point(i), m) < 0.68)
       .sort((a, b) => rules.dist2(rules.point(i), a) - rules.dist2(rules.point(i), b))[0];
@@ -273,13 +280,6 @@ function cellInfo(game, profile, i) {
   }
   if (u && s.ground[i])
     html += `<p class="copy">${rules.terrain[s.ground[i]].title} · ${rules.terrain[s.ground[i]].desc}</p>`;
-  if (game.road.has(i)) {
-    const mines = s.zones.filter((z) => z.style === 'mine' && z.lane === s.path.indexOf(i));
-    if (mines.length)
-      html += `<p class="copy"><b>伏兵 ×${mines.length}</b>敌军踩中时攻击周围 1.55 格，并使敌人减速 65%、易伤 30%，持续 3 秒。${mines.some((z) => z.awake) ? '兵仙伏阵额外击退 1 格。' : ''}</p>`;
-  }
-  if (game.road.has(i) && s.path.indexOf(i) >= game.guardStart)
-    html += '<p class="copy">缓兵 · 兵将在这里命中敌军，直接伤害提高 45%。</p>';
   if (u?.writ)
     html += '<p class="copy">「' + u.k + '」为本局钦点牌，换牌时抽取权重 ×' + rules.weight + '。</p>';
   if (game.terms.join && ['high', 'focus'].includes(s.ground[i]))

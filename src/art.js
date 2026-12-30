@@ -27,6 +27,7 @@ const BOSS_ART = Object.freeze({
 });
 // 战局只预取当前波的敌将。用姓名做键，避免调整出场顺序后图文错配。
 const EMBLEM_ART = Object.freeze({
+  陆逊: 'assets/art/boss-luxun.webp',
   吕布: 'assets/art/boss-lubu.webp',
   董卓: 'assets/art/boss-dongzhuo.webp',
   曹操: 'assets/art/boss-caocao.webp',

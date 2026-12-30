@@ -21,6 +21,42 @@ function statusLine(towers) {
   const items = unique(towers.flatMap((t) => bonuses(t).map(label)));
   return items.slice(0, 2).join(' · ');
 }
+// 正式战局和演示页共用城楼。虎符、名牌和血格各自独立，图外的透明边不参与点击。
+export function renderCapital(game) {
+  const gate = $('capital');
+  if (!gate.firstElementChild) {
+    gate.innerHTML = `<img class="capital-art" src="assets/art/landmark-capital.webp" alt="">
+      <svg class="crest" viewBox="28 -1 44 44" stroke-linejoin="round" aria-hidden="true">
+        <path d="M50 1 69 8V23Q67 34 50 41 33 34 31 23V8Z" fill="#92351d" stroke="#ffdc83" stroke-width="3.5"/>
+        <path d="M36 8 44 13 50 10 56 13 64 8 62 26 55 32 45 32 38 26Z" fill="#ffe598" stroke="none"/>
+        <path d="M50 11V18M46 14H54M39 19 45 22M61 19 55 22M48 26H52L50 28Z" stroke="#88301c" stroke-width="3.3" fill="none"/>
+      </svg>
+      <b id="sovereign"></b><span id="hearts"></span>`;
+  }
+  const target = point(game.s.path.at(-1));
+  gate.style.left = ((target.x - 0.5) * 100) / COLS + '%';
+  gate.style.top = ((target.y - 0.5) * 100) / ROWS + '%';
+  gate.classList.toggle('top-row', target.y === 0.5);
+  gate.classList.toggle('west', target.x === 0.5);
+  gate.classList.toggle('east', target.x === COLS - 0.5);
+  $('sovereign').textContent = game.ruler.name;
+  const { life, court: c } = game.s;
+  const state = !game.terms.guard ? '禁用' : c.line !== null ? '出击中' : c.used ? '已使用' : '待命';
+  gate.classList.toggle('used', c.used || !game.terms.guard);
+  gate.classList.toggle('long-name', game.ruler.name.length > 2);
+  gate.classList.toggle('critical', life <= 2);
+  gate.classList.toggle('marching', c.line !== null);
+  gate.setAttribute(
+    'aria-label',
+    game.ruler.name + '，体力 ' + life + ' / ' + game.terms.life + '，虎符' + state + '。查看守城规则'
+  );
+  gate.title = game.ruler.name + '　' + life + ' / ' + game.terms.life + '　虎符' + state;
+  $('hearts').innerHTML = Array.from(
+    { length: game.terms.life },
+    (_, i) => '<i class="' + (i < life ? 'hp' : 'empty') + '"></i>'
+  ).join('');
+}
+
 class Emblems {
   constructor(slots) {
     this.slots = slots;
@@ -29,14 +65,7 @@ class Emblems {
     this.aidTotal = 0;
   }
   board(game) {
-    const { s } = game,
-      gate = $('capital');
-    const target = point(s.path.at(-1));
-    gate.classList.toggle('top-row', target.y === 0.5);
-    gate.style.left = ((target.x - 0.5) * 100) / COLS + '%';
-    gate.style.top = ((target.y - 0.5) * 100) / ROWS + '%';
-    $('sovereign').textContent = game.ruler.name;
-    this.health(game);
+    renderCapital(game);
     this.units = [];
     for (let i = 0; i < FIELD; i++) {
       const node = this.slots[i],
@@ -67,24 +96,6 @@ class Emblems {
       }
     }
     return changed;
-  }
-  health(game) {
-    const { life, court: c } = game.s,
-      gate = $('capital');
-    const state = !game.terms.guard ? '禁用' : c.line !== null ? '出击中' : c.used ? '已使用' : '待命';
-    gate.classList.toggle('used', c.used || !game.terms.guard);
-    gate.classList.toggle('long-name', game.ruler.name.length > 2);
-    gate.classList.toggle('critical', life <= 2);
-    gate.classList.toggle('marching', c.line !== null);
-    gate.setAttribute(
-      'aria-label',
-      game.ruler.name + '，体力 ' + life + ' / ' + game.terms.life + '，虎符' + state + '。查看守城规则'
-    );
-    gate.title = game.ruler.name + '　' + life + ' / ' + game.terms.life + '　虎符' + state;
-    $('hearts').innerHTML = Array.from(
-      { length: game.terms.life },
-      (_, i) => '<i class="' + (i < life ? 'hp' : 'empty') + '"></i>'
-    ).join('');
   }
   payAid(amount, reduced) {
     const node = $('aid'),

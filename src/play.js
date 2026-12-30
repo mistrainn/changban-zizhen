@@ -9,7 +9,7 @@ import { FIELD, PACK, STEP, VERSION, clone } from './field.js';
 import { bosses } from './units.js';
 import { Archive, archiveKey, encode, unpack } from './archive.js';
 import { Coach, lessons } from './coach.js';
-import { Emblems } from './emblems.js';
+import { Emblems, renderCapital } from './emblems.js';
 import { Hall, nextLabel } from './hall.js';
 import { createHUD, restWindow } from './hud.js';
 import { bossPortrait } from './pieces.js';
@@ -262,11 +262,11 @@ function notify(ev, p) {
   }
   if (ev === 'guard') {
     saveAfter = 1;
-    emblems.health(game);
+    renderCapital(game);
     notice('虎符已用 · 虎贲出城', 2500);
   }
   if (ev === 'guardEnd') {
-    emblems.health(game);
+    renderCapital(game);
     notice(`虎贲驱退 ${p.count} 敌 · 虎符已用`, 2050);
   }
   if (ev === 'boss') notice(`${bosses[p.mob.boss].name} 入阵`, 1100);

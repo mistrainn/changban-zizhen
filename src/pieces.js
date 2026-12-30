@@ -324,11 +324,7 @@ function bossEmblem(c, q) {
   const wolf = q.info.skill === 'sima';
   const size = q.info.skill === 'qin' || q.info.skill === 'howl' ? 86 : 78;
   const drawn = wolf ? ink.stamp(c, q.k, 0, -10, 104, null, 1, 0, 47) : ink.drawArt(c, q.k, 0, -11, size);
-  if (!drawn) {
-    // 陆逊沿用火烧连营的焰纹。未载入的徽图用帅旗占位。
-    if (q.info.skill === 'blaze') ink.stamp(c, 'flame', -9, -13, 84, OCHRE, 0.9);
-    ink.drawArt(c, 'flag', 0, -8, 106, 1, -0.08);
-  }
+  if (!drawn) ink.drawArt(c, 'flag', 0, -8, 106, 1, -0.08);
   c.restore();
 }
 
@@ -718,8 +714,7 @@ function bossPortrait(canvas, boss) {
     c.restore();
   };
   paint();
-  const art = q.info.skill === 'blaze' ? ['flame', 'flag', 'plaque'] : [q.k, 'plaque'];
-  Promise.all([preloadArt(art), canvas.ownerDocument?.fonts?.ready]).then(() => {
+  Promise.all([preloadArt([q.k, 'plaque', 'flag']), canvas.ownerDocument?.fonts?.ready]).then(() => {
     if (canvas.isConnected) paint();
   });
 }

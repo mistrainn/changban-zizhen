@@ -1,7 +1,7 @@
 import { FIELD, STASH, SIZE, COLS, ROWS, row, col, cell, point } from './field.js';
 import { terrain } from './camps.js';
 import { unproject } from './plaque.js';
-import { $, set, face, placeName } from './ui.js';
+import { $, set, face, placeName, roadLabel } from './ui.js';
 
 // 用同一份布局判断手势路径和落点。沙盘透视倾斜时按逆投影反算格坐标。
 function boardView() {
@@ -111,7 +111,7 @@ export function bindBoardInput(
     const { game } = session();
     if (!targetAllowed(i)) return;
     if (game.road.has(i)) {
-      if (selected < 0 && game.s.landform?.[i]) details(i);
+      if (selected < 0 && roadLabel(game, i)) details(i);
       else select(-1);
       return;
     }

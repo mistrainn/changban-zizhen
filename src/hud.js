@@ -1,4 +1,5 @@
 import * as rules from './rules.js';
+import { renderCapital } from './emblems.js';
 import { WaveHUD } from './wave-hud.js';
 import { $, set, blink } from './ui.js';
 
@@ -75,7 +76,7 @@ export function createHUD({ slots, emblems, sfx, pref }) {
     const s = game.s;
     if (s.life !== hpPrev) {
       hpPrev = s.life;
-      emblems.health(game);
+      renderCapital(game);
     }
     if (s.food !== foodPrev) {
       set('food', s.food);

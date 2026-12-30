@@ -13,7 +13,7 @@
 <body class="demo">
   <main class="demo-shell">
     <h1 class="demo-title">案头宣纸沙盘 · 金石笔墨</h1>
-    <p class="demo-caption">离线美术演示 · 固定种子 · 不写入存档</p>
+    <p class="demo-caption">阿斗三级 · 「守」印至王城，兵将直伤 +45%</p>
 
     <div id="frame" class="demo-frame">
     <div id="board" class="demo-stage" aria-label="离线美术演示棋盘">
@@ -22,40 +22,7 @@
       <div id="mounts" aria-hidden="true"></div>
       <canvas id="aim" class="demo-canvas" width="960" height="864"></canvas>
       <div id="land" aria-hidden="true"></div>
-      <!-- 固定种子 572291 的终点、地标与战斗层分离，演示页无需读取正式局。 -->
-      <div id="capital" class="top-row" aria-hidden="true">
-        <svg class="palace" preserveAspectRatio="none" viewBox="0 0 100 100" aria-hidden="true">
-            <path d="M11 40H89V90L82 96H18L11 90Z" fill="#184e46" stroke="#583d20" stroke-width="4"/>
-            <path d="M12 39V88H88V39M15 49V73M85 49V73" stroke="#e6b960" stroke-width="2" opacity=".65"/>
-            <path d="M2 27Q23 31 36 15H64Q77 31 98 27L86 43H14Z" fill="#16372f" stroke="#5b3418" stroke-width="3"/>
-            <path d="M5 29Q23 36 39 16M95 29Q77 36 61 16M9 35Q33 43 39 24M91 35Q67 43 61 24M11 40H89" stroke="#f4ca69" stroke-width="3"/>
-            <path d="M32 10H68L65 14H35Z" fill="#b78543" stroke="#5e4126" stroke-width="3"/>
-            <g stroke="#342c25" stroke-width="1.7" stroke-linejoin="round">
-              <path fill="#495750" d="M7 75H93V96H7Z"/>
-              <path fill="#a2a188" d="M5 83V72H16V77H25V72H36V77H45V72H56V77H65V72H76V77H85V72H95V83Z"/>
-              <path fill="#797a65" d="M2 99V94H7V89H93V94H98V99Z"/>
-              <path stroke="#efda9e" d="M7 90H92M3 95H97"/>
-            </g>
-            <g class="crest" stroke-linejoin="round">
-              <path d="M50 1 69 8V23Q67 34 50 41 33 34 31 23V8Z" fill="#92351d" stroke="#ffdc83" stroke-width="3.5"/>
-              <path d="M36 8 44 13 50 10 56 13 64 8 62 26 55 32 45 32 38 26Z" fill="#ffe598" stroke="none"/>
-              <path d="M50 11V18M46 14H54M39 19 45 22M61 19 55 22M48 26H52L50 28Z" stroke="#88301c" stroke-width="3.3" fill="none"/>
-            </g>
-          </svg>
-        <b>阿斗</b>
-      </div>
-      <svg class="demo-rock" aria-hidden="true" viewBox="0 0 80 72">
-      <g stroke-linejoin="round" stroke-linecap="round" stroke="#1d2824" stroke-width="2.5">
-        <path d="M4 60 12 40 26 33 34 12 50 7 62 24 64 36 72 44 76 60Z" fill="#f7f0d6"/>
-        <path d="M26 33 34 12 50 7 58 22 46 30 40 44Z" fill="#236b58" fill-opacity=".38" stroke="none"/>
-        <path d="M12 40 26 33 40 44 34 60H4Z" fill="#1e5f74" fill-opacity=".3" stroke="none"/>
-        <path d="M50 7 62 24 64 36 72 44 76 60 34 60 40 44 46 30Z" fill="#35554e" stroke="none"/>
-        <path d="M50 7 51 22 46 30 40 44 34 60 22 60 33 45 28 34 37 29Z" fill="#92aa94" stroke="none"/>
-        <path d="M50 12 57 26 53 39 60 33M45 40 42 56 49 47M64 40 60 53 66 49" stroke="#b7c9a6" fill="none" stroke-width="1.6"/>
-        <path d="M34 12 40 44 34 60M50 7 46 30 52 60M26 33 40 44 64 36M62 24 58 40 64 36" fill="none"/>
-        <path d="M38 22 44 20M43 34 48 32M19 47 27 45M56 47 64 45" fill="none" stroke-width="2"/>
-      </g>
-    </svg>
+      <div id="capital" aria-hidden="true"></div>
       <div id="links" aria-hidden="true"></div>
       <canvas id="battle" class="demo-canvas" width="960" height="864"></canvas>
     </div>
