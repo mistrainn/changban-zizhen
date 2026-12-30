@@ -276,77 +276,29 @@
     .052em .129em .084em rgba(29,40,36,.36);
 }
 
-/* ---------- 墨影：淡墨半透明，波动边框 ---------- */
-.piece.shadow{
-  --tk-letter:rgba(29,40,36,.62);
-  --tk-letter-sh:none;
-  --tk-rank:rgba(29,40,36,.55);
-  --tk-rank-sh:none;
-  --tk-mark:rgba(29,40,36,.08);
-  --tk-frame:rgba(29,40,36,.16);
-  background-color:rgba(29,40,36,.12);
-  background-image:radial-gradient(120% 110% at 50% 38%, rgba(29,40,36,.06), rgba(29,40,36,.20) 72%, rgba(29,40,36,.30));
-  background-repeat:no-repeat;
-  border-radius:46% 54% 50% 50% / 50% 46% 54% 50%;
-  box-shadow:0 0 0 1px rgba(29,40,36,.22), 0 .16em .4em rgba(29,40,36,.16);
-}
-.piece.shadow::before{
-  content:"";
-  position:absolute;
-  inset:-3%;
-  border:1px solid rgba(29,40,36,.42);
-  border-radius:58% 42% 48% 52% / 46% 54% 46% 54%;
-  outline:0;
-  background:none;
-  box-shadow:inset 0 0 .5em rgba(29,40,36,.14);
-  animation:tkWave 7s ease-in-out infinite;
-}
-
-/* ---------- 古碑：顶部切角、拓片、石青裂纹（保留星级） ----------
-   成将后恢复对应星级的牌面，保留碑字底签。 */
+/* 墨影与古碑沿用牌上的字、星级和状态。古碑成将后显示星级材质，保留碑签。 */
+.piece.shadow,
 :where(#land) .stele .piece:not(.awake){
-  isolation:isolate;
+  --tk-letter:var(--tk-moon);
+  --tk-letter-sh:0 .04em .06em #160f20;
+  --tk-rank:#fff0bf;
+  --tk-mark:rgba(247,240,214,.09);
+  --tk-frame:transparent;
   border-color:transparent;
-  background:none;
+  border-radius:9%;
+  box-shadow:0 .07em 0 #312d33,.025em .12em .1em #22192a60;
 }
-:where(#land) .stele .piece:where(:not(.awake)){box-shadow:none}
-:where(#land) .stele .piece:not(.awake)::before{
-  content:"";
-  position:absolute;
-  inset:0;
-  z-index:-1;
-  border:0;
-  outline:0;
-  clip-path:polygon(15% 0, 85% 0, 100% 15%, 100% 100%, 0 100%, 0 15%);
-  opacity:1;
-  animation:none;
-  background:
-    /* 裂纹：石青 */
-    linear-gradient(28deg, rgba(47,134,163,0) 46%, rgba(47,134,163,.95) 46% 50%, rgba(47,134,163,0) 50%) 0 52% / 52% 40% no-repeat,
-    linear-gradient(152deg, rgba(47,134,163,0) 46%, rgba(47,134,163,.95) 46% 50%, rgba(47,134,163,0) 50%) 34% 44% / 40% 34% no-repeat,
-    linear-gradient(100deg, rgba(47,134,163,0) 45%, rgba(47,134,163,.9) 45% 50%, rgba(47,134,163,0) 50%) 56% 8% / 34% 44% no-repeat,
-    linear-gradient(72deg, rgba(47,134,163,0) 46%, rgba(47,134,163,.75) 46% 50%, rgba(47,134,163,0) 50%) 46% 58% / 30% 40% no-repeat,
-    /* 拓片斑驳 */
-    radial-gradient(circle at 30% 82%, rgba(247,240,214,.22) 0 .03em, rgba(247,240,214,0) .07em),
-    radial-gradient(circle at 70% 88%, rgba(247,240,214,.16) 0 .024em, rgba(247,240,214,0) .06em),
-    repeating-linear-gradient(52deg, rgba(247,240,214,.055) 0 1px, rgba(247,240,214,0) 1px .14em),
-    linear-gradient(180deg, rgba(247,240,214,.14), rgba(247,240,214,0) 30%),
-    linear-gradient(176deg, #2c3733, #1d2824 52%, #131a18) #1d2824;
-  box-shadow:
-    inset 0 0 0 calc(.1em + 1px) rgba(247,240,214,.26),
-    inset 0 0 0 .1em #1a2320,
-    inset 0 -.12em 0 rgba(0,0,0,.5),
-    inset 0 1px 0 rgba(247,240,214,.28);
+.piece.shadow{
+  background:#342940 url("assets/art/tile-shadow.webp") center/100% 100% no-repeat;
 }
-:where(#land) .stele .piece:not(.awake) .letter{
-  color:var(--tk-moon);
-  text-shadow:0 .04em .06em rgba(0,0,0,.6);
+:where(#land) .stele .piece:not(.awake){
+  background:#414843 url("assets/art/tile-stele.webp") center/100% 100% no-repeat;
 }
-:where(#land) .stele .piece:not(.awake) :where(.rank){
-  color:#e3a640;
-  text-shadow:0 1px 1px rgba(0,0,0,.7);
-}
-:where(#land) .stele .piece:not(.awake) :where(.watermark){ color:rgba(247,240,214,.08); }
+.piece.shadow::before,
+:where(#land) .stele .piece:not(.awake)::before{content:none;animation:none}
+.piece.shadow .letter,
+:where(#land) .stele .piece:not(.awake) .letter{color:var(--tk-letter);text-shadow:var(--tk-letter-sh)}
+:where(#land) .stele .piece:not(.awake) .rank{color:#ffdfa2;text-shadow:0 1px 1px rgba(0,0,0,.7)}
 
 /* ---------- 空位：暖白凸起 ---------- */
 #land .slot.opened .pad{
@@ -398,12 +350,6 @@
   0%{ background-position:100% 0, 0% 0, 0 0; }
   100%{ background-position:0 0, 100% 0, 0 0; }
 }
-@keyframes tkWave{
-  0%,100%{ border-radius:58% 42% 48% 52% / 46% 54% 46% 54%; }
-  33%{ border-radius:44% 56% 54% 46% / 56% 44% 52% 48%; }
-  66%{ border-radius:52% 48% 40% 60% / 44% 58% 42% 56%; }
-}
-
 /* 供绑定：两牌汇聚，目标牌先收小、再重压、弹回。
    用独立的 scale / translate 属性，不覆盖元素已有的 transform。
    例：.piece.pressing{ animation:paperPress .52s both; } */
@@ -458,13 +404,11 @@
 @media (prefers-reduced-motion: reduce){
   .piece:where([data-lv="3"])::before,
   .piece:where([data-lv="4"])::before,
-  .piece:where([data-lv="7"])::before,
-  .piece.shadow::before{ animation:none !important; }
+  .piece:where([data-lv="7"])::before{ animation:none !important; }
 }
 body.quiet .piece:where([data-lv="3"])::before,
 body.quiet .piece:where([data-lv="4"])::before,
-body.quiet .piece:where([data-lv="7"])::before,
-body.quiet .piece.shadow::before{ animation:none !important; }
+body.quiet .piece:where([data-lv="7"])::before{ animation:none !important; }
 
 /* 名将色系矩阵：按职责复用五套牌匾气质，新增名将只需归入一类。 */
 #land .piece[class*="hero-"]::after{content:'';position:absolute;right:7%;top:7%;width:.19em;height:.19em;border-radius:20% 60% 20% 60%;background:var(--hero-mark);box-shadow:0 0 0 .035em rgba(247,240,214,.5);rotate:18deg}

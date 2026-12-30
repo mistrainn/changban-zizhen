@@ -28,6 +28,13 @@ const BOSS_ART = Object.freeze({
 const VFX_ART = Object.freeze({
   ring: 'assets/art/vfx-ring.webp',
   slash: 'assets/art/vfx-slash.webp',
+  crescent: 'assets/art/vfx-crescent.webp',
+  arrow: 'assets/art/vfx-arrow.webp',
+  beam: 'assets/art/vfx-beam.webp',
+  formation: 'assets/art/vfx-bagua.webp',
+  guard: 'assets/art/vfx-guard.webp',
+  rope: 'assets/art/vfx-rope.webp',
+  particle: 'assets/art/vfx-particle.webp',
   splash: 'assets/art/vfx-splash.webp',
   pierce: 'assets/art/vfx-pierce.webp',
   lightning: 'assets/art/vfx-lightning.webp',
@@ -41,8 +48,17 @@ const VFX_ART = Object.freeze({
   pillar: 'assets/art/vfx-pillar.webp',
   cloud: 'assets/art/vfx-cloud.webp',
 });
-const STATIC_ART = Object.freeze(['paper', 'road', ...Object.keys(LANDMARK_ART)]);
-const sources = { ...FIELD_ART, ...TEXTURE_ART, ...LANDMARK_ART, ...ENEMY_ART, ...BOSS_ART, ...VFX_ART };
+const STATIC_ART = Object.freeze(['paper', 'road', 'seal', ...Object.keys(LANDMARK_ART)]);
+const sources = {
+  ...FIELD_ART,
+  ...TEXTURE_ART,
+  ...LANDMARK_ART,
+  ...ENEMY_ART,
+  ...BOSS_ART,
+  ...VFX_ART,
+  peach: 'assets/art/ui-peach.webp',
+  seal: 'assets/art/ui-seal.webp',
+};
 
 const cache = new Map();
 const readyListeners = new Set();
@@ -79,7 +95,14 @@ function onArtReady(listener) {
 }
 
 function preloadArt(
-  names = [...Object.keys(VFX_ART), ...STATIC_ART, ...Object.keys(ENEMY_ART), ...Object.keys(BOSS_ART)]
+  names = [
+    ...STATIC_ART,
+    'peach',
+    ...Object.keys(ENEMY_ART),
+    ...Object.keys(BOSS_ART),
+    // 全屏定军阵仅随八卦阵底图预载。
+    ...Object.keys(VFX_ART).filter((name) => name !== 'formation'),
+  ]
 ) {
   for (const name of names) getArt(name);
 }

@@ -15,7 +15,7 @@ button{position:relative;display:inline-flex;align-items:center;justify-content:
 button:focus{outline:none}
 button:focus-visible{outline:2px solid #26865f;outline-offset:2px;z-index:10}
 button:not(.slot):active{transform:translateY(1px)}
-button svg,.supplies svg,#alarm svg,.symbol{width:1.4em;height:1.4em;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;flex:none}
+button svg,#alarm svg,.symbol{width:1.4em;height:1.4em;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;flex:none}
 [hidden]{display:none!important}
 h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025em;-webkit-text-stroke:.017em;rotate:-2deg;transform:skew(-5deg)}
 .brand i{writing-mode:vertical-rl;background:#ad3423;color:#fff6dc;line-height:1;font:normal calc(.223*var(--p))/1 var(--brush);border-radius:2px;padding:.08em .06em;letter-spacing:.08em;box-shadow:0 0 0 1px #faebd1,0 0 0 2px #a02c1d;rotate:5deg}
@@ -52,7 +52,6 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
 .btn.dark{--fill:#373d34;--type:#fff2d3;--low:#192d26;--line:#bfac75b8;border-color:#142c26}
 .btn svg{width:.75em;height:.75em}
 .btn small{display:flex;align-items:center;gap:.25em;font:650 .63em/1.2 Georgia;letter-spacing:0}
-.btn small svg{width:1.24em;height:1.15em}
 /* 颜色、轮廓与字形分别表示兵种、占地状态和配将关系。 */
 .slot{pointer-events:auto;position:relative;isolation:isolate;font-size:var(--p);touch-action:none;min-width:0;min-height:0}
 .slot>*{pointer-events:none}
@@ -237,7 +236,6 @@ button:focus-visible{outline-color:#f6c569}
 }
 
 /* 新阵势只用小印、阵线和颜色，给棋子、路径和瞄准圈留出空间。 */
-.piece.shadow{--paint:#554793;--face:#d6cff1;border-color:#5b437f}
 /* 地形未开时显示舆图符号，开启后由地格底座承载。 */
 .slot[data-ground]:not([data-ground=""]) .earth{display:none}
 .landmark{position:absolute;display:grid;place-items:center;width:100%;height:100%;color:#754638;pointer-events:none;mix-blend-mode:multiply;opacity:.72}
@@ -318,10 +316,10 @@ body.quiet *,body.quiet *:before,body.quiet *:after{animation-duration:.01ms!imp
 @keyframes lifeWarn{50%{box-shadow:0 0 0 .032em #ad2e1a,0 0 .16em #ff4d28}}
 @keyframes gateHit{24%{filter:brightness(1.65);translate:-.045em .04em}48%{translate:.04em -.02em}}
 #aid{position:fixed;pointer-events:none;z-index:13;translate:-50% -50%;display:flex;align-items:center;gap:3px;color:#fff4ae;font:700 18px Georgia;background:#402a1aeb;padding:3px 7px 3px 3px;border:1px solid #ffc970;border-radius:24px}
-#aid svg{width:1.25em;height:1.25em}
+#aid .peach{width:1.25em;height:1.25em}
 #aid.flying{animation:tribute 1.08s cubic-bezier(.36,.06,.36,1) both}
 @keyframes tribute{0%{opacity:0;scale:.72}14%{scale:1.14;opacity:1}40%{scale:1;transform:translateY(-12px)}88%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.62)}}
-.btn small svg{width:1.38em;height:1.38em}
+.btn small :is(svg,.peach){width:1.38em;height:1.38em}
 .court-state,.bonuses{display:flex;align-items:center;gap:.5em;flex-wrap:wrap;margin:.65em 0}
 .court-state{justify-content:space-evenly;padding:.85em .25em;background:#e6c8864d;border-block:1px solid #b69b58a1;color:#83301c}
 .court-state b,.bonuses span,.roster .pair b{display:inline-flex;align-items:center;gap:.27em;font-weight:650}

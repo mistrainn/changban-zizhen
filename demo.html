@@ -68,9 +68,12 @@
     </section>
 
     <div class="demo-controls" role="toolbar" aria-label="演示控制">
-      <button id="play" type="button">播放完整演示</button>
+      <button id="play" type="button">播放</button>
       <button id="pause" type="button">暂停</button>
       <button id="step" type="button">下一幕</button>
+      <label>选幕
+        <select id="act"></select>
+      </label>
       <label>战场
         <select id="field">
           <option value="官渡">官渡 · 秋赭旧宣</option>
@@ -88,7 +91,7 @@
       <li title="朱砂"></li><li title="石青"></li><li title="藤黄泥金"></li>
       <li title="花青"></li><li title="绛紫"></li><li title="月白"></li>
     </ul>
-    <p class="demo-caption">使用本地水墨贴图、Canvas 2D、SVG 和项目自带字体。八卦阵可看霜封，虎牢关可看落石。</p>
+    <p class="demo-caption">八卦阵可看霜封与定军，虎牢关可看落石。最后几幕依次展示关羽旋斩、雁门箭阵、春夜喜雨和虎贲出城。</p>
   </main>
 
   <script type="module" src="demo.js"></script>

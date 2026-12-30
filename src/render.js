@@ -4,7 +4,7 @@ import * as plaque from './plaque.js';
 import { getArt, onArtReady } from './art.js';
 import { COLS, ROWS, FIELD, point, pathAt, dist2, row } from './field.js';
 import { boardArt, drawWeather, usesMapArt } from './landscape.js';
-import { drawEnemy, drawRemains, drawWarnings } from './pieces.js';
+import { drawEnemy, drawRemains, drawWarnings, facesLeft } from './pieces.js';
 
 const vermilion = '#b43322',
   blue = '#1e5f74',
@@ -152,19 +152,46 @@ function road(c, path, width, color) {
   c.strokeStyle = color;
   c.stroke();
 }
-function chevron(c, x, y, angle, size, color) {
+// 箭尖落在轨迹端点，箭身沿抛物线切线向后展开。
+function arrow(c, x, y, angle, length, color) {
+  const height = length * 0.25;
+  const cx = x - Math.cos(angle) * length * 0.48;
+  const cy = y - Math.sin(angle) * length * 0.48;
+  if (ink.stamp(c, 'arrow', cx, cy, length, color, 1, angle, height)) return;
   c.save();
   c.translate(x, y);
   c.rotate(angle);
-  c.beginPath();
-  c.moveTo(-size * 0.47, -size * 0.72);
-  c.lineTo(size * 0.3, 0);
-  c.lineTo(-size * 0.47, size * 0.72);
-  c.lineWidth = size * 0.32;
-  c.strokeStyle = color;
-  c.stroke();
+  line(c, -length, 0, 0, 0, color, height * 0.28);
+  line(c, -height, -height * 0.45, 0, 0, color, height * 0.28);
+  line(c, -height, height * 0.45, 0, 0, color, height * 0.28);
   c.restore();
 }
+
+function drawFormation(c, r) {
+  const size = Math.min(W, H) * (0.78 + 0.24 * (1 - (1 - r) ** 4));
+  const angle = r * 1.15;
+  const alpha = 0.68 * Math.min(1, r * 7, (1 - r) * 3);
+  if (ink.stamp(c, 'formation', W / 2, H / 2, size, blue, alpha, angle)) return;
+  c.save();
+  c.translate(W / 2, H / 2);
+  c.rotate(angle);
+  c.globalAlpha *= alpha;
+  const radius = size * 0.46;
+  circle(c, 0, 0, radius, null, green, 8);
+  circle(c, 0, 0, radius * 0.67, null, blue, 5);
+  for (let n = 0; n < 8; n++) {
+    c.rotate(tau / 8);
+    for (let j = 0; j < 3; j++) {
+      const x = radius - 27 - j * 24;
+      if (n & (1 << j)) {
+        line(c, x, -52, x, -9, green, 12);
+        line(c, x, 9, x, 52, green, 12);
+      } else line(c, x, -52, x, 52, green, 12);
+    }
+  }
+  c.restore();
+}
+
 function setCanvas(c, ratio) {
   c.canvas.width = Math.round(W * ratio);
   c.canvas.height = Math.round(H * ratio);
@@ -183,6 +210,8 @@ class Scene {
     this._reduced = reduced ?? doc.defaultView.matchMedia('(prefers-reduced-motion:reduce)').matches;
     // 同一帧到达的多张路面图只重绘一次地图。兵身和特效随战斗帧更新。
     this._stopArtReady = onArtReady((name) => {
+      // 读档进入布阵时可能已有绊马索，静止的前景也要补画一次。
+      if (name === 'rope' && this.game.ropes.length) this.needsClear = true;
       if (this._mapFrame != null || !usesMapArt(this.game, name)) return;
       this._mapFrame = doc.defaultView.requestAnimationFrame(() => {
         this._mapFrame = null;
@@ -308,7 +337,13 @@ class Scene {
     }
     this.stains = this.stains.filter((f) => f.t < f.d);
     for (const f of this.fx) {
-      f.pose = flight(f, clamp(f.t / f.d, 0, 1));
+      const r = clamp(f.t / f.d, 0, 1);
+      if (f.type === 'sigil') {
+        drawFormation(c, r);
+        f.t += dt;
+        continue;
+      }
+      f.pose = flight(f, r);
       if (f.pose?.h > 0) castShadow(c, f.pose, f.type === 'arrow' || f.type === 'sunArrow');
     }
   }
@@ -385,6 +420,7 @@ class Scene {
     if (
       !message &&
       type !== 'glyph' &&
+      type !== 'sigil' &&
       type !== 'join' &&
       type !== 'remains' &&
       this.fx.length >= (busy ? 35 : 68)
@@ -466,7 +502,7 @@ class Scene {
         ];
         hit.slice(0, 11).forEach((m, i) => this.add('stone', xy(m), 0.69, { delay: i * 0.025 }));
       } else if (p.field === '八卦阵') {
-        this.add('sigil', xy(focus), 1.13, {});
+        this.add('sigil', { x: W / 2, y: H / 2 }, 1.13, {});
         for (const m of p.targets.slice(0, 10)) this.add('ring', xy(m), 0.73, { color: green, span: 48 });
       } else {
         for (const m of p.targets.slice(0, 8))
@@ -498,8 +534,9 @@ class Scene {
       const angle = Math.atan2(first.y - t.y, first.x - t.x);
       for (let j = -2; j <= 2; j++)
         this.add('crescent', xy(t), 0.28, {
-          r: (t.range + 0.45 + j * 0.15) * P,
-          angle: angle - 0.5 + j * 0.19,
+          r: (t.range + 0.45) * P,
+          angle: angle + j * 0.24,
+          lag: ((j + 2) * 0.032) / Math.sqrt(this.tempo),
           color: blue,
           fan: true,
         });
@@ -515,7 +552,7 @@ class Scene {
         this.add('dashTrail', src, 0.28, { pts: [src, ...targets.map(xy)], color: pigment(t) });
         return;
       }
-      const type = cut ? 'slash' : ['arrow', 'execute', 'hunt'].includes(a) ? 'arrow' : 'stab';
+      const type = cut ? 'slash' : ['arrow', 'execute'].includes(a) ? 'arrow' : 'stab';
       for (const m of targets.slice(0, cut ? 1 : special ? 4 : 2)) {
         const q = xy(m);
         this.add(type, src, type === 'arrow' ? 0.29 : type === 'slash' ? 0.22 : 0.16, {
@@ -566,7 +603,8 @@ class Scene {
         const color = pigment(t);
         this.add('ring', src, 0.6, { color, span: (skillStyle === 'order' ? 2.6 : t.range) * P });
         for (const m of targets.slice(0, 7)) {
-          this.bursts(xy(m), 7, color);
+          if (skillStyle === 'spring') this.bursts(xy(m), 6, '#f2b7a0', 'petal');
+          else this.bursts(xy(m), 7, color);
           if (skillStyle === 'fire') {
             this.stain(xy(m), 'scorch');
             this.add('ring', xy(m), 0.42, { color: vermilion, span: 45 });
@@ -577,6 +615,7 @@ class Scene {
         if (skillStyle === 'spring')
           this.add('rain', t.awake ? { x: W / 2, y: H / 2 } : src, 0.7, {
             r: t.awake ? W * 0.55 : t.range * P,
+            spring: true,
           });
         if (skillStyle === 'spring') this.add('cloud', src, 0.58, { size: t.awake ? 150 : 102, color: blue });
         if (skillStyle === 'order')
@@ -610,7 +649,7 @@ class Scene {
         );
         this.add('sunArrow', src, 0.48, { q: { x: src.x + dx * len, y: src.y + dy * len } });
         if (p.turn?.length > 1)
-          this.add('dashTrail', src, 0.77, { pts: p.turn.map(xy), color: gold, delay: 0.25 });
+          this.add('dashTrail', src, 0.77, { pts: p.turn.map(xy), color: gold, delay: 0.25, arrow: true });
       } else if (skillStyle === 'rain') {
         const ctr = xy(p.zone);
         this.add('rain', ctr, 0.55, { r: p.zone.r * P });
@@ -647,6 +686,7 @@ class Scene {
           const to = at(i);
           to.y -= this.lift({ left: i });
           this.add('freezeBolt', pt, 0.5, { to });
+          this.bursts(to, 5, '#c7eff4', 'snow');
         }
       } else if (p.skill === 'qin') {
         for (const ln of p.lines || []) {
@@ -749,16 +789,7 @@ class Scene {
           const fall = (this.t * 2.5 + n * 0.47) % 1;
           const ax = Math.cos(n * 2.4) * r * 0.64,
             ay = (fall - 0.5) * r;
-          ink.brush(
-            c,
-            [
-              { x: ax + 9, y: ay - 22 },
-              { x: ax, y: ay },
-            ],
-            4,
-            green,
-            false
-          );
+          arrow(c, ax, ay, Math.atan2(22, -9), 51, green);
         }
       }
       if (!this.reduced) c.rotate(this.t * 0.9);
@@ -781,13 +812,14 @@ class Scene {
     for (const rope of this.game.ropes) {
       const a = at(rope.start),
         b = at(rope.end);
-      const dx = Math.sign(b.x - a.x) * 37,
-        dy = Math.sign(b.y - a.y) * 37;
-      c.save();
-      line(c, a.x + dx, a.y + dy, b.x - dx, b.y - dy, black, 6);
-      c.setLineDash([5, 5]);
-      line(c, a.x + dx, a.y + dy, b.x - dx, b.y - dy, paleGold, 3);
-      c.restore();
+      const angle = Math.atan2(b.y - a.y, b.x - a.x);
+      const length = Math.hypot(b.x - a.x, b.y - a.y) - 74;
+      if (!ink.stamp(c, 'rope', (a.x + b.x) / 2, (a.y + b.y) / 2, length, null, 1, angle, 28)) {
+        const dx = Math.cos(angle) * 37,
+          dy = Math.sin(angle) * 37;
+        line(c, a.x + dx, a.y + dy, b.x - dx, b.y - dy, black, 6);
+        line(c, a.x + dx, a.y + dy, b.x - dx, b.y - dy, paleGold, 3);
+      }
       for (const j of rope.crossing) {
         const p = at(this.game.s.path[j]);
         circle(c, p.x, p.y, 6, gold, moon, 2);
@@ -797,56 +829,32 @@ class Scene {
   drawGuard(c) {
     const { path, court } = this.game.s;
     if (court.line === null) return;
-    const loc = (d) => xy(pathAt(path, clamp(d, 0, path.length - 1)));
-    const a = loc(court.line),
-      b = loc(court.line + 0.18),
-      v = loc(court.line - 0.18);
-    c.save();
-    if (!this.reduced) {
-      const end = Math.min(path.length - 1, court.line + 3.65);
+    const guard = getArt('guard');
+    const lead = xy(pathAt(path, court.line));
+    if (!guard) {
+      circle(c, lead.x, lead.y, 34, '#75341c', gold, 4);
+      text(c, lead.x, lead.y + 1, '卫', 44, moon);
+      return;
+    }
+    // 每匹马按自己的路程过弯。投影留在地面，马身只做水平翻转。
+    for (let i = this.reduced ? 0 : 2; i >= 0; i--) {
+      const distance = court.line + i * 0.95;
+      if (distance > path.length - 1) continue;
+      const { x, y } = i ? xy(pathAt(path, distance)) : lead;
+      const width = i ? 110 : 148,
+        height = (width * guard.height) / guard.width;
+      const stride = this.reduced ? 0 : Math.sin(this.t * 26 - i * 2) * 3;
+      c.save();
+      c.translate(x, y);
+      c.globalAlpha = 1 - i * 0.18;
       c.beginPath();
-      c.moveTo(a.x, a.y);
-      for (let j = Math.ceil(court.line); j < end; j++) {
-        const p = loc(j);
-        c.lineTo(p.x, p.y);
-      }
-      const tail = loc(end);
-      c.lineTo(tail.x, tail.y);
-      for (const [w, ink] of [
-        [55, '#d49a3831'],
-        [32, '#d49a3891'],
-        [11, '#f7f0d6df'],
-      ]) {
-        c.lineWidth = w;
-        c.strokeStyle = ink;
-        c.stroke();
-      }
-      for (const d of [1.6, 0.87]) {
-        if (court.line + d > path.length - 1) continue;
-        const p = loc(court.line + d);
-        circle(c, p.x, p.y, 24, green, gold, 4);
-        circle(c, p.x, p.y, 20, null, paleGold, 2);
-        text(c, p.x, p.y + 1, '卫', 29, moon);
-      }
+      c.ellipse(0, height * 0.33, width * 0.31, 10, 0, 0, tau);
+      c.fillStyle = '#3f250956';
+      c.fill();
+      if (facesLeft(path, distance, -1)) c.scale(-1, 1);
+      c.drawImage(guard, -width * 0.45, -height * 0.64 + stride, width, height);
+      c.restore();
     }
-    c.translate(a.x, a.y);
-    c.save();
-    c.rotate(Math.atan2(v.y - b.y, v.x - b.x));
-    for (const dy of [-1, 1]) {
-      line(c, -33, dy * 30, 33, dy * 30, black, 6);
-      line(c, -33, dy * 30, 33, dy * 30, paleGold, 2);
-      chevron(c, 38, dy * 30, 0, 13, gold);
-      if (!this.reduced) {
-        line(c, -56, dy * 20, -22, dy * 20, moon, 4);
-        line(c, -41, dy * 38, -12, dy * 38, gold, 3);
-      }
-    }
-    c.restore();
-    const radius = this.reduced ? 35 : 35 + Math.sin(this.t * 14) * 1.7;
-    circle(c, 0, 0, radius + 5, moon, gold, 3);
-    circle(c, 0, 0, radius, '#75341c', gold, 5);
-    text(c, 0, 1, '卫', 46, moon);
-    c.restore();
   }
   shot(c, f, q) {
     const { x, y, color, special } = f,
@@ -855,12 +863,11 @@ class Scene {
       len = Math.hypot(dx, dy);
     if (f.type === 'arrow') {
       const p = f.pose;
-      c.translate(p.x, p.y - p.h);
-      c.rotate(p.angle);
-    } else {
-      c.translate(x, y);
-      c.rotate(Math.atan2(dy, dx));
+      arrow(c, p.x, p.y - p.h, p.angle, special ? 92 : 74, color);
+      return;
     }
+    c.translate(x, y);
+    c.rotate(Math.atan2(dy, dx));
     if (f.type === 'slash') {
       const r = special ? 70 : 46;
       c.translate(len, 0);
@@ -878,32 +885,22 @@ class Scene {
           special ? 22 : 14,
           color
         );
-    } else if (f.type === 'arrow') {
-      ink.brush(
-        c,
-        [
-          { x: -48, y: 0 },
-          { x: 1, y: 0 },
-        ],
-        7,
-        color
-      );
-      line(c, -9, -4, 0, 0, color, 3);
-      line(c, -9, 4, 0, 0, color, 3);
     } else {
-      const end = len * Math.min(1, q * 3.6),
-        start = Math.min(end, Math.max(18, len * (q - 0.18)));
-      ink.brush(
-        c,
-        [
-          { x: start, y: 0 },
-          { x: end, y: 0 },
-        ],
-        special ? 15 : 9,
-        color
-      );
-      line(c, end - 11, -5, end + 3, 0, color, 3);
-      line(c, end - 11, 5, end + 3, 0, color, 3);
+      const end = len * Math.min(1, q * 3.6);
+      const start = Math.min(end, Math.max(18, len * (q - 0.18)));
+      if (end - start < 1) return;
+      // 枪芒两端各有约 6% 飞白留边，枪尖始终顶到命中点。
+      const width = (end - start) / 0.88;
+      if (!ink.stamp(c, 'pierce', (start + end) / 2, 0, width, color, 1, 0, special ? 131 : 96))
+        ink.brush(
+          c,
+          [
+            { x: start, y: 0 },
+            { x: end, y: 0 },
+          ],
+          special ? 15 : 9,
+          color
+        );
     }
   }
   drawFx(c, f, r) {
@@ -918,7 +915,7 @@ class Scene {
       ink.glyph(c, f.text, f.color, r);
     } else if (f.type === 'join') {
       const k = Math.min(1, r * 3.5);
-      ink.brush(
+      ink.beam(
         c,
         [
           { x, y },
@@ -933,14 +930,14 @@ class Scene {
         mx = (x + u) * 0.5 + (v - y) * 0.16,
         my = (y + v) * 0.5 - (u - x) * 0.16;
       const points = [{ x, y }];
-      for (let n = 1; n <= 16; n++) {
-        const k = (bend * n) / 16;
+      for (let n = 1; n <= 3; n++) {
+        const k = (bend * n) / 3;
         points.push({
           x: (1 - k) ** 2 * x + 2 * k * (1 - k) * mx + k * k * u,
           y: (1 - k) ** 2 * y + 2 * k * (1 - k) * my + k * k * v,
         });
       }
-      ink.brush(c, points, 9, f.cool ? blue : vermilion);
+      ink.beam(c, points, 9, f.cool ? blue : vermilion);
       for (const [dx, dy] of [
         [x, y],
         [u, v],
@@ -1009,22 +1006,6 @@ class Scene {
         }
         ink.ring(c, x, y, 10 + 44 * land, 6 * (1 - land) + 0.5, gold);
       }
-    } else if (f.type === 'sigil') {
-      c.translate(x, y);
-      c.rotate(r * 0.78);
-      const d = 68 + Math.sin(Math.PI * r * 0.72) * 82;
-      circle(c, 0, 0, d, '#1e5f7415', green, 6);
-      circle(c, 0, 0, d - 8, null, moon, 3);
-      for (let n = 0; n < 8; n++) {
-        c.rotate(tau / 8);
-        for (let j = 0; j < 3; j++) {
-          const p = d - 21 - j * 10;
-          if (n & (1 << j)) {
-            line(c, p, -23, p, -5, green, 6);
-            line(c, p, 5, p, 23, green, 6);
-          } else line(c, p, -23, p, 23, gold, 6);
-        }
-      }
     } else if (f.type === 'flames') {
       for (const [i, p] of f.pts.entries()) {
         const k = r * 1.9 - i / f.pts.length;
@@ -1079,22 +1060,18 @@ class Scene {
       c.rotate(-0.085);
       if (f.amount) {
         const hw = Math.min(66, str.length * 11);
-        rect(c, -hw - 38, -20, 40, 40, 5, vermilion, moon, 2.5);
+        ink.sealBase(c, -hw - 18, 0, 43);
         text(c, -hw - 18, 2, '会', 32, moon);
         text(c, 21, 3, str, 43, vermilion, moon, 'Georgia');
       } else text(c, 0, 2, '会心', 39, vermilion, moon);
-    } else if (f.type === 'money')
-      text(
-        c,
-        clamp(x + 19, 36, W - 36),
-        Math.max(17, y - 12 - 49 * r),
-        '+' + f.amount,
-        21,
-        paleGold,
-        black,
-        'Georgia'
-      );
-    else if (f.type === 'damage')
+    } else if (f.type === 'money') {
+      const str = '+' + f.amount;
+      const half = 7 * str.length;
+      const cx = clamp(x + 16, half + 37, W - half - 5);
+      const cy = Math.max(20, y - 12 - 49 * r);
+      ink.drawArt(c, 'peach', cx - half - 15, cy - 2, 32);
+      text(c, cx, cy, str, 24, paleGold, black, 'Georgia');
+    } else if (f.type === 'damage')
       text(
         c,
         clamp(x - 5, 28, W - 28),
@@ -1114,24 +1091,12 @@ class Scene {
     else if (f.type === 'sunArrow') {
       const head = f.pose,
         trail = [];
-      for (let n = 0; n <= 8; n++) {
-        const p = arc(f, f.q, (n / 8) * Math.min(1, r * 1.6), 68);
+      for (let n = 0; n <= 4; n++) {
+        const p = arc(f, f.q, (n / 4) * Math.min(1, r * 1.6), 68);
         trail.push({ x: p.x, y: p.y - p.h });
       }
-      ink.brush(c, trail, 26 * (1 - r) + 4, gold);
-      c.translate(head.x, head.y - head.h);
-      c.rotate(head.angle);
-      c.beginPath();
-      c.moveTo(20, 0);
-      c.lineTo(-29, 17);
-      c.lineTo(-18, 0);
-      c.lineTo(-29, -17);
-      c.closePath();
-      c.fillStyle = moon;
-      c.fill();
-      c.lineWidth = 3;
-      c.strokeStyle = gold;
-      c.stroke();
+      ink.beam(c, trail, 18 * (1 - r) + 4, gold);
+      arrow(c, head.x, head.y - head.h, head.angle, 158, '#8e4418');
     } else if (f.type === 'thunder') {
       const n = f.pts.length;
       for (let i = 0; i < n; i++) {
@@ -1182,20 +1147,23 @@ class Scene {
       if (start <= end) for (let i = Math.floor(start) + 1; i < end; i++) trail.push(pts[i]);
       else for (let i = Math.ceil(start) - 1; i > end; i--) trail.push(pts[i]);
       trail.push(head);
-      ink.brush(c, trail, 17 * (1 - r) + 4, f.color);
-      circle(c, head.x, head.y, 7, moon, f.color, 2.6);
+      ink.beam(c, trail, 17 * (1 - r) + 4, f.color);
+      if (f.arrow) {
+        const prev = trail.at(-2);
+        arrow(c, head.x, head.y, Math.atan2(head.y - prev.y, head.x - prev.x), 119, '#8e4418');
+      } else circle(c, head.x, head.y, 7, moon, f.color, 2.6);
     } else if (f.type === 'dashLine') {
-      ink.brush(c, [{ x, y }, f.to], 14 * (1 - r) + 2, f.color);
+      ink.beam(c, [{ x, y }, f.to], 14 * (1 - r) + 2, f.color);
       const n = 1 - (1 - r) ** 2;
       circle(c, x + (f.to.x - x) * n, y + (f.to.y - y) * n, 8, moon, f.color, 2.5);
     } else if (f.type === 'freezeBolt') {
-      ink.brush(c, [{ x, y }, f.to], 11 * (1 - r) + 2, blue);
+      ink.beam(c, [{ x, y }, f.to], 11 * (1 - r) + 2, blue);
       if (!ink.stamp(c, 'frost', f.to.x, f.to.y, 110 * Math.min(1, r * 3), blue, 0.94))
         circle(c, f.to.x, f.to.y, 40 * r, null, blue, 4 * (1 - r) + 1);
     } else if (f.type === 'pillar') {
       const pillar = f.color && getArt('pillar');
       if (pillar) drawPillar(c, pillar, x, y, r);
-      ink.brush(
+      ink.beam(
         c,
         [
           { x, y: 0 },
@@ -1207,11 +1175,19 @@ class Scene {
       ink.ring(c, x, y, 95 * (1 - (1 - r) ** 2), 6 * (1 - r) + 2, f.color || gold);
     } else if (f.type === 'crescent') {
       c.translate(x, y);
-      c.rotate((f.angle || 0) - 1.3 + r * 3.8);
-      const points = [];
-      for (let i = -12; i <= 12; i++)
-        points.push({ x: Math.cos(i * 0.096) * f.r, y: Math.sin(i * 0.096) * f.r });
-      ink.brush(c, points, f.fan ? 8 * (1 - r) + 1 : 26 * (1 - r) + 5, f.color);
+      const radius = f.fan ? f.r * (0.28 + 0.72 * r) : f.r;
+      c.rotate(f.fan ? f.angle : -1.3 + r * tau);
+      const height = radius * (f.fan ? 1.36 : 1.95);
+      const width = height * (f.fan ? 0.33 : 0.43);
+      if (
+        !ink.stamp(c, 'crescent', radius - width * 0.44, 0, width, f.color, f.fan ? 0.72 : 0.8, 0, height)
+      ) {
+        c.beginPath();
+        c.arc(0, 0, radius, -1.04, 1.04);
+        c.lineWidth = (f.fan ? 8 : 24) * (1 - r) + 2;
+        c.strokeStyle = f.color;
+        c.stroke();
+      }
     } else if (f.type === 'quake') {
       const radius = f.r * (1 - (1 - r) ** 2);
       ink.ring(c, x, y, radius, 7 * (1 - r) + 2, gold);
@@ -1231,24 +1207,16 @@ class Scene {
         );
       }
     } else if (f.type === 'rain') {
+      if (f.spring) c.globalAlpha *= 0.55;
       for (let i = 0; i < 10; i++) {
         const ang = i * 2.399,
           dist = ((i % 4) + 1) * f.r * 0.22;
-        const ax = x + Math.cos(ang) * dist,
-          ay = y + Math.sin(ang) * dist;
         const fall = clamp(r * 1.6 - i * 0.05, 0, 1);
-        const sy = ay - 160 * (1 - fall);
-        ink.brush(
-          c,
-          [
-            { x: ax + 16, y: sy - 48 },
-            { x: ax, y: sy },
-          ],
-          6,
-          green
-        );
+        const ax = x + Math.cos(ang) * dist + 52 * (1 - fall);
+        const ay = y + Math.sin(ang) * dist - 160 * (1 - fall);
+        arrow(c, ax, ay, Math.atan2(160, -52), f.spring ? 55 : 78, f.spring ? blue : green);
       }
-      circle(c, x, y, f.r, null, '#236b5899', 3 * (1 - r) + 1);
+      circle(c, x, y, f.r, null, f.spring ? '#1e5f7499' : '#236b5899', 3 * (1 - r) + 1);
     } else this.shot(c, f, r);
   }
   draw(dt) {
@@ -1279,7 +1247,7 @@ class Scene {
     // 技能名和觉醒印最后绘制，雷光、剑气和击破数字不会把名字挡住。
     for (let pass = 0; pass < 2; pass++)
       for (const f of this.fx) {
-        if (f.type === 'toss') continue;
+        if (f.type === 'toss' || f.type === 'sigil') continue;
         const label = f.type === 'skillTag' || f.type === 'glyph' || f.type === 'inscription';
         if (label !== (pass === 1)) continue;
         if (f.t < 0) {

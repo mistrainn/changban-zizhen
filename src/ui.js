@@ -10,10 +10,12 @@ const ART_ICONS = Object.freeze({
   inkwell: 'assets/art/landmark-inkwell.webp',
   ruins: 'assets/art/landmark-ruins.webp',
 });
-const icon = (id, extra = '') =>
-  `<svg class="symbol${extra ? ' ' + extra : ''}"${
+const icon = (id, extra = '') => {
+  if (id === 'peach') return '<img class="symbol peach" src="assets/art/ui-peach.webp" alt="桃">';
+  return `<svg class="symbol${extra ? ' ' + extra : ''}"${
     ART_ICONS[id] ? ` data-art="${id}" style="--icon-art:url('${ART_ICONS[id]}')"` : ''
   } aria-hidden="true"><use href="#i-${id}"/></svg>`;
+};
 const set = (id, text) => {
   const n = $(id);
   if (n && n.textContent !== String(text)) n.textContent = text;

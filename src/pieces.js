@@ -588,17 +588,10 @@ function dress(c, m, q) {
     }
 }
 function seal(c, ch, x, y, size, rot) {
-  const h = size / 2;
   c.save();
   c.translate(x, y);
   c.rotate(rot);
-  rr(c, -h, -h, size, size, 3);
-  c.fillStyle = ZHU;
-  c.fill();
-  rr(c, -h + 2, -h + 2, size - 4, size - 4, 1.5);
-  c.strokeStyle = rgba(YUE, 0.85);
-  c.lineWidth = 1;
-  c.stroke();
+  ink.sealBase(c, 0, 0, size);
   txt(c, ch, 0, 0.5, size * 0.68, YUE);
   c.restore();
 }
@@ -703,17 +696,19 @@ function heading(scene, m) {
 }
 // 竖路保持上一次横向朝向。入口就是竖路时，面向第一个弯道的出口。
 // 只依赖路径和行程，读档、击退及残影无需额外记录朝向。
-function facesLeft(path, distance) {
-  if (!path) return false;
-  const end = Math.min(Math.floor(distance) + 1, path.length - 1);
+function facesLeft(path, distance, step = 1) {
+  if (!path?.length || !Number.isFinite(distance)) return false;
+  // 虎贲卫从王城逆行，竖路应沿用它自己刚经过的弯道。
+  const start = step > 0 ? Math.floor(distance) : Math.ceil(distance);
+  const end = clamp(start + step, 0, path.length - 1);
   const x = col(path[end]);
-  for (let i = end - 1; i >= 0; i--) {
+  for (let i = end - step; i >= 0 && i < path.length; i -= step) {
     if (col(path[i]) !== x) return col(path[i]) > x;
   }
-  for (let i = end + 1; i < path.length; i++) {
+  for (let i = end + step; i >= 0 && i < path.length; i += step) {
     if (col(path[i]) !== x) return col(path[i]) < x;
   }
-  return false;
+  return step < 0;
 }
 const FACE = {};
 function faceOf(k) {
@@ -1081,4 +1076,4 @@ function drawWarnings(c, scene) {
   }
 }
 
-export { bossPortrait, drawEnemy, drawRemains, drawWarnings };
+export { facesLeft, bossPortrait, drawEnemy, drawRemains, drawWarnings };

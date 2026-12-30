@@ -2,6 +2,7 @@
    纯 Canvas 2D 动态绘制，静态底图可选；只用自带的定值随机序列，不触碰游戏随机数。 */
 import { COLS, ROWS, point } from './field.js';
 import { getArt, STATIC_ART } from './art.js';
+import { sealBase, stamp as paintArt } from './ink.js';
 
 const P = 96,
   W = COLS * P,
@@ -714,10 +715,14 @@ function stamp(c, p, k, ink) {
   c.save();
   c.translate(p.x, p.y);
   const r = 34;
-  rr(c, -r, -r + 3, 2 * r, 2 * r, 9, 'rgba(29,40,36,.28)');
-  rr(c, -r, -r, 2 * r, 2 * r, 9, ink, MOON, 2.4);
-  rr(c, -r + 5, -r + 5, 2 * r - 10, 2 * r - 10, 5, null, 'rgba(247,240,214,.5)', 1.3);
-  for (const a of [-1, 1]) for (const b of [-1, 1]) circle(c, a * 25, b * 25, 2, GOLD);
+  if (k === '敌') {
+    sealBase(c, 0, 0, 2 * r + 4);
+  } else {
+    rr(c, -r, -r + 3, 2 * r, 2 * r, 9, 'rgba(29,40,36,.28)');
+    rr(c, -r, -r, 2 * r, 2 * r, 9, ink, MOON, 2.4);
+    rr(c, -r + 5, -r + 5, 2 * r - 10, 2 * r - 10, 5, null, 'rgba(247,240,214,.5)', 1.3);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) circle(c, a * 25, b * 25, 2, GOLD);
+  }
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.font = '50px ' + FONT;
@@ -1285,6 +1290,7 @@ function boardArt(c, g) {
   c.lineCap = 'round';
   c.lineJoin = 'round';
   const background = getArt(T.key);
+  if (T.key === 'bagua') getArt('formation');
   if (background) {
     c.drawImage(background, 0, 0, W, H);
     // 轻覆一层本项目的纸色，压低生成图的高光，给字牌和路线留出对比度。
@@ -1336,6 +1342,7 @@ function drawWeather(c, g, t, reduced) {
       const len = 60 + k * 13,
         u = ((tt * (46 + k * 7) + k * 197) % (W + 400)) - 200,
         y = ((k * 113) % (H + 120)) - 60 + u * 0.32;
+      paintArt(c, 'particle', u, y, 8 + (k % 4), MOON, 0.7, tt + k);
       c.moveTo(u, y);
       c.lineTo(u + len, y + len * 0.32);
     }
@@ -1346,7 +1353,8 @@ function drawWeather(c, g, t, reduced) {
       const x = ((k * 211 + 37) % (W - 80)) + 40 + Math.sin(tt * 0.7 + k * 1.7) * 14;
       const a = 0.35 + 0.35 * Math.sin(tt * 2.1 + k * 2.3);
       circle(c, x, y, 4.2, 'rgba(212,154,56,' + (a * 0.45).toFixed(3) + ')');
-      circle(c, x, y, 1.6, 'rgba(179,51,34,' + a.toFixed(3) + ')');
+      if (!paintArt(c, 'particle', x, y, 8, CINNABAR, a, tt + k))
+        circle(c, x, y, 1.6, 'rgba(179,51,34,' + a.toFixed(3) + ')');
     }
   }
   c.restore();

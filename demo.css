@@ -16,7 +16,7 @@
 .demo-card .rank{position:absolute;bottom:4%;right:4%;font:.22em/1 Georgia,serif;color:#fff0b6;background:#1d2824;padding:.22em .35em;border-radius:.25em}
 .demo-card .watermark{display:none}
 .demo-card[data-kind="将"] .piece{border-radius:9% 9% 6% 6%}
-.demo-card[data-kind="影"] .piece{opacity:.58;border-style:dashed}
+.demo-card[data-kind="影"] .piece::before{content:none}
 @media(max-width:32rem){.demo-cardcase{padding:.5rem}.demo-cardline{gap:.22rem}.demo-card{font-size:.65rem}}
 .demo-stage #mounts,.demo-stage #links{font-size:10cqw}
 .demo-stage #mounts{position:absolute;inset:0;z-index:1;pointer-events:none}
@@ -28,6 +28,6 @@
 .demo-stage #capital b{position:absolute;top:40%;width:100%;text-align:center;font:normal .33em/1 Zhen,serif;color:#fff5c4}
 .demo-stage .demo-rock{position:absolute;left:79.5%;top:8.5%;width:11%;height:14%;z-index:2;transform-origin:center 86%;transform:perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.45));filter:drop-shadow(.7cqw 1.1cqw .45cqw #2e281f80)}
 .demo-stage .stele .piece .letter{color:#fff4d2}
-.demo-tilt{display:inline-flex;align-items:center;gap:.45rem;font-size:.875rem;color:#f7f0d6;padding:0 .35rem}
-.demo-tilt input{width:6.2rem;accent-color:#d49a38}
+.demo-tilt{white-space:nowrap;color:#f7f0d6;padding:0 .35rem}
+.demo-tilt input{flex:auto;min-width:0;width:6.2rem;accent-color:#d49a38}
 .demo-tilt output{min-width:2.2rem;text-align:right;font-variant-numeric:tabular-nums;color:#ffe4a0}

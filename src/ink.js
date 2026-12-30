@@ -44,54 +44,85 @@ function clamp(u) {
   return u < 0 ? 0 : u > 1 ? 1 : u;
 }
 
-var VFX_SIZE = 256,
-  artTintCache = new WeakMap();
-function stampArt(c, image, x, y, size, color, alpha, angle) {
-  var doc = c.canvas && c.canvas.ownerDocument,
-    source = image.currentSrc || image.src,
-    tints,
-    tinted,
-    q;
-  if (!doc || !doc.createElement) return false;
-  tints = artTintCache.get(doc);
+// 按源图原尺寸缓存。飞箭、微粒和大阵共用染色流程，绘制时只变换目标矩形。
+const artTintCache = new WeakMap();
+function tintedArt(c, name, color) {
+  const image = getArt(name);
+  if (!image || !color) return image;
+  const doc = c.canvas?.ownerDocument;
+  if (!doc?.createElement) return null;
+  let tints = artTintCache.get(doc);
   if (!tints) {
     tints = new Map();
     artTintCache.set(doc, tints);
   }
-  tinted = tints.get(source + '|' + color);
+  const key = name + '|' + color;
+  let tinted = tints.get(key);
   if (!tinted) {
     tinted = doc.createElement('canvas');
-    tinted.width = tinted.height = VFX_SIZE;
-    q = tinted.getContext('2d');
-    if (!q) return false;
-    q.drawImage(image, 0, 0, VFX_SIZE, VFX_SIZE);
+    tinted.width = image.naturalWidth;
+    tinted.height = image.naturalHeight;
+    const q = tinted.getContext('2d');
+    if (!q) return null;
+    q.drawImage(image, 0, 0);
     q.globalCompositeOperation = 'source-in';
     q.fillStyle = color;
-    q.fillRect(0, 0, VFX_SIZE, VFX_SIZE);
-    tints.set(source + '|' + color, tinted);
+    q.fillRect(0, 0, tinted.width, tinted.height);
+    tints.set(key, tinted);
   }
-  c.save();
-  c.globalAlpha *= alpha;
-  c.translate(x, y);
-  if (angle) c.rotate(angle);
-  c.drawImage(tinted, -size / 2, -size / 2, size, size);
-  c.restore();
-  return true;
+  return tinted;
 }
-function stamp(c, name, x, y, size, color, alpha = 1, angle = 0) {
-  const image = getArt(name);
-  return !!image && stampArt(c, image, x, y, size, color, alpha, angle);
-}
-function drawArt(c, name, x, y, size, alpha = 1, angle = 0) {
-  const image = getArt(name);
+
+function stamp(c, name, x, y, width, color, alpha = 1, angle = 0, height = width) {
+  const image = tintedArt(c, name, color);
   if (!image) return false;
   c.save();
   c.globalAlpha *= alpha;
   c.translate(x, y);
   if (angle) c.rotate(angle);
-  c.drawImage(image, -size / 2, -size / 2, size, size);
+  c.drawImage(image, -width / 2, -height / 2, width, height);
   c.restore();
   return true;
+}
+function drawArt(c, name, x, y, size, alpha = 1, angle = 0) {
+  return stamp(c, name, x, y, size, null, alpha, angle);
+}
+
+// 两端锚在真实落点，折角处略微叠住飞白，直线只需一次贴图。
+function beam(c, points, width, color) {
+  const ribbon = tintedArt(c, 'beam', color);
+  if (!ribbon) return brush(c, points, width, color);
+  const height = width * 2.2;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1],
+      b = points[i];
+    const dx = b.x - a.x,
+      dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
+    if (length < 0.5) continue;
+    const overlap = Math.min(width * 0.65, length * 0.18);
+    const before = i > 1 ? overlap : 0;
+    const after = i < points.length - 1 ? overlap : 0;
+    c.save();
+    c.translate(a.x, a.y);
+    c.rotate(Math.atan2(dy, dx));
+    c.drawImage(ribbon, -before, -height / 2, length + before + after, height);
+    c.restore();
+  }
+}
+
+// 文字由调用者写入，竖排印章可以单独指定高度。
+function sealBase(c, x, y, width, height = width) {
+  if (stamp(c, 'seal', x, y, width, null, 1, 0, height)) return;
+  c.save();
+  c.beginPath();
+  c.roundRect(x - width / 2, y - height / 2, width, height, 3);
+  c.fillStyle = CINNABAR;
+  c.fill();
+  c.lineWidth = 1.5;
+  c.strokeStyle = MOON;
+  c.stroke();
+  c.restore();
 }
 
 // 折线 P=[x,y,t] 按半宽函数 hw(t) 沿法线偏移，返回左右两缘
@@ -256,82 +287,41 @@ function ring(c, x, y, r, width, color) {
 }
 
 function slash(c, r, color, u) {
-  return stamp(c, 'pierce', 0, 0, r * 2.15, color, 0.72 + 0.28 * clamp(u));
+  return stamp(c, 'slash', 0, 0, r * 2.5, color, 0.8 + 0.2 * clamp(u), -Math.PI / 2);
 }
 
 // 3 粒子：已平移到位，u∈[0,1]，p={kind,r,color,vx,vy,seed}
 function particle(c, p, u) {
-  var A = c.globalAlpha,
-    k = p.kind,
-    s = p.seed,
-    v,
-    len,
-    q,
-    i,
-    a,
-    r,
-    R,
-    g;
+  const { kind, seed, r, color } = p;
   u = clamp(u);
   c.save();
-  c.fillStyle = p.color;
-  if (k === 'ink') {
-    // 泪滴：沿速度拉长，末期压扁
-    v = Math.hypot(p.vx, p.vy) || 1;
-    len = p.r * (1.5 + Math.min(2.5, v / 160));
-    q = Math.max(0, (u - 0.6) / 0.4);
-    c.rotate(Math.atan2(p.vy, p.vx));
-    c.scale(1 + 0.4 * q, 1 - 0.6 * q);
-    c.globalAlpha = A * 0.9 * (1 - u * u);
-    c.beginPath();
-    c.moveTo(-len, 0);
-    c.bezierCurveTo(-len * 0.45, -p.r * 0.3, -p.r * 0.9, -p.r, 0, -p.r);
-    c.arc(0, 0, p.r, -Math.PI / 2, Math.PI / 2);
-    c.bezierCurveTo(-p.r * 0.9, p.r, -len * 0.45, p.r * 0.3, -len, 0);
-    c.fill();
-    if (s > 0.5) {
-      c.beginPath();
-      c.arc(-len * 1.3, p.r * (s - 0.75) * 2, p.r * 0.25, 0, TAU);
-      c.fill();
-    } // 甩出的小墨点
-  } else if (k === 'spark') {
-    // 金屑：闪烁细菱
+  let width = r * 3,
+    height = width;
+  let angle = seed * TAU + u * (seed > 0.5 ? 5 : -5);
+  c.globalAlpha *= 1 - u * u;
+  if (kind === 'ink') {
+    angle = Math.atan2(p.vy, p.vx);
+    width *= 1 + Math.min(1.6, Math.hypot(p.vx, p.vy) / 150);
+    height *= 1 - 0.6 * clamp((u - 0.6) / 0.4);
+  } else if (kind === 'spark') {
     c.globalCompositeOperation = 'lighter';
-    c.globalAlpha = A * (1 - u) * (0.55 + 0.45 * Math.sin(u * 38 + s * TAU));
-    c.rotate(s * TAU + u * 4);
-    r = p.r * (1 - 0.5 * u);
+    c.globalAlpha *= 0.55 + 0.45 * Math.sin(u * 38 + seed * TAU);
+    width *= 1.8 - 0.8 * u;
+    height *= 0.55;
+  } else if (kind === 'petal') {
+    width *= 1.45;
+    height *= 0.32 + 0.48 * Math.abs(Math.cos(angle));
+  } else if (kind === 'mist') {
+    c.globalAlpha *= 0.15 * (1 - u);
+    width = height = r * (2 + 4.4 * u);
+  }
+  c.rotate(angle);
+  const image = tintedArt(c, 'particle', color);
+  if (image) c.drawImage(image, -width / 2, -height / 2, width, height);
+  else {
+    c.fillStyle = color;
     c.beginPath();
-    c.moveTo(-r * 2, 0);
-    c.lineTo(0, -r * 0.45);
-    c.lineTo(r * 2, 0);
-    c.lineTo(0, r * 0.45);
-    c.closePath();
-    c.fill();
-  } else if (k === 'shard') {
-    // 甲片：旋转的不规则多边形
-    c.rotate(s * TAU + u * (s > 0.5 ? 5 : -5));
-    c.globalAlpha = A * (1 - u * u);
-    c.beginPath();
-    for (i = 0; i < 5; i++) {
-      a = (i / 5) * TAU;
-      r = p.r * (0.55 + 0.6 * h(s, i));
-      i ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    c.closePath();
-    c.fill();
-    c.globalAlpha *= 0.4;
-    c.strokeStyle = MOON;
-    c.lineWidth = 1;
-    c.stroke();
-  } else {
-    // mist：径向渐变扩张淡出
-    R = p.r * (1 + 2.2 * u);
-    g = c.createRadialGradient(0, 0, 0, 0, 0, R);
-    g.addColorStop(0, rgba(p.color, 0.45 * (1 - u)));
-    g.addColorStop(1, rgba(p.color, 0));
-    c.fillStyle = g;
-    c.beginPath();
-    c.arc(0, 0, R, 0, TAU);
+    c.ellipse(0, 0, width / 3, height / 3, 0, 0, TAU);
     c.fill();
   }
   c.restore();
@@ -606,17 +596,11 @@ function inscription(c, text, seal, color, u, quiet) {
   c.translate(right + 4, -4);
   c.rotate(quiet ? 0 : 0.12);
   const height = seal.length * 24 + 8;
-  c.beginPath();
-  c.roundRect(-16, -height / 2, 32, height, 4);
-  c.fillStyle = '#ad3423';
-  c.fill();
-  c.lineWidth = 2;
-  c.strokeStyle = '#f8d497';
-  c.stroke();
+  sealBase(c, 0, 0, 34, height + 4);
   c.font = '23px Zhen, STKaiti, KaiTi, serif';
   c.fillStyle = '#fff0c2';
   for (let i = 0; i < seal.length; i++) c.fillText(seal[i], 0, 24 * i - 12 * (seal.length - 1) + 1);
   c.restore();
 }
 
-export { brush, ring, slash, stamp, drawArt, particle, stain, glyph, inscription };
+export { brush, beam, sealBase, ring, slash, stamp, drawArt, particle, stain, glyph, inscription };

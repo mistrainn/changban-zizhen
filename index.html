@@ -17,21 +17,6 @@
 <body>
   <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
     <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".56" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
-    <linearGradient id="peel" x1=".3" y1="0" x2=".64" y2="1">
-      <stop stop-color="#fff2c5"/><stop offset=".31" stop-color="#ffb097"/><stop offset=".74" stop-color="#f96262"/><stop offset="1" stop-color="#bd3030"/>
-    </linearGradient>
-    <linearGradient id="jade" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c3eb78"/><stop offset=".7" stop-color="#529755"/><stop offset="1" stop-color="#276940"/></linearGradient>
-    <symbol id="i-peach" viewBox="0 0 48 48">
-      <g stroke-linejoin="round" stroke="#713826" stroke-width="1.9">
-        <path d="M21 14Q18 6 22 1L26 2 25 13Z" fill="#8e5c2d"/>
-        <path d="M23 14Q27 0 46 4 40 17 23 14Z" fill="url(#jade)" stroke="#284e33"/>
-        <path d="M26 12Q32 7 41 6" fill="none" stroke="#396734" stroke-width="1.4"/>
-        <path d="M23 12C8 2-2 16 4 29Q7 39 24 46C31 41 42 38 45 25 48 11 38 6 23 12Z" fill="url(#peel)"/>
-        <path d="M23 12C34 18 30 35 25 39" fill="none" stroke="#c8423a" stroke-width="1.9"/>
-        <path d="M7.5 22Q8 13 16 14" fill="none" stroke="#fff6d7" stroke-width="3.5"/>
-        <path d="M6 25Q1 14 2 7 12 7 17 10Q6 11 6 25" fill="url(#jade)" stroke="#285131" stroke-width="1.5"/>
-      </g>
-    </symbol>
     <symbol id="i-power" viewBox="0 0 24 24"><path d="M5 13l7-7 7 7M5 20l7-7 7 7" stroke-width="3.5"/></symbol>
     <symbol id="i-swift" viewBox="0 0 24 24"><path d="M14 2 3 14h7l-1 8 12-13h-8Z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-sight" viewBox="0 0 24 24"><path d="M3 21 20 4m-9 1 9-1-1 9M3 9 15 21M3 5Q19 4 19 21"/></symbol>
@@ -218,10 +203,10 @@
       <button id="undo" disabled><svg><use href="#i-back"/></svg>撤销</button>
     </section>
     <section id="barracks" aria-label="征兵">
-      <div class="cap"><h2>兵营</h2><div id="signal"><span id="hint">长按查看</span><span id="notice" role="status" hidden></span></div><span class="supplies" title="桃子"><svg><use href="#i-peach"/></svg><b id="food"></b></span></div>
+      <div class="cap"><h2>兵营</h2><div id="signal"><span id="hint">长按查看</span><span id="notice" role="status" hidden></span></div><span class="supplies" title="桃子"><img class="symbol peach" src="assets/art/ui-peach.webp" alt="桃"><b id="food"></b></span></div>
       <div id="bench"></div>
       <div class="actions">
-        <button id="recruit" class="btn gold"><span>换五张</span><small><svg><use href="#i-peach"/></svg><b id="cost"></b></small><i></i></button>
+        <button id="recruit" class="btn gold"><span>换五张</span><small><img class="symbol peach" src="assets/art/ui-peach.webp" alt="桃"><b id="cost"></b></small><i></i></button>
         <button id="primary" class="btn red">
           <i aria-hidden="true"></i>
           <svg><use id="commandIcon" href="#i-play"/></svg><span id="command">开战</span><small id="commandHint"></small>
@@ -236,7 +221,7 @@
   </main>
   <svg id="coachMarks" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" hidden></svg>
   <div id="ghost" aria-hidden="true" hidden></div>
-  <div id="aid" hidden aria-hidden="true"><svg class="symbol"><use href="#i-peach"/></svg><b></b></div>
+  <div id="aid" hidden aria-hidden="true"><img class="symbol peach" src="assets/art/ui-peach.webp" alt="桃"><b></b></div>
   <div id="vignette"></div>
   <div id="modal" hidden>
     <section id="sheet" role="dialog" aria-modal="true" aria-labelledby="dlgTitle"></section>
