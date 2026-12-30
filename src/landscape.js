@@ -800,7 +800,6 @@ function marks(c, g, path, at) {
 /* 路貌只给中低饱和的底色，辨识度交给节点剪影和肌理，避免撞上兵牌。 */
 const wash = {
   shoal: ['rgba(49,91,91,.48)', 'rgba(86,125,119,.46)', 'rgba(151,177,158,.28)'],
-  oil: ['rgba(81,53,29,.19)', 'rgba(91,67,47,.18)', 'rgba(151,117,70,.12)'],
   slope: ['rgba(83,73,58,.44)', 'rgba(125,108,78,.38)', 'rgba(185,159,111,.24)'],
 };
 function segmentWash(c, path, at, first, end, kind, water) {
@@ -1220,8 +1219,7 @@ function landforms(c, g, path, at, T) {
     c.restore();
   }
   for (const { kind, x, y } of plates) {
-    const color = kind === 'shoal' ? '#1e504b' : kind === 'oil' ? '#793b25' : undefined;
-    nameplate(c, x, y, names[kind], color);
+    nameplate(c, x, y, names[kind], kind === 'shoal' ? '#1e504b' : undefined);
   }
 }
 
