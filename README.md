@@ -49,6 +49,7 @@ npm run preview
 | [src/input.js](src/input.js) · [src/board.js](src/board.js) | 选牌、拖拽、棋盘和阵形提示 |
 | [src/render.js](src/render.js) · [src/landscape.js](src/landscape.js) | 战斗绘制、地形与特效 |
 | [src/art.js](src/art.js) · [assets/art/](assets/art/) | 可选静态贴图与程序化绘制回退，底图、地标和水墨特效均可独立替换 |
+| [src/sound.js](src/sound.js) · [assets/audio/](assets/audio/) | 短音效采样与整备、迎敌 BGM。资源不可用时回退到 Web Audio 合成 |
 | [src/hud.js](src/hud.js) · [src/wave-hud.js](src/wave-hud.js) | 状态栏、敌情与波间倒计时 |
 | [src/dialogs.js](src/dialogs.js) · [src/reports.js](src/reports.js) | 详情、兵书与战报 |
 | [tests/](tests/) · [tests/web/](tests/web/) | 规则、存档、离线绘图及浏览器交互回归 |

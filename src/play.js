@@ -45,10 +45,12 @@ const local = archive.open();
 const saved = local?.state || rules.loadSave(read(key) ?? read('changban.grid.4'));
 let profile = local?.profile || rules.newProfile();
 const options = read(optionsKey) || read('changban.options.4') || read('changban.options.3') || {};
+const audioLevel = (value, fallback) => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback);
 const pref = {
   best: Number.isFinite(options.best) ? Math.max(0, options.best) : 0,
   speed: [1, 2, 3].includes(options.speed) ? options.speed : 1,
-  volume: Number.isFinite(options.volume) ? Math.min(1, Math.max(0, options.volume)) : 0.68,
+  volume: audioLevel(options.volume, 0.68),
+  musicVolume: audioLevel(options.musicVolume, Math.min(0.32, audioLevel(options.volume, 0.68) / 2)),
   quietFX: options.quietFX ?? matchMedia('(prefers-reduced-motion:reduce)').matches,
   sound: options.sound !== false,
   numbers: options.numbers !== false,
@@ -152,8 +154,12 @@ function drawMarks() {
   board.mark(game, scene, input, currentTask(), undo.length > 0);
   teach();
 }
+function musicScene() {
+  if (overlay === 'stale') sfx.setScene(null);
+  else sfx.setScene(game.s.phase === 'fight' && overlay !== 'hall' ? 'fight' : 'prep');
+}
 function preferences() {
-  sfx.configure(pref.sound, pref.volume);
+  sfx.configure(pref.sound, pref.volume, pref.musicVolume);
   if (scene) scene.reduced = pref.quietFX;
   document.body.classList.toggle('quiet', pref.quietFX);
   $('sound').innerHTML = icon(pref.sound ? 'speaker' : 'muted');
@@ -192,6 +198,7 @@ function notify(ev, p) {
     return;
   }
   if (ev === 'start') {
+    musicScene();
     changed = true;
     breath = null;
     undo = [];
@@ -201,6 +208,7 @@ function notify(ev, p) {
     updateDiscoveries();
   }
   if (ev === 'waveClear') {
+    musicScene();
     finishBoardIfDone();
     breath = practice ? null : restWindow(game.s);
     hud.waveCleared(p);
@@ -327,6 +335,8 @@ function move(a, b) {
     if (!pref.quietFX) blink(slots[b], 'pressed');
   }
   if (r.formed.length) {
+    // 单将也有落成声。同一落子若已触发连营或觉醒，音效限流会保留先到的完整提示。
+    sfx.play('formation');
     if (r.formed.some((t) => !t.coverage.length)) notice('已成将，射程未覆盖道路');
     else if (game.terms.couplet && r.formed.some((t) => t.camp > 1))
       notice('对句 · 攻速 +25% 射程 +0.4', 1400);
@@ -419,13 +429,14 @@ function sound() {
     sfx.unlock();
     sfx.play('ui');
   }
-  notice(pref.sound ? '音效已开' : '音效已关', 620);
+  notice(pref.sound ? '声音已开' : '已静音', 620);
 }
 function modal(type, title, content, wide = false) {
   input.cancel();
   $('notice').hidden = true;
   if (!overlay) lastFocus = document.activeElement;
   overlay = type;
+  musicScene();
   pressedInDialog = false;
   $('modal').hidden = false;
   const close = ['end', 'stale', 'intro'].includes(type)
@@ -441,6 +452,7 @@ function modal(type, title, content, wide = false) {
 }
 function closeModal() {
   overlay = '';
+  musicScene();
   $('modal').hidden = true;
   $('sheet').innerHTML = '';
   lastFrame = performance.now();
@@ -470,6 +482,10 @@ function back() {
 }
 const toggle = (k, label) =>
   `<label>${label}<input type="checkbox" data-pref="${k}" ${pref[k] ? 'checked' : ''}><i></i></label>`;
+function volumeControl(key, label) {
+  const percent = Math.round(pref[key] * 100);
+  return `<label class="volume">${label}<input type="range" min="0" max="100" step="1" data-pref="${key}" value="${percent}"><output id="${key}">${percent}%</output></label>`;
+}
 function menu() {
   previous = '';
   save();
@@ -477,8 +493,9 @@ function menu() {
     'menu',
     '设置与存档',
     `${stats(game)}<div class="settings">
-      ${toggle('sound', '战斗音效')}
-      <label class="volume">音量<input type="range" min="0" max="100" step="1" data-pref="volume" value="${Math.round(pref.volume * 100)}"><output id="volume">${Math.round(pref.volume * 100)}%</output></label>
+      ${toggle('sound', '游戏声音')}
+      ${volumeControl('volume', '音效音量')}
+      ${volumeControl('musicVolume', '音乐音量')}
       ${toggle('numbers', '显示伤害数字')}${toggle('quietFX', '精简特效')}<p class="small">触屏拖牌自动进入 0.25 倍缓时，敌将读条时自动降速。</p>
     </div>
     ${lessons.entry}
@@ -623,6 +640,7 @@ function reset(incoming = null) {
   previous = '';
   hud.reset();
   game = incoming ? new rules.Game(1, notify, incoming, profile) : newRun();
+  musicScene();
   seen.add(routeKey(game.s));
   breath = restWindow(game.s);
   lastBest = best();
@@ -870,6 +888,7 @@ function bind() {
         coach.nudge();
         return;
       }
+      if (!['sound', 'primary', 'recruit'].includes(id)) sfx.play('ui');
       fn();
     });
   $('recruit').addEventListener('animationend', () => $('recruit').classList.remove('funded'));
@@ -987,16 +1006,18 @@ function bind() {
     }
   });
   $('sheet').addEventListener('input', (e) => {
-    if (e.target.dataset.pref !== 'volume') return;
-    pref.volume = Number(e.target.value) / 100;
-    set('volume', e.target.value + '%');
-    sfx.configure(pref.sound, pref.volume);
+    const key = e.target.dataset.pref;
+    if (key !== 'volume' && key !== 'musicVolume') return;
+    pref[key] = Number(e.target.value) / 100;
+    set(key, e.target.value + '%');
+    sfx.configure(pref.sound, pref.volume, pref.musicVolume);
+    sfx.unlock();
   });
   $('sheet').addEventListener('change', (e) => {
     const k = e.target.dataset.pref;
-    if (k === 'volume') {
-      store(optionsKey, pref);
-      sfx.play('move');
+    if (k === 'volume' || k === 'musicVolume') {
+      if (!practice) store(optionsKey, pref);
+      if (k === 'volume') sfx.play('move');
     } else if (['numbers', 'sound', 'quietFX'].includes(k)) {
       pref[k] = e.target.checked;
       preferences();
@@ -1017,7 +1038,10 @@ function bind() {
     },
     { capture: true }
   );
+  // 键盘激活按钮、触屏抬手也给受自动播放限制的设备一次解锁机会。
+  document.addEventListener('click', () => sfx.unlock(), { capture: true });
   const onHide = () => {
+    sfx.setHidden(true);
     if (!started) return;
     input.cancel();
     if (game.s.phase === 'fight') {
@@ -1034,8 +1058,10 @@ function bind() {
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) onHide();
+    else sfx.setHidden(false);
   });
   window.addEventListener('pagehide', onHide);
+  window.addEventListener('pageshow', () => sfx.setHidden(document.hidden));
   window.addEventListener('blur', input.cancel);
   new ResizeObserver(() => {
     input.cancel();
@@ -1132,6 +1158,9 @@ async function init() {
   }
   breath = restWindow(game.s);
   preferences();
+  sfx.setHidden(document.hidden);
+  musicScene();
+  sfx.preload();
   drawGrid();
   updateHUD();
   updateDiscoveries();
