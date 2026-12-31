@@ -87,7 +87,11 @@ class Emblems {
       const rapid = v.ts.some(
         (t) =>
           !t.def.support &&
-          (t.clock.rapid > 0 || t.clock.drunk > 0 || t.clock.rapidMax > 0 || t.royal === '护驾')
+          (t.clock.rapid > 0 ||
+            t.clock.tea > 0 ||
+            t.clock.drunk > 0 ||
+            t.clock.rapidMax > 0 ||
+            t.royal === '护驾')
       );
       if (rapid !== v.rapid) {
         v.rapid = rapid;

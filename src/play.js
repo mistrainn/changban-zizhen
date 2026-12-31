@@ -5,7 +5,7 @@ import { createBoardView } from './board.js';
 import { bindBoardInput } from './input.js';
 import { Scene } from './render.js';
 import { Effects } from './sound.js';
-import { FIELD, PACK, STEP, VERSION, clone } from './field.js';
+import { FIELD, PACK, STASH, STEP, VERSION, clone } from './field.js';
 import { bosses } from './units.js';
 import { Archive, archiveKey, encode, unpack } from './archive.js';
 import { Coach, lessons } from './coach.js';
@@ -48,7 +48,7 @@ const options = read(optionsKey) || read('changban.options.4') || read('changban
 const audioLevel = (value, fallback) => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback);
 const pref = {
   best: Number.isFinite(options.best) ? Math.max(0, options.best) : 0,
-  speed: [1, 2, 3].includes(options.speed) ? options.speed : 1,
+  speed: [1, 2, 5].includes(options.speed) ? options.speed : 1,
   volume: audioLevel(options.volume, 0.68),
   musicVolume: audioLevel(options.musicVolume, Math.min(0.32, audioLevel(options.volume, 0.68) / 2)),
   music: options.music !== false,
@@ -122,6 +122,10 @@ let undo = [],
 const seen = new Set();
 let breath = null;
 const hud = createHUD({ slots, emblems, sfx, pref });
+let hintTimer,
+  tierBannerTimer,
+  tierAtWaveStart = 0;
+const hintSeen = new Set();
 const randomSeed = () => ((Date.now() >>> 0) ^ Math.floor(Math.random() * 4294967296)) >>> 0 || 11;
 const routeKey = (s) => s.path.join('.');
 function newRun() {
@@ -144,6 +148,28 @@ function notice(message, ms = 1600) {
   box.textContent = message;
   noticeTimer = setTimeout(() => (box.hidden = true), ms);
 }
+function hideHint() {
+  clearTimeout(hintTimer);
+  $('hintBubble').hidden = true;
+}
+function lightTip(key, message, anchor = '') {
+  if (hintSeen.has(key) || practice || lesson === 'board') return;
+  hintSeen.add(key);
+  clearTimeout(hintTimer);
+  const bubble = $('hintBubble');
+  bubble.textContent = message;
+  bubble.hidden = false;
+  const target = anchor && document.querySelector(anchor);
+  const a = target?.getBoundingClientRect();
+  const width = bubble.offsetWidth;
+  const left = a
+    ? Math.max(10, Math.min(innerWidth - width - 10, a.left + (a.width - width) / 2))
+    : (innerWidth - width) / 2;
+  const top = a ? Math.max(12, a.top - bubble.offsetHeight - 10) : 12;
+  bubble.style.left = left + 'px';
+  bubble.style.top = top + 'px';
+  hintTimer = setTimeout(hideHint, 3000);
+}
 
 function drawGrid(moveResult) {
   board.render(game, profile, scene, pref.quietFX, moveResult);
@@ -161,8 +187,11 @@ function musicScene() {
     sfx.setMusicDucked(false);
     return;
   }
-  const activeRun = rules.inProgress(game.s);
-  const sceneName = game.s.phase === 'ended' || overlay === 'hall' || !activeRun ? 'prep' : 'fight';
+  let sceneName = 'prep';
+  if (overlay !== 'hall') {
+    if (game.s.phase === 'ended') sceneName = 'report';
+    else if (rules.inProgress(game.s)) sceneName = 'fight';
+  }
   const ordinaryDialog = overlay && !['end', 'hall', 'intro', 'stale'].includes(overlay);
   const soften = sceneName === 'fight' && (game.s.phase === 'prep' || ordinaryDialog);
   sfx.setScene(sceneName);
@@ -176,11 +205,14 @@ function preferences() {
   $('sound').setAttribute('aria-pressed', String(pref.sound));
   $('coachSound').innerHTML = $('sound').innerHTML;
   $('coachSound').setAttribute('aria-pressed', String(pref.sound));
-  document.querySelectorAll('[data-rate]').forEach((btn) => {
-    const same = Number(btn.dataset.rate) === pref.speed;
-    btn.classList.toggle('on', same);
-    btn.setAttribute('aria-pressed', String(same));
-  });
+  const speedButton = $('speedToggle');
+  if (speedButton) {
+    speedButton.dataset.rate = String(pref.speed);
+    speedButton.textContent = pref.speed + '×';
+    speedButton.setAttribute('aria-label', '切换倍速，当前 ' + pref.speed + ' 倍');
+    speedButton.classList.add('on');
+    speedButton.setAttribute('aria-pressed', 'true');
+  }
   if (!practice) store(optionsKey, pref);
 }
 function updateRest(elapsed = 0) {
@@ -208,6 +240,7 @@ function notify(ev, p) {
     return;
   }
   if (ev === 'start') {
+    tierAtWaveStart = rules.barracksTier(game.s.defeated);
     musicScene();
     changed = true;
     breath = null;
@@ -216,12 +249,22 @@ function notify(ev, p) {
     drawMarks();
     $('notice').hidden = true;
     updateDiscoveries();
+    if (game.s.wave >= 2 && game.s.wave <= 3) lightTip('speed', '熟悉节奏后可点此加速', '#speed');
   }
+  if (ev === 'formation') {
+    if (game.towers.filter((t) => t.hero).length >= 2)
+      lightTip('details', '长按字牌可看绝技与羁绊', '#bench');
+  }
+  if (ev === 'elite') lightTip('elite', '强敌压境，留战法集火', '#alarm');
+  if (ev === 'boss' && game.s.wave >= 3) lightTip('boss', '点军情查看敌将招式', '#alarm');
   if (ev === 'waveClear') {
     musicScene();
     finishBoardIfDone();
     breath = practice ? null : restWindow(game.s);
     hud.waveCleared(p);
+    const tier = rules.barracksTier(game.s.defeated);
+    if (tier > tierAtWaveStart) showTierBanner(game.s.defeated);
+    tierAtWaveStart = tier;
     sfx.play('waveClear', p);
     drawGrid();
     updateHUD();
@@ -327,6 +370,8 @@ function move(a, b) {
   }
   if (r.type === 'merge' && !pref.quietFX) board.converge(a, b);
   finishBoardIfDone();
+  if (r.formed?.some((t) => t.hero) && game.towers.filter((t) => t.hero).length >= 2)
+    lightTip('details', '长按字牌可看绝技与羁绊', '#land');
   changed = true;
   input.clearSelection();
   drawGrid(r);
@@ -390,6 +435,8 @@ function buy() {
   drawGrid();
   updateHUD();
   save();
+  if (game.s.draws === 2 && game.s.slots.slice(FIELD, FIELD + PACK).some(Boolean))
+    lightTip('stash', '好牌拖进「留」，换牌不丢', `[data-index="${STASH}"]`);
   for (let i = FIELD; i < FIELD + PACK; i++) blink(slots[i], game.s.slots[i].writ ? 'flash' : 'bounce');
 }
 function drawCard() {
@@ -398,6 +445,10 @@ function drawCard() {
     return;
   }
   const hand = game.s.slots.slice(FIELD, FIELD + PACK).filter(Boolean);
+  if (currentTask()?.button === 'recruit') {
+    buy();
+    return;
+  }
   if (hand.length && (game.s.draws === 0 || hand.some((u) => u.lv > 1))) {
     modal(
       'replace',
@@ -465,6 +516,39 @@ function modal(type, title, content, wide = false) {
     preventScroll: true,
   });
 }
+function percent(n) {
+  return +(n * 100).toFixed(1) + '%';
+}
+function barracksGuide() {
+  const current = rules.barracksTier(game.s.defeated),
+    rows = rules.barracksStages
+      .map((stage, i) => {
+        const odds = stage.odds
+          .map((n, j) => (n ? `★${j + 1} ${percent(n)}` : ''))
+          .filter(Boolean)
+          .join('　');
+        return `<div class="${i === current ? 'current' : ''}"><b>${stage.seal} · ${stage.name}</b><span>${odds}　谋/索 ${percent(stage.support)}　影 ${percent(stage.shadow)}</span></div>`;
+      })
+      .join('');
+  const next =
+    current < rules.barracksStages.length - 1
+      ? '再击退 1 位敌将升至' + rules.barracksStages[current + 1].seal
+      : '已达镇国，牌库进入终极阶位';
+  return `<p class="subtitle">已击退 ${game.s.defeated} 位敌将 · ${next}</p><div id="tierTable">${rows}</div><p class="small">铲子固定 1 星。影牌在牌库中固定 1 星，谋士与绊马索会随阶位加入牌池。</p>`;
+}
+function showTierBanner(defeated) {
+  const tier = rules.barracksTier(defeated);
+  if (!tier) return;
+  const stage = rules.barracksStages[tier],
+    banner = $('tierBanner');
+  banner.querySelector('b').textContent = '兵营晋升 · ' + stage.seal + stage.name;
+  banner.querySelector('span').textContent =
+    '★2 ' + percent(stage.odds[1]) + ' · 谋/索 ' + percent(stage.support) + ' · 影 ' + percent(stage.shadow);
+  banner.hidden = false;
+  clearTimeout(tierBannerTimer);
+  tierBannerTimer = setTimeout(() => (banner.hidden = true), 2250);
+  sfx.play('formation');
+}
 function closeModal() {
   overlay = '';
   musicScene();
@@ -512,7 +596,7 @@ function menu() {
       ${toggle('music', '背景音乐')}
       ${volumeControl('volume', '音效音量')}
       ${volumeControl('musicVolume', '音乐音量')}
-      ${toggle('numbers', '显示伤害数字')}${toggle('quietFX', '精简特效')}<p class="small">触屏拖牌自动进入 0.25 倍缓时，敌将读条时自动降速。</p>
+      ${toggle('numbers', '显示伤害数字')}${toggle('quietFX', '精简特效')}
     </div>
     ${lessons.entry}
     <p class="small">${canSave ? '军府和战局保存在当前浏览器。换设备前请导出全档。' : '自动保存不可用，请导出存档。'}</p>
@@ -601,7 +685,7 @@ const hall = new Hall({
   },
   tour: (tab) => (tutorial.hallPage(lesson) ? lessons.hallLesson(tab, profile, !!practice) : null),
   navigate: (tab) => {
-    if (tutorial.hallPage(lesson)) {
+    if (tutorial.hallPage(lesson) && tutorial.pages.includes(tab)) {
       lesson = tutorial.hallStep(tab);
       save();
     }
@@ -766,6 +850,7 @@ function activate() {
     inspectTactic();
     return;
   }
+  if (lesson === 'board' && game.s.wave === 1) game.s.run.tutorialCast = true;
   undo = [];
   input.clearSelection();
   drawGrid();
@@ -908,14 +993,20 @@ function bind() {
       fn();
     });
   $('recruit').addEventListener('animationend', () => $('recruit').classList.remove('funded'));
-  $('speed').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-rate]');
-    if (!b || overlay || input.pressed) return;
+  $('speed').addEventListener('click', () => {
+    if (overlay || input.pressed) return;
     if (!tutorial.accepts(currentTask(), 'speed')) {
       coach.nudge();
       return;
     }
-    changeSpeed(Number(b.dataset.rate));
+    const rates = [1, 2, 5],
+      next = rates[(rates.indexOf(pref.speed) + 1) % rates.length];
+    changeSpeed(next);
+  });
+  $('tierBadge').addEventListener('click', () => {
+    if (!started || overlay || input.pressed) return;
+    sfx.play('ui');
+    modal('detail', '兵营阶位', barracksGuide());
   });
   // 移动端长按会先打开详情，抬手产生的点击有时落在新弹窗的按钮上。
   $('modal').addEventListener('pointerdown', (e) => {
@@ -1050,6 +1141,7 @@ function bind() {
     'pointerdown',
     (e) => {
       sfx.unlock();
+      if (!$('hintBubble').hidden && !e.target.closest('#hintBubble')) hideHint();
       if (!overlay && !input.pressed && e.target === document.body) input.select(-1);
     },
     { capture: true }
@@ -1139,6 +1231,9 @@ async function init() {
       drawMarks();
       updateHUD();
     },
+    onDragStart: () => {
+      if (game.s.phase === 'fight') lightTip('drag', '拖牌时可安心调阵', '#board');
+    },
     move,
     details,
     notice,
@@ -1153,6 +1248,7 @@ async function init() {
     : lesson === 'welcome'
       ? new rules.Game(tutorial.seed, notify, null, profile)
       : newRun();
+  tierAtWaveStart = rules.barracksTier(game.s.defeated);
   lastBest = best();
   replayed = profile.history.includes(game.s.seed);
   seen.add(routeKey(game.s));
@@ -1193,7 +1289,7 @@ async function init() {
   started = true;
   save();
   teach();
-  if (lesson === 'welcome') modal('intro', '初战守城', lessons.intro);
+  if (lesson === 'welcome') modal('intro', '拼字成将', lessons.intro);
   else if (tutorial.hallPage(lesson)) openHall();
   else if (!restore) notice('首波点「开战」，之后自动迎敌', 2700);
   if (archive.failure || !canSave) notice(archive.failure || '自动保存不可用，可在设置里导出存档', 3500);

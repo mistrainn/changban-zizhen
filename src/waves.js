@@ -270,7 +270,7 @@ function battleRate(speed, { dragging = false, locked = false, returning = false
   if (returning) return 0.5;
   if (locked) return 0.75;
   if (guard) return 1;
-  return [1, 2, 3].includes(speed) ? speed : 1;
+  return [1, 2, 5].includes(speed) ? speed : 1;
 }
 // 整备时预告的下一波不计入战绩。拖长同一波不会改变牌池、韧性或战法伤害。
 // 按刚破掉的波次取时长，续档和实时破波使用同一规则。

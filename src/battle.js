@@ -1,9 +1,9 @@
 /* 命中、击破、持续伤害和战斗时钟。所有战果只在这里结算一次，不依赖画面帧率。 */
 import { point, dist2, pathAt, stepRandom, LIFE } from './field.js';
 import { tally, feat } from './war.js';
-import { foes, bosses, eliteTraits, attackSlowCount } from './units.js';
-import { attackRate, furyBonus, isFrost, landformAt, landforms } from './camps.js';
-import { cast as castHeroSkill, heroStrike } from './generals.js';
+import { foes, bosses, eliteTraits, isControlled } from './units.js';
+import { attackRange, attackRate, furyBonus, landformAt, landforms } from './camps.js';
+import { cast as castHeroSkill, heroStrike, supportTargets } from './generals.js';
 import { noteKill } from './progress.js';
 import { veteran } from './waves.js';
 import { controlEffects } from './court.js';
@@ -56,7 +56,7 @@ class Battle {
       else delete m.burnOwner;
     }
   }
-  ignite(m, left, dps, trueFire, t = null) {
+  ignite(m, left, dps, trueFire, t = null, owner = t?.k || '杜牧') {
     if (!alive(m) || left <= 1e-8) return false;
     const prev = m.flame;
     // 只接续原火剩余的时间。同一团火在两个目标之间传播不会重置五秒寿命。
@@ -72,6 +72,7 @@ class Battle {
       tick: prev?.tick ?? 1,
       dps: stronger ? dps : prev.dps,
       trueFire: stronger ? trueFire : prev.trueFire,
+      owner: stronger ? owner : prev.owner || '杜牧',
     };
     return !prev;
   }
@@ -84,12 +85,23 @@ class Battle {
     if (!f) return;
     const friends = this.s.mobs.filter((v) => v !== m && alive(v) && inside(m, v, death ? 2 : 1.2));
     const passed = [];
-    for (const v of friends) if (!v.flame && this.ignite(v, f.left, f.dps, f.trueFire)) passed.push(v);
-    if (passed.length) tally(this.s, '杜牧').feat += passed.length;
+    for (const v of friends) {
+      if (v.flame) continue;
+      if (this.ignite(v, f.left, f.dps, f.trueFire, null, f.owner)) passed.push(v);
+    }
+    if (passed.length && (!f.owner || f.owner === '杜牧')) tally(this.s, '杜牧').feat += passed.length;
     if (death || passed.length) this.emit('spread', { m, death, targets: passed });
     if (death)
       for (const v of friends)
-        this.damageMob(v, f.dps * (f.trueFire ? 2 : 1), null, f.trueFire, this.firePower(v), false, '杜牧');
+        this.damageMob(
+          v,
+          f.dps * (f.trueFire ? 2 : 1),
+          null,
+          f.trueFire,
+          this.firePower(v),
+          false,
+          f.owner || '杜牧'
+        );
   }
   flames(m, dt) {
     const f = m.flame;
@@ -97,7 +109,7 @@ class Battle {
     const step = Math.min(dt, f.left);
     f.left = Math.max(0, f.left - step);
     f.tick -= step;
-    this.damageMob(m, f.dps * step, null, f.trueFire, this.firePower(m), false, '杜牧');
+    this.damageMob(m, f.dps * step, null, f.trueFire, this.firePower(m), false, f.owner || '杜牧');
     if (!alive(m)) return;
     if (f.left < 1e-8) delete m.flame;
     else if (f.tick < 1e-8) {
@@ -126,20 +138,33 @@ class Battle {
     if (!alive(m)) return false;
     const isBoss = m.k === '将';
     const crit = !!(!execute && raw > 0 && (t || periodic) && this.rollCrit());
-    let amount = raw * bonus;
+    const baseDamage = raw * bonus;
+    let amount = baseDamage;
     if (crit) amount *= this.terms.crit.mult;
     if (t) {
       if (this.terms.hold && m.d >= this.guardStart) amount *= 1.45;
       if (isBoss) amount *= t.vsBoss;
-      if (t.hunter && (m.stun || attackSlowCount(m) || m.snare || m.exposed || m.dread || m.chill))
-        amount *= 1.55;
+      if (t.hunter && isControlled(m)) amount *= 1.55;
+      if (t.controlBonus && isControlled(m)) amount *= t.controlBonus;
       if (t.piercing) pierce = true;
       if (t.k === '白起') amount *= 1 + furyBonus(t);
       if (t.k === '项羽') {
         amount *= 1 + 0.25 * (LIFE - this.s.life);
         if (t.awake && m.d >= (this.s.path.length - 1) * 0.5) amount *= 1.4;
+        if (m.d >= (this.s.path.length - 1) * 0.5 || this.s.mobs.some((v) => alive(v) && v.k === '将')) {
+          amount *= 1.35;
+          pierce = pierce === true ? true : 0.5;
+        }
       }
       if (m.mark) amount *= 1.15;
+    }
+    if (isBoss && m.prep > 0 && bosses[m.boss]?.skill === 'howl' && m.skillShield > 0 && raw > 0) {
+      // 魔威盾是独立的打断进度，计入招式倍率，忽略会心、对敌将增伤、护甲与易伤。
+      m.skillShield = Math.max(0, m.skillShield - baseDamage);
+      if (!m.skillShield) {
+        this.interruptBoss(m);
+        this.emit('bossInterrupt', { boss: m, source: t?.k || owner });
+      }
     }
     if (pierce !== true && !m.armorBreak && !m.chaos)
       amount *= 100 / (100 + m.armor * (pierce === 0.5 ? 0.5 : 1));
@@ -147,6 +172,9 @@ class Battle {
     if (m.wounds) amount *= 1 + 0.06 * m.wounds;
     if (m.exposed) amount *= 1.3;
     if (m.aura === 'ward') amount *= 0.7;
+    if (this.s.zones.some((z) => z.style === 'inkShoal' && inside(m, z, z.r))) {
+      amount *= 1.2;
+    }
     // 兼容旧档中尚未结束的伏击区域。
     if (this.s.zones.some((z) => z.style === 'ambush' && inside(m, z, z.r))) amount *= 1.25;
     amount *= landforms[landformAt(this.s, m)]?.damage || 1;
@@ -177,11 +205,6 @@ class Battle {
       const absorbed = Math.min(m.shield, amount);
       m.shield -= absorbed;
       m.hp = Math.max(0, m.hp - (amount - absorbed));
-    }
-    if (t?.k === '白起' && t.awake && m.hp / m.max <= (isBoss ? 0.2 : 0.4)) {
-      execute = execute || m.hp > 0;
-      m.hp = 0;
-      m.shield = 0;
     }
     // 护盾由有到无的瞬间只报一次，含直接碎盾、伤害打穿与斩杀，供画面播放碎盾。不参与任何结算。
     if (hadShield && m.shield === 0) this.emit('shieldBreak', { m });
@@ -219,7 +242,15 @@ class Battle {
       for (const a of this.towers)
         if (!a.disabled && !a.def.support && inside(m, a, 2.6)) a.clock.rapid = Math.max(a.clock.rapid, 2);
     const elite = m.elite && !isBoss ? eliteTraits[m.k] : null;
-    const gain = foes[m.k].drop + (elite?.drop ?? 0) + (s.field === '官渡' && s.kills % 10 === 0 ? 2 : 0);
+    let gain = foes[m.k].drop + (elite?.drop ?? 0) + (s.field === '官渡' && s.kills % 10 === 0 ? 2 : 0);
+    if (m.bounty && m.bountyOwner) {
+      gain++;
+      tally(s, '关羽').feat++;
+      const ownerTower = this.towers.find((a) => a.k === '关羽' && a.key === m.bountyOwner);
+      if (ownerTower) ownerTower.clock.skill = Math.max(0, ownerTower.clock.skill - 1.2);
+      m.bounty = 0;
+      delete m.bountyOwner;
+    }
     s.food += gain;
     const eliteCut = Math.min(s.tactic, elite?.cut ?? 0);
     s.tactic -= eliteCut;
@@ -290,15 +321,23 @@ class Battle {
           tally(s, t.k).damage += broken;
         }
       }
-      this.damageMob(m, t.damage, t, d.style === 'pierce', mult);
+      const pierce = d.style === 'pierce' ? true : c.tea ? 0.5 : false;
+      this.damageMob(m, t.damage, t, pierce, mult);
+      if (c.inkDragon) this.damageMob(m, t.damage, t, true, 0.6);
       if (d.style === 'execute') m.mark = 2;
     }
   }
   castSkill(t, list) {
     if (t.disabled || !t.hero) return;
+    if (t.k === '张良' || t.k === '陆羽' || t.k === '马良') {
+      const enemies = t.awake ? this.s.mobs.filter(alive) : list;
+      const allies = supportTargets(this, t, enemies);
+      if (allies.length) castHeroSkill(this, t, enemies, allies);
+      return;
+    }
     if (t.k === '韩信') {
       if (!this.mineSpace(t)) return;
-    } else if (!list.length && !(t.k === '杜甫' && this.s.hexes.some(isFrost))) return;
+    } else if (!list.length && !(t.k === '杜甫' && this.s.hexes.some(Boolean))) return;
     castHeroSkill(this, t, list);
   }
   addZone(z) {
@@ -311,7 +350,8 @@ class Battle {
     zones.push(z);
   }
   mineSpace(t) {
-    return t.coverage.length && this.s.zones.filter((z) => z.style === 'mine').length < (t.awake ? 6 : 4);
+    const own = this.s.zones.filter((z) => z.style === 'mine' && z.ownerKey === t.key).length;
+    return t.coverage.length && own < 4 && this.s.zones.filter((z) => z.style === 'mine').length < 24;
   }
   layMines(t, power) {
     const s = this.s,
@@ -332,6 +372,7 @@ class Battle {
         r: 1.55,
         dps: t.damage * 5 * power,
         owner: t.k,
+        ownerKey: t.key,
         awake: !!t.awake,
       };
       this.addZone(z);
@@ -367,6 +408,10 @@ class Battle {
           }
         continue;
       }
+      if (z.style === 'inkShoal') {
+        z.ttl = Math.max(0, z.ttl - dt);
+        continue;
+      }
       z.ttl = Math.max(0, z.ttl - dt);
       z.tick = Math.max(0, z.tick - dt);
       if (z.tick < 1e-8 && z.ttl > 1e-8) {
@@ -396,7 +441,8 @@ class Battle {
   targets(t) {
     const chase = t.k === '岳飞' && t.awake,
       poet = t.k === '李白' && t.awake && t.clock.drunk;
-    const list = this.s.mobs.filter((m) => alive(m) && (inside(t, m, t.range) || (chase && m.k === '将')));
+    const range = attackRange(t);
+    const list = this.s.mobs.filter((m) => alive(m) && (inside(t, m, range) || (chase && m.k === '将')));
     if (!list.length && poet) {
       const first = this.s.mobs.find(alive);
       if (first) list.push(first);
@@ -423,29 +469,21 @@ class Battle {
       const rate = attackRate(t);
       falling(c, 'drunk', dt);
       falling(c, 'rapid', dt);
+      falling(c, 'tea', dt);
+      falling(c, 'inkDragon', dt);
       falling(c, 'wait', dt * rate);
       falling(c, 'skill', dt);
       if (c.wait > 0 && (!t.hero || c.skill > 0)) continue;
       const cast = t.hero && !c.skill;
       const list = this.targets(t);
       if (cast) {
-        const global =
-          t.k === '张辽' || t.k === '杜甫' || (t.awake && ['赵云', '李白', '张良'].includes(t.k));
+        const global = t.k === '张辽' || t.k === '杜甫' || (t.awake && ['赵云', '李白'].includes(t.k));
         let scope = global ? s.mobs.filter(alive) : list;
         if (t.k === '张飞' && !list.length) {
           const radius = (t.range + 0.35) * (t.awake ? 1.5 : 1);
           scope = s.mobs.filter((m) => alive(m) && inside(m, t, radius));
         }
-        // 中军可以远离道路。只要号令范围里有友军接敌，就能调度齐射。
-        if (t.k === '张良' && !scope.length && !t.awake && s.mobs.length) {
-          for (const ally of this.towers)
-            if (ally !== t && !ally.disabled && !ally.def.support && inside(t, ally, 2.6)) {
-              scope = this.targets(ally);
-              if (scope.length) break;
-            }
-        }
-        if (scope.length || t.k === '韩信' || (t.k === '杜甫' && s.hexes.some(isFrost)))
-          this.castSkill(t, scope);
+        this.castSkill(t, scope);
       }
       if (!c.wait) this.attack(t, cast ? this.targets(t) : list);
     }

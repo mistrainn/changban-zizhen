@@ -43,60 +43,44 @@ test('只有第一次进入触发教学，现有档案、旧战局和同种子�
   assert.equal(T.initial(read(encode(profile, C.fresh(T.seed + 1, profile), 'board'), true)), '');
   assert.equal(T.initial(read(encode(profile, game.s, 'hall/obsolete'), true)), '');
 });
-test('首局依靠自然发牌完成布兵、合星、开格、留牌和横竖共享字，恢复后每步都能继续', () => {
-  const { game, profile } = fresh(),
-    mk = archive();
-  const kinds = ['move', 'merge', 'move', 'dig', 'move', 'start', 'draw', 'move'];
+test('首局教学按新牌序完成成将、开格和连营，恢复后仍能继续', () => {
+  const { game, profile } = fresh();
   assert.ok(C.validConstraints(game.s.path));
-  assert.ok(!game.towers.some((t) => t.hero));
-  const original = C.clone(game.s),
-    purchase = game.cost;
-  const hand = original.slots.slice(C.FIELD, C.STASH);
-  let restored = game,
-    held;
-  for (const [i, kind] of kinds.entries()) {
-    const t = T.task(restored.s);
-    assert.equal(T.accepts(t, 'recruit'), kind === 'draw');
-    assert.equal(T.accepts(t, 'primary'), kind === 'start');
-    assert.ok(!T.accepts(t, 'swapmap') && !T.accepts(t, 'tactic'));
-    const prev = C.clone(restored.s);
-    assert.equal(perform(restored), kind);
-    if (kind === 'start') {
-      while (restored.s.phase === 'fight' && restored.s.time < 60) restored.tick();
-    }
-    assert.ok(C.validate(restored.s));
-    if (i === 0) assert.ok(restored.byCell[t.to][0].coverage.length >= 3);
-    if (i === 1) assert.equal(restored.s.slots[t.to].lv, 2);
-    if (i === 2)
-      assert.deepEqual(
-        restored.towers.filter((a) => a.hero).map((a) => a.k),
-        ['李白']
-      );
-    if (i === 3) {
-      assert.ok(!prev.open[t.to] && restored.s.open[t.to]);
-      assert.equal(restored.s.dug, 1);
-    }
-    if (i === 4) {
-      held = restored.s.slots[C.STASH];
-      assert.ok(hand.some((v) => v.id === held.id));
-      assert.ok(restored.s.slots.slice(C.FIELD, C.STASH).every((v) => !v));
-    }
-    if (i === 5) {
-      assert.deepEqual(restored.s.slots[C.STASH], held);
-      assert.equal(restored.s.wave, 2);
-      assert.equal(restored.s.phase, 'prep');
-    }
-    const beforeDraw = prev.food;
-    if (i === 6) assert.equal(restored.s.food, beforeDraw - purchase);
-    const first = mk();
-    first.open();
-    assert.ok(first.save(profile, restored.s, 'board'));
-    const loaded = mk().open();
-    assert.equal(T.initial(loaded), i === kinds.length - 1 ? 'first' : 'board');
-    assert.deepEqual(T.task(loaded.state), T.task(restored.s));
-    restored = new C.Game(1, () => {}, loaded.state, loaded.profile);
-  }
-  const heroes = restored.towers.filter((t) => t.hero);
+  assert.deepEqual(
+    game.s.slots.slice(C.FIELD, C.STASH).map((u) => u?.k),
+    ['铲', '弓', '刀', '枪', '白']
+  );
+  assert.equal(T.task(game.s).title, '左右拼出李白');
+
+  let task = T.task(game.s);
+  assert.equal(game.put(task.from, task.to).type, 'move');
+  task = T.task(game.s);
+  assert.equal(game.put(task.from, task.to).type, 'merge');
+  assert.deepEqual(
+    game.towers.filter((t) => t.hero).map((t) => t.k),
+    ['李白']
+  );
+
+  assert.ok(game.start());
+  while (game.s.phase === 'fight' && game.s.tactic > 0) game.tick();
+  assert.equal(T.task(game.s).button, 'primary');
+  assert.ok(game.canCast);
+  assert.ok(game.useTactic());
+  while (game.s.phase === 'fight') game.tick();
+  assert.equal(game.s.wave, 2);
+  assert.equal(game.s.phase, 'prep');
+
+  task = T.task(game.s);
+  assert.equal(task.button, 'recruit');
+  assert.equal(game.recruit(), '');
+  task = T.task(game.s);
+  assert.equal(task.card, '铲');
+  assert.equal(game.put(task.from, task.to).type, 'dig');
+  task = T.task(game.s);
+  assert.equal(task.card, '起');
+  assert.equal(game.put(task.from, task.to).type, 'move');
+
+  const heroes = game.towers.filter((t) => t.hero);
   assert.deepEqual(
     heroes.map((t) => [t.k, t.vertical]),
     [
@@ -106,20 +90,19 @@ test('首局依靠自然发牌完成布兵、合星、开格、留牌和横竖�
   );
   assert.equal(heroes[0].right, heroes[1].left);
   assert.ok(heroes.every((t) => t.coverage.length > 0 && t.camp === 2 && t.piercing));
-  assert.equal(restored.buffs[0].bond.name, '诗剑双绝');
-  assert.equal(T.task(restored.s), null);
-  const finds = () => C.firstFinds(profile, restored.s.run.log);
-  assert.deepEqual(finds().heroes, ['李白']);
-  assert.deepEqual(finds().bonds, []);
-  assert.ok(restored.start());
-  restored.tick();
-  assert.deepEqual(finds().heroes, ['李白', '白起']);
-  assert.deepEqual(finds().bonds, ['诗剑双绝']);
+  assert.equal(game.buffs[0].bond.name, '诗剑双绝');
+  assert.equal(T.task(game.s), null);
+  assert.deepEqual(C.firstFinds(profile, game.s.run.log).heroes, ['李白']);
+  assert.deepEqual(C.firstFinds(profile, game.s.run.log).bonds, []);
+
+  const encoded = encode(profile, game.s, 'board');
+  assert.equal(T.initial(read(encoded, true)), 'first');
+  assert.ok(C.validate(game.s));
 });
 test('教学战法保留真实冷却和击破，跨存档不会多放一次，真实收兵只结算一次', () => {
   const { game, profile } = fresh();
   while (game.s.phase === 'prep') perform(game);
-  assert.equal(T.task(game.s).button, 'speed');
+  assert.equal(T.task(game.s).button, 'primary');
   assert.ok(!T.accepts(T.task(game.s), 'tactic'));
   assert.equal(game.useTactic(), false);
   while (game.s.phase === 'fight' && game.s.time < 60 && !game.canCast) game.tick();

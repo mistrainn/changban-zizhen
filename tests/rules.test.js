@@ -139,7 +139,7 @@ test('以实际整批购买统计普通字牌比例。铲子不重复开地也�
       if (['soldier', 'glyph'].includes(C.kind(u.k))) normal++;
     }
   }
-  assert.ok(letters / normal > 0.15 && letters / normal < 0.22);
+  assert.ok(letters / normal > 0.18 && letters / normal < 0.25);
   const locked = s.open.findIndex((v, i) => !v && g.onLand(i));
   s.slots[FIELD] = token(TOOL, ++s.id);
   const original = g.locked;
@@ -269,6 +269,8 @@ test('每个技能都由独立倒计时触发。检查蓄力、异能和真实�
     else if (name === '杜牧') assert.ok(m.flame.left > 4 && m.hp < m.max);
     else if (name === '李白') assert.ok(t.clock.drunk > 3.4 && C.attackRate(t) === 2);
     else if (name === '杜甫') assert.equal(s.hexes[0], null);
+    else if (name === '陆羽') assert.equal(C.attackRate(t), 1.3);
+    else if (name === '马良') assert.ok(t.clock.inkDragon > 3);
     else if (name === '韩信') assert.ok(s.zones.some((z) => z.style === 'mine') || s.war.韩信.feat === 1);
     else assert.ok(n.hp + m.hp + n.shield < total, name);
     if (name === '白起') assert.equal(m.hp, 0);
@@ -575,13 +577,15 @@ test('敌军按波次增长，整备、缓时或持久战不抬高同波血量�
   }
   assert.ok(C.levelCost(30) - C.levelCost(20) < C.levelCost(10) - C.levelCost(0));
 });
-test('中后期只提高字牌品质，保持初期单星和兵牌、铲子供给，读档复现同一批牌', () => {
+test('兵营阶位按敌将击破提升星级概率，读档复现同一批牌', () => {
   for (const wave of [3, 16]) {
     const { g, s } = arena('李白');
     for (let n = 2; n <= wave; n++) C.prepareWave(s, n);
     const h = new Game(1, () => {}, clone(s));
     h.s.time = 1500;
+    h.s.defeated = s.defeated = wave === 3 ? 0 : 2;
     let glyphs = 0,
+      eligible = 0,
       stars = 0,
       tools = 0;
     for (let n = 0; n < 380; n++) {
@@ -591,19 +595,19 @@ test('中后期只提高字牌品质，保持初期单星和兵牌、铲子供�
       const batch = s.slots.slice(FIELD, FIELD + PACK);
       assert.deepEqual(batch, h.s.slots.slice(FIELD, FIELD + PACK));
       for (const u of batch) {
-        if (C.kind(u.k) === 'glyph') {
-          glyphs++;
+        if (u.k === C.TOOL) {
+          tools++;
+        } else if (u.k !== C.SHADOW) {
+          eligible++;
           if (u.lv === 2) stars++;
-        } else {
-          assert.equal(u.lv, 1);
-          if (u.k === TOOL) tools++;
+          if (C.kind(u.k) === 'glyph') glyphs++;
         }
       }
     }
     assert.ok(tools >= 190 && tools <= 360);
     assert.ok(glyphs >= 230 && glyphs <= 390);
-    if (wave === 3) assert.equal(stars, 0);
-    else assert.ok(stars / glyphs > 0.19 && stars / glyphs < 0.36);
+    if (wave === 3) assert.ok(stars / eligible > 0.045 && stars / eligible < 0.07);
+    else assert.ok(stars / eligible > 0.38 && stars / eligible < 0.46);
   }
 });
 test('三星共享字只觉醒不同的同时在场武将，拆开、降星和封格即时撤销', () => {
@@ -726,7 +730,7 @@ test('春雨会推进异名将领的技能，不会通过多个杜甫互相刷�
   for (const t of g.towers) t.clock.skill = 5;
   g.castSkill(poets[0], [target()]);
   assert.equal(poets[1].clock.skill, 5);
-  assert.equal(zhao.clock.skill, 2.5);
+  assert.equal(zhao.clock.skill, 3.5);
 });
 test('伏击和易伤无法把火攻叠成秒杀，后段比例伤害递减，常规技能不受牵连', () => {
   for (const wave of [6, 43]) {

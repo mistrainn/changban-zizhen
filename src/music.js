@@ -21,7 +21,6 @@ export class Music {
   player(scene) {
     if (!this.players.has(scene)) {
       const audio = new Audio();
-      audio.loop = true;
       audio.preload = 'auto';
       audio.src = new URL('../assets/audio/' + tracks[scene] + '.mp3', import.meta.url).href;
       const fade = this.ctx.createGain();
@@ -42,10 +41,16 @@ export class Music {
     const level = this.mix.gain;
     level.cancelScheduledValues(now);
     level.setTargetAtTime(volume * 0.4, now, 0.02);
+    // 战报沿用整备曲的进度，播到曲尾就停。回军府或再战时才恢复循环。
+    const report = scene === 'report';
+    const track = report ? 'prep' : scene;
     let next;
-    if (volume && tracks[scene]) {
+    if (volume && tracks[track]) {
       try {
-        next = this.player(scene);
+        next = this.player(track);
+        // WebKit 在曲尾直接重开循环，有时会保持播放状态却停在最后一帧。
+        if (!report && next.audio.ended) next.audio.currentTime = 0;
+        next.audio.loop = !report;
       } catch {
         // 不支持媒体节点的环境仍可使用短音效。
       }
@@ -56,7 +61,7 @@ export class Music {
         const { audio, gain } = player;
         clearTimeout(player.timer);
         gain.cancelScheduledValues(now);
-        if (!next) {
+        if (!next || (report && player !== next)) {
           gain.setValueAtTime(0, now);
           audio.pause();
         } else {
@@ -71,7 +76,7 @@ export class Music {
   // 自动开战时浏览器可能拦下新曲目，在下一次玩家手势内重试。
   resume() {
     const audio = this.current?.audio;
-    if (audio?.paused && !audio.error) {
+    if (audio?.paused && !audio.error && !audio.ended) {
       audio.play().catch(() => {
         // 自动播放被浏览器拦下时，下一次用户手势或 canplay 会再次尝试。
       });

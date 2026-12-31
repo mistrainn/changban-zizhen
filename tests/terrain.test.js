@@ -314,6 +314,14 @@ test('v6 旧档的整备与迎敌可原地续玩，缺失路段为普通路。�
     if (fight) {
       g.start();
       for (let n = 0; n < 191; n++) g.tick();
+      assert.ok(s.mobs.length);
+      // v1.8.15 同样是 v6，但在途敌军还没有这四个状态。
+      for (const key of ['freeze', 'bounty', 'alert', 'skillShield']) {
+        for (const mob of s.mobs) delete mob[key];
+        const damaged = clone(s);
+        damaged.mobs[0][key] = null;
+        assert.equal(C.loadSave(damaged), null);
+      }
     }
     const restored = A.unpack(JSON.parse(A.encode(p, s)), true);
     assert.deepEqual(restored.state, s);

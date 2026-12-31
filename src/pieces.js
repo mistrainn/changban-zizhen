@@ -519,7 +519,23 @@ function dress(c, m, q) {
     back = q.boss ? q.wide / 2 : r,
     rx = q.boss ? q.wide * 0.5 : r;
   if (m.armorBreak > 0) cracks(c, r, id, rx);
-  if (attackSlowCount(m) || m.dread || m.chill) veil(c, r, id, !!m.dread, rx);
+  if (q.boss && q.info.windShield && m.prep > 0 && m.skillShield > 0) {
+    const remaining = clamp(m.skillShield / (m.max * q.info.windShield), 0, 1);
+    c.save();
+    c.globalAlpha = still ? 0.85 : 0.8 + 0.14 * Math.sin(t * 7 + id);
+    c.strokeStyle = '#392544';
+    c.lineWidth = 7;
+    c.beginPath();
+    c.arc(0, -4, rx + 13, 0, tau);
+    c.stroke();
+    c.strokeStyle = '#c09bf3';
+    c.lineWidth = 4.5;
+    c.beginPath();
+    c.arc(0, -4, rx + 13, -Math.PI / 2, tau * remaining - Math.PI / 2);
+    c.stroke();
+    c.restore();
+  }
+  if (attackSlowCount(m) || m.dread || m.chill || m.freeze) veil(c, r, id, !!(m.dread || m.freeze), rx);
   if (m.burn > 0 || m.fireLeft > 0 || m.flame)
     sparks(c, r, id, t, still, !!(m.flame && m.flame.trueFire), rx);
   if (m.snare > 0) cord(c, r, rx);
@@ -604,7 +620,8 @@ function plate(c, m, q, top) {
               : m.armorBreak > 0
                 ? '破'
                 : '';
-  if (ch) seal(c, ch, boss ? -wide / 2 : 0, top + (boss ? 19 : -13), 20, (hash(id) - 0.5) * 0.3);
+  const status = q.boss && m.prep && m.skillShield ? '盾' : ch || (m.bounty ? '赏' : m.freeze ? '霜' : '');
+  if (status) seal(c, status, boss ? -wide / 2 : 0, top + (boss ? 19 : -13), 20, (hash(id) - 0.5) * 0.3);
 }
 
 /* ---------- 墨气 ---------- */

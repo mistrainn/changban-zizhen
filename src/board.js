@@ -1,6 +1,7 @@
 // 棋盘、连营和选中提示。只在阵形变化时重建牌面，技能冷却可逐帧更新。
 import * as rules from './rules.js';
 import * as plaque from './plaque.js';
+import { prepareSkills } from './art.js';
 import { FIELD, STASH, SHADOW, TOOL } from './field.js';
 import { soldiers } from './units.js';
 import { $, set, icon, face, landmark, placeName, roadLabel } from './ui.js';
@@ -22,6 +23,8 @@ function campHint(game) {
   return parts.join('　') || '点选或拖动 · 长按查看';
 }
 function updateHint(game, selected) {
+  $('tierBar').hidden = selected >= 0;
+  $('hint').hidden = selected < 0;
   const u = game.s.slots[selected];
   const info = statusLine(game.byCell[selected] || []);
   const hub = game.byCell[selected]?.some((t) => t.hubs.includes(selected));
@@ -85,6 +88,8 @@ export function createBoardView(slots, emblems) {
   function render(game, profile, scene, quietFX, moveResult) {
     const s = game.s,
       plan = plaque.layout(game);
+    // 读档时首轮布阵先于画布初始化，提前取图才能赶上首招。
+    prepareSkills(game.towers, quietFX);
     plaque.mount($('mounts'), plan);
     for (const [i, b] of slots.entries()) {
       const field = i < FIELD,
@@ -344,7 +349,8 @@ export function createBoardView(slots, emblems) {
   }
 
   function refresh(game, scene, selected) {
-    if (emblems.refresh(selected)) updateHint(game, selected);
+    const rangeChanged = scene?.refreshRange(game.byCell[selected]);
+    if (emblems.refresh(selected) || rangeChanged) updateHint(game, selected);
     for (const link of links) {
       const { node, t } = link,
         ready = t.clock.skill <= 0;

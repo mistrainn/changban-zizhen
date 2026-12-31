@@ -28,6 +28,7 @@ import {
   frontline,
   glyphs,
   partners,
+  legacyGlyphs,
   foes,
   bosses,
   eliteTraits,
@@ -50,7 +51,16 @@ import {
 } from './camps.js';
 import { Battle } from './battle.js';
 import { defend, marchSpeed, newCourt, rulers, startFood, talents, validCourt, weiSupply } from './court.js';
-import { drawSoldier, embark, pickLetter, shadowChance, termsFor, validRun } from './expedition.js';
+import {
+  barracksTier,
+  drawLevel,
+  drawSoldier,
+  embark,
+  pickLetter,
+  shadowChance,
+  termsFor,
+  validRun,
+} from './expedition.js';
 import { noteCards, noteFormation } from './progress.js';
 import { placeStele, validCombat, validZone } from './war.js';
 import { prepareWave, resumeWaves, validWave, veteran, wavePlan, waveScale } from './waves.js';
@@ -62,7 +72,7 @@ const kind = (k) =>
       ? 'shadow'
       : has(soldiers, k)
         ? 'soldier'
-        : has(partners, k)
+        : legacyGlyphs.includes(k)
           ? 'glyph'
           : '';
 // 前几批递增更明显，十批后回到较缓的长期斜率。五张里兵、字、工具的总体比例不随时间变。
@@ -95,6 +105,9 @@ const mobTimers = [
   'exposed',
   'chaos',
   'inspire',
+  'freeze',
+  'bounty',
+  'alert',
 ];
 
 function fresh(seed, profile = null) {
@@ -123,18 +136,20 @@ function fresh(seed, profile = null) {
     ['赵云', '岳飞', '张飞', '岳云', '关羽', '项羽', '李白', '白起', '韩信', '李牧'],
     random
   );
-  const which = random() < 0.5 ? 0 : 1;
-  give(starts[which], first[which]);
+  const which = training ? 0 : random() < 0.5 ? 0 : 1;
+  give(starts[which], training ? '李' : first[which]);
   give(starts[2], pick(['刀', '枪', '骑'], random));
   give(starts[3], '弓');
-  const hand = [
-    '弓',
-    pick(frontline, random),
-    pick(frontline, random),
-    random() < 0.36 ? first[1 - which] : pick(glyphs, random),
-    random() < 0.44 ? TOOL : pick(frontline, random),
-  ];
-  shuffle(hand, random).forEach((k, i) => give(FIELD + i, k));
+  const hand = training
+    ? ['铲', '弓', '刀', '枪', '白']
+    : [
+        '弓',
+        pick(frontline, random),
+        pick(frontline, random),
+        random() < 0.36 ? first[1 - which] : pick(glyphs, random),
+        random() < 0.44 ? TOOL : pick(frontline, random),
+      ];
+  (training ? hand : shuffle(hand, random)).forEach((k, i) => give(FIELD + i, k));
   const s = {
     ...battlefield,
     court: newCourt(),
@@ -217,7 +232,7 @@ function formation(slots, path, state = {}) {
     const a = slots[i];
     if (!a) continue;
     if (has(soldiers, a.k)) add(i, i);
-    else if (has(partners, a.k))
+    else if (legacyGlyphs.includes(a.k))
       for (const j of forward(i)) {
         if (slots[j] && has(heroes, a.k + slots[j].k)) add(i, j);
       }
@@ -338,7 +353,7 @@ function validate(s) {
     !Array.isArray(s.zones) ||
     s.zones.length > 40 ||
     !s.zones.every((z) => validZone(z, s.path)) ||
-    s.zones.filter((z) => z.style === 'mine').length > 6
+    s.zones.filter((z) => z.style === 'mine').length > 24
   )
     return false;
   if (!Array.isArray(s.mobs) || s.mobs.length > 512 || !validWave(s) || !validCombat(s)) return false;
@@ -570,22 +585,24 @@ class Game extends Battle {
   }
   drawType(tools = 0) {
     const s = this.s;
+    const tier = barracksTier(s.defeated);
     if (this.locked > tools && (s.dry >= 11 || this.random() < 0.115)) {
       s.dry = 0;
       return TOOL;
     }
     s.dry++;
     const picks = s.run?.picks;
-    if (this.random() < shadowChance(picks)) return SHADOW;
-    if (this.random() >= 0.185) return drawSoldier(picks, () => this.random());
+    if (this.random() < shadowChance(tier, picks)) return SHADOW;
+    if (this.random() >= 0.215) return drawSoldier(picks, () => this.random(), tier);
     // 先抽中一张字牌才有机会偏向已出战的组合。不会补出第一个武将。
-    const phase = ramp(s.wave, 3, 12);
+    const phase = ramp(s.wave, 2, 11);
     if (phase > 0 && this.random() < 0.32 * phase) {
       const choices = [];
       for (const t of this.towers)
         if (t.hero && !t.disabled) {
           for (const i of [t.left, t.right]) {
             const u = s.slots[i];
+            if (!has(partners, u.k)) continue;
             if (t.hubs.includes(i) && u.lv < this.hubThreshold(i)) choices.push(u.k, u.k, u.k);
             else for (const name of partners[u.k]) if (name !== t.k) choices.push(name.replace(u.k, ''));
           }
@@ -593,7 +610,28 @@ class Game extends Battle {
       if (choices.length) return pickLetter(choices, picks, () => this.random());
     }
     const pool =
-      this.random() < 0.22 + 0.1 * phase ? ['张', '李', '岳', '飞', '云', '白', '羽', '信', '牧'] : glyphs;
+      this.random() < 0.22 + 0.1 * phase
+        ? [
+            '张',
+            '李',
+            '岳',
+            '飞',
+            '云',
+            '白',
+            '羽',
+            '信',
+            '牧',
+            '吴',
+            '陆',
+            '游',
+            '马',
+            '超',
+            '杜',
+            '起',
+            '广',
+            '良',
+          ]
+        : glyphs;
     return pickLetter(pool, picks, () => this.random());
   }
   recruit() {
@@ -602,14 +640,17 @@ class Game extends Battle {
     if (s.food < this.cost) return '桃子不足，击破敌军可获得补给';
     const price = this.cost;
     let tools = Number(s.slots[STASH]?.k === TOOL);
-    const cards = [],
-      twoStar = 0.3 * ramp(s.wave, 5, 15);
+    const cards = [];
+    const scripted = s.seed === firstBattle.seed && s.draws === 0 && firstBattle.tutorialDraw;
     for (let i = 0; i < PACK; i++) {
-      const k = this.drawType(tools);
+      const k = scripted ? firstBattle.tutorialDraw[i] : this.drawType(tools);
       if (k === TOOL) tools++;
-      const lv = twoStar > 0 && has(partners, k) && this.random() < twoStar ? 2 : 1;
-      cards.push(token(k, ++s.id, lv));
+      cards.push(token(k, ++s.id, 1));
     }
+    // 先完成整批牌型抽取，再抽星级，避免升星系统改变同一批的字牌随机序列。
+    if (!scripted)
+      for (const u of cards)
+        if (u.k !== TOOL && u.k !== SHADOW) u.lv = drawLevel(s.defeated, () => this.random());
     const due = this.rebateDue,
       refund = due ? Math.floor(price / 2) : 0;
     const chosen = (u) => s.run?.picks.includes(u.k);
@@ -847,6 +888,8 @@ class Game extends Battle {
     if (s.phase !== 'prep' || !this.ready) return false;
     delete s.breathWave;
     s.phase = 'fight';
+    // 开波前最后一秒自动布下一阵伏兵，减少韩信的冷启动空窗。
+    for (const t of this.towers) if (t.k === '韩信' && !t.disabled && this.mineSpace(t)) this.layMines(t, 1);
     this.release();
     this.emit('start', { wave: this.wave });
     return true;
@@ -934,7 +977,12 @@ class Game extends Battle {
       fireLeft: 0,
       fireRate: 0,
       weaken: 0,
+      noHeal: 0,
       mark: 0,
+      freeze: 0,
+      bounty: 0,
+      alert: 0,
+      skillShield: 0,
       snare: 0,
       ropeSlow: 0,
       pulse: k === '医' ? 4 : k === '疾' ? 2.2 : 5,
@@ -945,12 +993,21 @@ class Game extends Battle {
     };
     s.mobs.push(m);
     if (boss) this.emit('boss', { mob: m });
+    else if (trait) this.emit('elite', { mob: m });
     return m;
   }
   windUp(boss, def) {
     boss.prep = def.wind;
     boss.cells = targetCells(this, def.skill);
+    boss.skillShield = boss.max * (def.windShield || 0);
     this.emit('warning', { boss, name: def.tag, cells: boss.cells });
+  }
+  interruptBoss(boss) {
+    boss.prep = 0;
+    boss.skillShield = 0;
+    boss.cells = [];
+    boss.bossCd = this.bossDelay(this.bossDef(boss)) * 0.5;
+    boss.alert = 4;
   }
   triggerBossSkill(boss, dt) {
     const s = this.s,
@@ -991,6 +1048,7 @@ class Game extends Battle {
         boss.speed *= 1.12;
       }
     }
+    boss.skillShield = 0;
     boss.cells = [];
     this.emit('bossSkill', p);
   }
@@ -1042,7 +1100,10 @@ class Game extends Battle {
                 !other.chaos &&
                 inside(m, other, 2)
               )
-                other.hp = Math.min(other.max, other.hp + other.max * 0.08 * (other.chill ? 0.65 : 1));
+                other.hp = Math.min(
+                  other.max,
+                  other.hp + other.max * 0.08 * (other.freeze ? 0.35 : other.chill ? 0.65 : 1)
+                );
             this.emit('heal', { m });
           } else {
             m.pulse = 2.2;
@@ -1062,7 +1123,8 @@ class Game extends Battle {
         }
       if (!m.snare) m.ropeSlow = 0;
       if (!m.stun && !m.prep) m.d += dt * marchSpeed(s, m);
-      for (const k of mobTimers) if (m[k]) m[k] = Math.max(0, m[k] - dt);
+      for (const k of mobTimers) if (m[k]) m[k] = m[k] <= dt + 1e-9 ? 0 : m[k] - dt;
+      if (m.bountyOwner && !m.bounty) delete m.bountyOwner;
       if (!m.stun && m.returnLane !== undefined) {
         m.d = m.returnLane;
         delete m.returnLane;

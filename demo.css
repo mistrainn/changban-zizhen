@@ -41,3 +41,7 @@
 .demo-tilt{white-space:nowrap;color:#f7f0d6;padding:0 .35rem}
 .demo-tilt input{flex:auto;min-width:0;width:6.2rem;accent-color:#d49a38}
 .demo-tilt output{min-width:2.2rem;text-align:right;font-variant-numeric:tabular-nums;color:#ffe4a0}
+.demo-controls.showcase{grid-template-columns:minmax(0,1fr) 4.2em 4.2em}
+.showcase button{grid-column:auto;cursor:pointer}
+.showcase button:disabled{opacity:.54;cursor:default}
+.showcase #recast:enabled{background:#236b58;color:#ffeec9}

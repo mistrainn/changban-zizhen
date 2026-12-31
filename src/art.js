@@ -60,6 +60,21 @@ const VFX_ART = Object.freeze({
   cloud: 'assets/art/vfx-cloud.webp',
 });
 const STATIC_ART = Object.freeze(['paper', 'road', 'seal', ...Object.keys(LANDMARK_ART)]);
+// 专属战技按出阵名单提前加载，避免让首次布阵下载整本字谱。
+const skillArt = Object.freeze({
+  吴起: 'shatter',
+  吴广: 'torch',
+  陆羽: 'tea',
+  陆游: 'icewave',
+  马良: 'inkdragon',
+  马超: 'cavalry',
+  赵云: 'dragon-spear',
+  白起: 'execute',
+  张飞: 'roar',
+  李白: 'lotus',
+  杜甫: 'spring-rain',
+  张良: 'order',
+});
 const sources = {
   ...FIELD_ART,
   ...TEXTURE_ART,
@@ -68,10 +83,22 @@ const sources = {
   ...BOSS_ART,
   ...EMBLEM_ART,
   ...VFX_ART,
+  ...Object.fromEntries(
+    [...Object.values(skillArt), 'inkpool'].map((key) => [key, `assets/art/vfx-${key}.webp`])
+  ),
   peach: 'assets/art/ui-peach.webp',
   seal: 'assets/art/ui-seal.webp',
   banner: 'assets/art/ui-banner.webp',
 };
+
+function prepareSkills(towers, reduced = false) {
+  for (const t of towers) {
+    // 精简特效仍需标出墨龙增益与减速区域。
+    if (reduced && t.k !== '马良') continue;
+    if (skillArt[t.k]) getArt(skillArt[t.k]);
+    if (t.k === '马良' && t.awake) getArt('inkpool');
+  }
+}
 
 const cache = new Map();
 const readyListeners = new Set();
@@ -136,6 +163,8 @@ export {
   ENEMY_ART,
   BOSS_ART,
   VFX_ART,
+  skillArt,
+  prepareSkills,
   STATIC_ART,
   getArt,
   onArtReady,

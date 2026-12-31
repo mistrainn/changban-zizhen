@@ -1,6 +1,8 @@
 /* 初战。沿用棋盘的纸色、朱印和青绿底。 */
 #sheet:has(.formation-art){width:min(435px,100%);padding:1.75em 1.9em;text-align:center;background:
   radial-gradient(ellipse at 50% 20%,#fffef6,#f7efd9 57%,#ecdeb9)}
+#modal:has(.intro-goal){background:#16282155;backdrop-filter:blur(1px);pointer-events:none}
+#sheet:has(.intro-goal){pointer-events:auto;width:min(360px,calc(100% - 26px));padding:1.15em 1.2em;border-radius:1.2em;box-shadow:0 8px 34px #061c1640,inset 0 0 0 2px #fff3d57a}
 #sheet:has(.formation-art) h2{color:#164539;font-size:2.55em;letter-spacing:.1em}
 #sheet:has(.formation-art) .btn{padding-inline:.36em}
 #sheet:has(.formation-art) .dialog-actions{margin-top:1.2em}
@@ -79,6 +81,9 @@ body:not(.quiet) #coachAction.correcting{animation:retry .3s ease-out}
 #coachMarks .beacon{fill:#ffda70;stroke:#8e3010;stroke-width:2;stroke-linejoin:round}
 #coachMarks .route-shadow,#coachMarks .guide-route{fill:none;stroke-linecap:round;stroke-width:4;stroke:#602d19a8}
 #coachMarks .guide-route{stroke-width:2.6;stroke:#fff1a5;stroke-dasharray:4 7}
+#hintBubble{position:fixed;z-index:24;max-width:min(82vw,270px);padding:.42em .74em;color:#fff3c8;background:#18483eeF;border:1px solid #e5c77e;border-radius:.42em;box-shadow:0 4px 12px #071d1870;font:600 clamp(12px,3.5vw,15px)/1.35 var(--body);text-align:center;pointer-events:none;animation:hint-in .18s ease-out}
+#hintBubble:after{content:'';position:absolute;left:50%;bottom:-7px;width:12px;height:12px;background:#18483e;border-right:1px solid #e5c77e;border-bottom:1px solid #e5c77e;transform:translateX(-50%) rotate(45deg)}
+@keyframes hint-in{from{opacity:0;translate:0 -5px}to{opacity:1;translate:0}}
 body:not(.quiet) #coachMarks .guide-route{animation:travel 1s linear infinite}
 body:not(.quiet) #coachMarks .beacon{animation:point-to .76s ease-in-out infinite alternate}
 body:not(.quiet) #coachMarks .mark-now .shimmer{animation:coach-glint .85s ease-in-out infinite alternate}
@@ -93,6 +98,17 @@ body:not(.quiet) #coachMarks .mark-now .shimmer{animation:coach-glint .85s ease-
   .coach-copy{gap:.18em}
   #coachAction{font-size:1.18em}
   #coachReason{line-height:1.4}
+}
+@media(pointer:coarse){
+  #coach{min-height:0;gap:.22em;padding:.46em .72em .55em;margin-bottom:.35em}
+  #coachReason,#coachExample{display:none!important}
+  #coachTitle{font-size:1.35em}
+  #coachAction{font-size:1.08em;line-height:1.22;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .coach-copy{display:block}
+  #coachMeter{height:3px}
+}
+@media(pointer:coarse) and (max-aspect-ratio:6/5){
+  #coach{height:calc(1.8*var(--p))!important;min-height:0!important;justify-content:center}
 }
 @media not all and (pointer:coarse) and (min-aspect-ratio:6/5){
   #app.coaching header,#app.coaching #report{display:none}

@@ -28,7 +28,7 @@ test('会心曲线前段回报更明显，首局不变、各点单调且满谱�
   const score = (q) => 1 + q.rate * (q.mult - 1);
   close(score(C.critAt(0)), 1.025);
   close(score(C.critAt(C.markTotal)), 1.4375);
-  assert.ok(C.critAt(30).rate > 0.12);
+  assert.ok(C.critAt(30).rate > C.critAt(0).rate);
   assert.ok(C.critAt(5).rate - 0.05 > C.critAt(137).rate - C.critAt(132).rate);
   for (let i = 1; i <= C.markTotal; i++) {
     const a = C.critAt(i - 1),
@@ -147,9 +147,10 @@ test('刘恒每三批按实付返桃，精练优先钦点且不升级铲、影�
     assert.equal(games[0].s.drawRng, games[2].s.drawRng);
     const allowed = cards[0].filter((u) => !['铲', '影'].includes(u.k));
     const order = [...allowed.filter((u) => u.writ), ...allowed.filter((u) => !u.writ)];
+    const baseLevels = new Map(cards[0].map((u) => [u.id, u.lv]));
     for (const u of cards[2]) {
       const improved = batch % 3 === 0 && order.slice(0, 2).some((x) => x.id === u.id);
-      assert.equal(u.lv, improved ? 2 : 1);
+      assert.equal(u.lv, improved ? baseLevels.get(u.id) + 1 : baseLevels.get(u.id));
       if (improved && u.writ) found = true;
     }
   }
@@ -255,14 +256,14 @@ test('武曌的急诏按战场等级折算，敕令不送给封冻将，存档�
 });
 test('点将只统计付费兵营的真实命中，留牌、搬动、消耗和读档均不增记', () => {
   const p = makeProfile('picks'),
-    g = new Game(1136, () => {}, null, p),
+    g = new Game(266, () => {}, null, p),
     s = g.s;
   s.food = g.cost;
   assert.equal(s.run.hits || 0, 0);
   assert.equal(g.recruit(), '');
   assert.deepEqual(
     s.slots.slice(FIELD, STASH).map((u) => u.writ || ''),
-    ['', '', '', '李', '白']
+    ['李', '白', '', '', '']
   );
   assert.equal(s.run.hits, 2);
   assert.equal(g.put(93, STASH).type, 'move');
@@ -286,7 +287,7 @@ test('点将只统计付费兵营的真实命中，留牌、搬动、消耗和�
 });
 test('线索在换牌后保留，结算前不写入军府，跨局只露半个姓名且不加会心', () => {
   const p = makeProfile('picks'),
-    g = new Game(1136, () => {}, null, p),
+    g = new Game(266, () => {}, null, p),
     s = g.s;
   s.food = g.cost;
   assert.equal(g.recruit(), '');

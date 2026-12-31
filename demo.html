@@ -14,6 +14,11 @@
   <main class="demo-shell">
     <h1 class="demo-title">案头宣纸沙盘 · 金石笔墨</h1>
     <p class="demo-caption">阿斗三级 · 「守」印至王城，兵将直伤 +45%</p>
+    <div class="demo-controls showcase">
+      <select id="hero" aria-label="武将试招"><option value="">全景演示</option></select>
+      <button id="awaken" type="button" aria-pressed="false" disabled>觉醒</button>
+      <button id="recast" type="button" disabled>试招</button>
+    </div>
 
     <div id="frame" class="demo-frame">
     <div id="board" class="demo-stage" aria-label="离线美术演示棋盘">
@@ -62,7 +67,7 @@
       <li title="朱砂"></li><li title="石青"></li><li title="藤黄泥金"></li>
       <li title="花青"></li><li title="绛紫"></li><li title="月白"></li>
     </ul>
-    <p class="demo-caption">点选敌将换人，点击招式名查看出招。第 1、2、20 幕可看觉醒、连营与斩将题字。</p>
+    <p class="demo-caption">选武将可定格招式，点「试招」播放，切换「觉醒」可对照两种效果。点选敌将查看敌军招式。</p>
   </main>
 
   <script type="module" src="demo.js"></script>

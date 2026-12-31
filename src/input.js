@@ -15,7 +15,7 @@ function boardView() {
 
 export function bindBoardInput(
   slots,
-  { session, canPlay, currentTask, onSelect, move, details, notice, nudge, pickSound }
+  { session, canPlay, currentTask, onSelect, onDragStart, move, details, notice, nudge, pickSound }
 ) {
   let selected = -1,
     selectedId,
@@ -224,6 +224,7 @@ export function bindBoardInput(
         return;
       }
       drag.moved = true;
+      onDragStart?.();
       if (!u) return;
       select(drag.i);
       const ghost = $('ghost');

@@ -1,7 +1,7 @@
 import * as rules from './rules.js';
 import { renderCapital } from './emblems.js';
 import { WaveHUD } from './wave-hud.js';
-import { $, set, blink } from './ui.js';
+import { $, set, blink, strTime } from './ui.js';
 
 // 旧档没有 breathWave。首波整备不限时，已破波的旧档仍恢复完整休整时间。
 export function restWindow(state) {
@@ -26,6 +26,7 @@ export function createHUD({ slots, emblems, sfx, pref }) {
   const waves = new WaveHUD();
   let hpPrev = -1,
     foodPrev = -1,
+    tierPrev = -1,
     urgent = '',
     lastDanger = -Infinity,
     grace = 0,
@@ -41,6 +42,7 @@ export function createHUD({ slots, emblems, sfx, pref }) {
     urgent = '';
     $('capital').classList.remove('peril');
     waves.clearBanner();
+    tierPrev = -1;
   }
   function tempo(game, dragging, elapsed = 0) {
     if (game.s.phase !== 'fight') return 1;
@@ -84,7 +86,23 @@ export function createHUD({ slots, emblems, sfx, pref }) {
       foodPrev = s.food;
     }
     set('record', record + ' 波');
+    set('runInfo', '第' + game.wave.n + '波 · ' + strTime(s.time));
     set('kills', s.kills);
+    const tier = rules.barracksTier(s.defeated),
+      stage = rules.barracksStages[tier];
+    if (tier !== tierPrev) {
+      set('tierBadge', stage.seal);
+      $('tierBadge').setAttribute('aria-label', stage.seal + '·' + stage.name + '，查看牌面概率');
+      $('tierBadge').dataset.stage = stage.name;
+      tierPrev = tier;
+    }
+    const percent = (n) => {
+      const v = +(n * 100).toFixed(1);
+      return v + '%';
+    };
+    $('tierOdds').innerHTML = stage.odds
+      .map((n, i) => (n ? `<span class="star-${i + 1}">★${i + 1} ${percent(n)}</span>` : ''))
+      .join('');
 
     checkDanger(game);
     waves.render(game, slots, tempo(game, input.aiming), breath, urgent, pref.speed, input.selected);

@@ -13,8 +13,11 @@ import {
   has,
   interior,
 } from './field.js';
+import { names } from './units.js';
 
 const HUB_STAR = 3;
+const CAMP_FACTOR = 1.28;
+const campMultiplier = (size, ink) => CAMP_FACTOR ** (size - 1) * (ink ? 1.08 : 1);
 const terrain = {
   high: { mark: '高', title: '高台', desc: '在这里的兵将射程增加 0.65 格。武将有一字落在这里即可。' },
   focus: {
@@ -67,7 +70,7 @@ const battlefields = {
     effect: '击溃最靠前的 7 名普通敌人，另对场上每位敌将造成 18% 最大生命的伤害。',
   },
 };
-const bonds = [
+const legacyBonds = [
   ['蜀汉双雄', '赵云', '张飞', '两人攻速提高 25%', (t) => (t.cd /= 1.25)],
   ['岳家父子', '岳飞', '岳云', '两人对敌将增伤 50%', (t) => (t.vsBoss *= 1.5)],
   ['诗剑双绝', '李白', '白起', '两人攻击无视护甲', (t) => (t.piercing = true)],
@@ -77,9 +80,54 @@ const bonds = [
   ['楚汉争雄', '项羽', '韩信', '两人攻击提高 32%', (t) => (t.damage *= 1.32)],
   ['边关飞将', '李牧', '李广', '两人普攻射程增加 0.6 格', (t) => (t.range += 0.6)],
   ['行军破袭', '李信', '李靖', '两人技能冷却缩短 25%', (t) => (t.skillCd *= 0.75)],
+  [
+    '战国兵圣',
+    '白起',
+    '吴起',
+    '两人技能冷却缩短 22%，破甲延长 2 秒',
+    (t) => {
+      t.skillCd *= 0.78;
+      t.breachBonus = 2;
+    },
+  ],
   ['风雷并起', '杜牧', '张角', '两人攻击提高 30%', (t) => (t.damage *= 1.3)],
   ['威震华夏', '关羽', '张辽', '两人攻击速度提高 22%', (t) => (t.cd /= 1.22)],
+  ['篝火东风', '杜牧', '吴广', '两人火焰与灼烧伤害提高 35%', (t) => (t.fireAmp = 1.35)],
+  ['西凉虎将', '马超', '赵云', '两人对受控敌军伤害提高 40%', (t) => (t.controlBonus = 1.4)],
+  [
+    '笔墨丹青',
+    '马良',
+    '张良',
+    '两人墨龙与号令时长提高 30%，射程增加 0.4 格',
+    (t) => {
+      t.range += 0.4;
+      t.inkDurationBonus = true;
+    },
+  ],
+  [
+    '铁马诗魂',
+    '陆游',
+    '杜甫',
+    '陆游的铁马冰河伤害提高 30%，极寒与杜甫的寒霜时长提高 25%',
+    (t) => {
+      if (t.k === '陆游') t.skillPower = 1.3;
+      t.chillBonus = 0.25;
+    },
+  ],
+  [
+    '霸王武圣',
+    '关羽',
+    '项羽',
+    '两人同营额外获得一层连营，攻击范围提高 20%',
+    (t) => {
+      t.range *= 1.2;
+      t.camp += 1;
+      t.mult *= CAMP_FACTOR;
+      t.damage *= CAMP_FACTOR;
+    },
+  ],
 ].map(([name, a, b, desc, apply]) => ({ name, a, b, desc, apply }));
+const bonds = legacyBonds.filter(({ a, b }) => names.includes(a) && names.includes(b));
 const awakenings = {
   赵云: ['常胜将军', '沿全路往返贯穿七枪。龙胆保留至本将离阵。', 'path'],
   岳云: ['双锤镇岳', '同时破甲 5 秒，震碎的护甲值也计入震爆伤害。', 'shatter'],
@@ -87,22 +135,40 @@ const awakenings = {
   张飞: ['万人敌', '断桥聚拢半径扩大 50%，定身结束后 3 秒内敌人无法加速或疾驰。', 'bridge'],
   张辽: ['古之召虎', '突袭增至 6 人。技能后 3 秒保持满层攻速。', 'vanguard'],
   张良: ['留侯', '号令覆盖全场。所有能攻击且有目标的受令兵将立即齐射一次，不消耗普攻进度。', 'guide'],
-  张角: ['苍天已死', '天雷增至 12 弹，允许折返。即使只有一个目标也可落满十二道。', 'storm'],
+  张角: ['苍天已死', '天雷增至 12 弹，允许折返。单个目标最多承受 5 弹，重复命中伤害逐次衰减。', 'storm'],
   李白: ['谪仙', '醉剑中的穿甲剑气覆盖全图。醉剑每击破 3 敌延长 0.5 秒，最多延长 2 秒。', 'poet'],
   白起: [
     '杀神',
-    '每 10 层杀意攻击 +12%，上限 +240%。每次命中斩杀余血不超过 40% 的普通敌人和 20% 的敌将。',
+    '每 10 层杀意攻击 +7.5%，上限 +150%。普攻命中后，斩杀余血不超过 25% 的普通敌人和 12% 的敌将。',
     'execute',
   ],
-  李广: ['飞将军', '普攻忽略一半护甲。贯日箭无视护甲，命中首敌后折向来路，沿路再贯穿一次。', 'sun'],
+  李广: ['飞将军', '普攻忽略一半护甲。贯日箭增强穿甲，命中首敌后折向来路，沿路再贯穿一次。', 'sun'],
   李牧: ['镇北良将', '箭阵半径从 1.8 扩至 2.4 格，阵内敌军受到的控制时长增加 35%。', 'frontier'],
-  李信: ['锐士奔袭', '破袭至多连追 6 轮，每多一轮伤害再加 20%。', 'pursuit'],
+  李信: ['锐士奔袭', '破袭至多连追 6 轮，击杀或打入 35% 残血即可继续追击，每多一轮伤害再加 20%。', 'pursuit'],
   李靖: ['卫公兵法', '溃乱至少覆盖半场敌军。溃乱者阵亡时，周围 2.6 格兵将加速 2 秒。', 'stratagem'],
-  韩信: ['兵仙', '每轮埋两阵，最多储备 6 阵，引爆时额外击退 1 格。', 'mines'],
+  吴起: ['武卒破阵', '溃乱至少覆盖半场敌军。溃乱者阵亡时，周围 2.6 格兵将加速 2 秒。', 'stratagem'],
+  韩信: ['兵仙', '每轮埋两阵，每个韩信独立储备 4 阵，引爆时额外击退 1 格。', 'mines'],
   杜牧: ['东风破', '传染的真火无视护甲，阵亡时的火爆伤害翻倍。', 'blaze'],
   杜甫: ['诗圣', '春雨覆盖全图，全军加速 3 秒，战场战法冷却减少 3 秒。', 'spring'],
   关羽: ['武圣', '每斩一敌多得 2 桃。斩杀敌将再得 15 桃，立即刷新过关斩将。', 'saint'],
   项羽: ['西楚霸王', '对路线后半程的敌人狂怒增伤 40%。掀飞忽略一半韧性。', 'overlord'],
+  吴广: [
+    '王侯将相',
+    '炬火化为真火，冲过时引爆目标身上的灼烧、流血与东风，造成剩余总伤的 60% 范围爆破。重叠爆破只取最高伤害，不消耗官渡火攻。',
+    'torch',
+  ],
+  陆羽: [
+    '陆羽烹泉',
+    '清茗和驱散覆盖全场。被驱散的其他武将剩余技能冷却缩短 40%，同次施法每将只生效一次。',
+    'tea',
+  ],
+  陆游: ['北定中原', '化作双道冲击波贯穿前段。场上每位诗系名将或连营成员使技能伤害提高 18%。', 'ice'],
+  马良: [
+    '神笔生辉',
+    '赋能全场攻击最高的两名兵将，在最前敌军脚下绘出 5 秒的水墨浅滩，过路减速 40%、易伤 20%。',
+    'inkDragon',
+  ],
+  马超: ['锦马神威', '冲锋必破甲 4 秒，对受控敌军追击无视护甲，命中敌将打断加速并附加胆寒。', 'charge'],
 };
 const awakening = (t) => awakenings[t.k];
 function roadTitle(s, i) {
@@ -291,12 +357,14 @@ function components(towers, byCell, slots, state, terms) {
           byCell[i].some((u) => u.hero && !u.disabled && !u.isolated && u.k !== t.k)
       )
     );
-    const mult = 1.28 ** (team.length - 1) * (ink ? 1.08 : 1);
+    const mult = campMultiplier(team.length, ink);
+    const campId = groups.length + 1;
     groups.push(team);
     longest = Math.max(longest, team.length);
     for (const v of team) {
       v.camp = team.length;
-      v.inkBonus = ink;
+      v.campId = campId;
+      v.inkwellBonus = ink;
       v.mult = mult;
       v.damage *= mult;
     }
@@ -327,7 +395,7 @@ function tethers(towers, byCell, path, ground, slots) {
         const anchor = byCell[end].find((v) => !v.hero && !v.disabled);
         if (crossing.length && anchor) {
           const key = [Math.min(start, end), Math.max(start, end)].join('.');
-          const slow = 0.55 + 0.04 * (slots[start].lv - 1);
+          const slow = Math.min(0.8, 0.55 + 0.05 * (slots[start].lv - 1));
           if (!edges.has(key) || edges.get(key).slow < slow) edges.set(key, { start, end, crossing, slow });
         }
         break;
@@ -349,6 +417,7 @@ function evaluate(towers, byCell, slots, path, state = {}, terms = {}) {
     t.bonds = [];
     t.hubs = [];
     t.camp = 1;
+    t.campId = 0;
     t.mult = 1;
     t.vsBoss = field === '虎牢关' ? 1.15 : 1;
     t.ground = [...new Set([ground[t.left], ground[t.right]].filter(Boolean))];
@@ -368,11 +437,17 @@ function evaluate(towers, byCell, slots, path, state = {}, terms = {}) {
   const camps = components(towers, byCell, slots, state, terms);
   for (const bond of bonds) {
     if (!live.has(bond.a) || !live.has(bond.b)) continue;
-    const half = towers.filter((t) => !t.disabled && !t.isolated && (t.k === bond.a || t.k === bond.b));
-    buffs.push({ bond, from: half.find((t) => t.k === bond.a), to: half.find((t) => t.k === bond.b) });
-    for (const t of half) {
-      t.bonds.push(bond);
-      bond.apply(t);
+    const groups = bond.name === '霸王武圣' ? camps.groups : [towers];
+    for (const group of groups) {
+      const half = group.filter((t) => !t.disabled && !t.isolated && (t.k === bond.a || t.k === bond.b));
+      const from = half.find((t) => t.k === bond.a);
+      const to = half.find((t) => t.k === bond.b);
+      if (!from || !to) continue;
+      buffs.push({ bond, from, to });
+      for (const t of half) {
+        t.bonds.push(bond);
+        bond.apply(t);
+      }
     }
   }
   for (const t of towers) {
@@ -393,13 +468,23 @@ function evaluate(towers, byCell, slots, path, state = {}, terms = {}) {
         t.cd /= 1.15 + 0.04 * (t.advice - 1);
       }
     }
-    t.coverage = path.filter((i) => dist2(t, point(i)) <= t.range * t.range);
+    t.coverage = roadCoverage(path, t, t.range);
   }
   const ropes = tethers(towers, byCell, path, ground, slots);
   return { towers, byCell, ...camps, buffs, ropes };
 }
 function furyBonus(t) {
-  return t.k === '白起' ? Math.min(20, Math.floor((t.clock?.fury || 0) / 10)) * (t.awake ? 0.12 : 0.06) : 0;
+  return t.k === '白起' ? Math.min(20, Math.floor((t.clock?.fury || 0) / 10)) * (t.awake ? 0.075 : 0.06) : 0;
+}
+function roadCoverage(path, t, range) {
+  return path.filter((i) => dist2(t, point(i)) <= range * range);
+}
+function attackRange(t) {
+  return t.range + (t.clock?.inkDragon ? 0.5 : 0);
+}
+// 墨龙只扩大临时射程，韩信布阵等仍用常驻覆盖格。
+function attackCoverage(t, path) {
+  return t.clock?.inkDragon ? roadCoverage(path, t, attackRange(t)) : t.coverage;
 }
 function attackRate(t) {
   const c = t.clock;
@@ -412,7 +497,7 @@ function attackRate(t) {
         : c.drunk
           ? 2
           : 1;
-  return personal * (c.rapid ? 1 / 0.65 : 1);
+  return personal * (c.tea ? 1.3 : 1) * (c.rapid ? 1 / 0.65 : 1);
 }
 // 显示比较的是同星、无加成的数值。条件伤害与无视护甲单列，不混进普攻。
 function bonuses(t) {
@@ -433,13 +518,16 @@ function bonuses(t) {
       });
     if (t.piercing) items.push({ icon: 'sword', label: '无视护甲', value: '' });
     if (t.hunter) items.push({ icon: 'sword', label: '对受控敌军', value: '+55%' });
+    gain('sword', '对受控敌军', t.controlBonus);
+    gain('power', '技能伤害', t.skillPower);
     gain('flag', '对敌将', t.vsBoss);
   }
-  if (t.range > b.range)
+  const range = attackRange(t);
+  if (range > b.range)
     items.push({
       icon: 'sight',
       label: t.def.support ? '范围' : '射程',
-      value: '+' + +(t.range - b.range).toFixed(2) + ' 格',
+      value: '+' + +(range - b.range).toFixed(2) + ' 格',
     });
   return items;
 }
@@ -449,7 +537,7 @@ const hexDefs = {
   blaze: { name: '火笼', seconds: 6, desc: '暂停出战与连营' },
   howl: { name: '震慑', seconds: 7, desc: '暂时压星，合星仍按原星级' },
   riot: { name: '失联', seconds: 6, desc: '连营倍率与羁绊暂失，仍可攻击' },
-  sima: { name: '霜封', seconds: 4.5, desc: '暂停出战，春雨或定军可提前解除' },
+  sima: { name: '霜封', seconds: 4.5, desc: '暂停出战，清茗、春雨或定军可提前解除' },
 };
 function effectiveLevel(u, hex) {
   return hex?.skill === 'howl' ? Math.max(1, u.lv - (u.lv >= 6 ? 2 : 1)) : u.lv;
@@ -510,11 +598,7 @@ function useTactic(game) {
   } else if (s.field === '八卦阵') {
     thaw(s);
     for (const m of targets) {
-      if (m.k === '将' && m.prep) {
-        m.prep = 0;
-        m.cells = [];
-        m.bossCd = game.bossDelay(game.bossDef(m));
-      }
+      if (m.k === '将' && m.prep && !m.alert) game.interruptBoss(m);
       m.rage = 0;
       m.stun = Math.max(game.duration(m, 3.5), m.stun);
     }
@@ -552,6 +636,7 @@ function useTactic(game) {
 
 export {
   HUB_STAR,
+  campMultiplier,
   terrain,
   landforms,
   battlefields,
@@ -561,6 +646,8 @@ export {
   campNeighbors,
   hubThreshold,
   evaluate,
+  attackRange,
+  attackCoverage,
   attackRate,
   furyBonus,
   bonuses,
@@ -573,5 +660,6 @@ export {
   disrupt,
   useTactic,
   bonds,
+  legacyBonds,
   awakening,
 };

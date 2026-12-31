@@ -13,7 +13,7 @@ const shorten = (n) => (n >= 10000 ? (n / 10000).toFixed(n < 100000 ? 1 : 0) + '
 function folio(image, name, role, values) {
   const rows = values.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
   return `<div class="folio-head">${image}<div class="folio-info">
-    <h3>${name}<span>${role}</span></h3><dl>${rows}</dl></div></div>`;
+    <h3><b>${name}</b><span>${role}</span></h3><dl>${rows}</dl></div></div>`;
 }
 function miniature(units, hero) {
   return (
@@ -26,7 +26,7 @@ function miniature(units, hero) {
 }
 function unitHead(t, units) {
   const d = t.def,
-    range = +t.range.toFixed(2) + '格';
+    range = +rules.attackRange(t).toFixed(2) + '格';
   const values = d.support
     ? [
         ['作用范围', range],
@@ -36,7 +36,9 @@ function unitHead(t, units) {
         ['攻击', Math.round(t.damage * (1 + rules.furyBonus(t)))],
         ['攻速', (rules.attackRate(t) / t.cd).toFixed(2) + '/秒'],
         ['射程', range],
-        t.hero ? ['技能冷却', +t.skillCd.toFixed(2) + '秒'] : ['攻击间隔', t.cd.toFixed(2) + '秒'],
+        t.hero
+          ? ['技能冷却', +t.skillCd.toFixed(2) + '秒']
+          : ['攻击间隔', (t.cd / rules.attackRate(t)).toFixed(2) + '秒'],
       ];
   return folio(miniature(units, t.hero ? t : null), d.title || t.k, d.role || d.tag, values);
 }
@@ -72,6 +74,8 @@ function spec(game, profile, t, selectedCell) {
   if (t.k === '韩信') notes.push('沿路已埋 ' + game.s.zones.filter((z) => z.style === 'mine').length + ' 阵');
   if (c.verse) notes.push('诗韵 · 下一招伤害 +25%');
   if (c.rapid) notes.push('全速出击 · 剩余 ' + c.rapid.toFixed(1) + ' 秒');
+  if (c.tea) notes.push('清茗 · 剩余 ' + c.tea.toFixed(1) + ' 秒');
+  if (c.inkDragon) notes.push('墨龙 · 剩余 ' + c.inkDragon.toFixed(1) + ' 秒');
   if (t.clock.order) notes.push('敕令在身 · 下一次出招免冷却');
   if (t.royal && !t.disabled) notes.push(game.ruler.name + ' · ' + t.royal + ' 生效中');
   const effects = [
@@ -86,9 +90,9 @@ function spec(game, profile, t, selectedCell) {
     const def = rules.hexDefs[h.skill];
     notes.push(def.name + ' · ' + def.desc + '，剩 ' + h.left.toFixed(1) + ' 秒');
   }
-  if (t.camp > 1) sources.push(['camp', t.camp + ' 将连营 ×' + t.mult.toFixed(2)]);
+  if (t.camp > 1) sources.push(['camp', t.camp + ' 层连营 ×' + t.mult.toFixed(2)]);
   if (t.advice) sources.push(['aid', t.advice + ' 星谋士']);
-  if (t.inkBonus) sources.push(['land', '墨池 +8%']);
+  if (t.inkwellBonus) sources.push(['land', '墨池 +8%']);
   for (const g of t.ground)
     if (g !== 'inkwell' && (!t.def.support || g === 'high')) sources.push(['land', rules.terrain[g].title]);
   for (const bond of t.bonds) {
@@ -107,8 +111,11 @@ function spec(game, profile, t, selectedCell) {
         .join('　')
     );
   if (t.awake) notes.push(`觉醒 · ${t.awake[0]}　${t.awake[1]}`);
-  if (t.def.style === 'rope')
-    notes.push(`已架索 ${game.ropes.filter((r) => r.start === t.left || r.end === t.left).length} 条`);
+  if (t.def.style === 'rope') {
+    const ropes = game.ropes.filter((r) => r.start === t.left || r.end === t.left);
+    const maxSlow = ropes.length ? Math.max(...ropes.map((r) => r.slow)) : 0;
+    notes.push(`已架索 ${ropes.length} 条 · 当前减速 ${Math.round(maxSlow * 100)}%`);
+  }
   const skill = t.hero
     ? `<small>${d.skillName} · 每 ${+t.skillCd.toFixed(2)} 秒　${t.clock.skill ? '还需 ' + t.clock.skill.toFixed(1) + ' 秒' : '已就绪'}</small>
     <div class="meter"><i style="width:${100 * Math.max(0, 1 - t.clock.skill / t.skillCd)}%"></i></div>`
@@ -120,7 +127,7 @@ function spec(game, profile, t, selectedCell) {
         ? (t.vertical ? '纵列' : '横排') + ' · 攻击间隔 ' + (t.cd / rules.attackRate(t)).toFixed(2) + ' 秒 · '
         : '') +
       '覆盖 ' +
-      t.coverage.length +
+      rules.attackCoverage(t, game.s.path).length +
       ' 格';
   return `<div class="spec unit-spec">${unitHead(t, units)}
     ${chips ? '<div class="source-tags">' + chips + '</div>' : ''}${boostList(t)}
@@ -150,20 +157,32 @@ function statusNotes(s, m) {
   add(m.rage, '狂暴 · 免疫控制减速');
   add(m.stun, '眩晕');
   add(m.snare, '绊马索');
-  for (const [name, timer] of Object.entries(rules.attackSlows)) {
-    add(m[timer], name === '骑' ? '骑兵拦截' : name + '牵制');
+  for (const { name, timer, strength } of rules.attackSlowSources) {
+    const action = name === '骑' ? '骑兵拦截' : name + '牵制';
+    add(m[timer], action + ' · 减速 ' + Math.round(strength * 100) + '%');
   }
   add(m.exposed, '伏兵 · 易伤 30%');
   add(m.dread, '胆寒 · 敌将技能冷却暂停');
   add(m.chaos, '溃乱 · 护甲归零，易伤 40%，禁疗并封锁号令');
   if (m.wounds) add(m.wound, '箭创 ' + m.wounds + ' 层 · 受伤 +' + 6 * m.wounds + '%');
-  add(m.flame?.left, (m.flame?.trueFire ? '真火' : '东风') + ' · 向邻敌传火，阵亡时引爆');
+  if (m.flame) {
+    const source = m.flame.owner === '吴广' ? '炬火' : '东风';
+    add(m.flame.left, source + (m.flame.trueFire ? '真火' : '') + ' · 向邻敌传火，阵亡时引爆');
+  }
   add(m.blocked, '断桥 · 禁止加速与疾驰');
   if (!m.chaos) {
     add(m.armorBreak, '破甲');
     add(m.noHeal, '禁疗');
   }
-  add(m.chill, '寒霜 · 减疗 35%');
+  add(m.chill, m.freeze ? '寒霜 · 减速 20%' : '寒霜 · 减速 20%，减疗 35%');
+  add(m.freeze, '极寒 · 减速 50%，减疗 65%');
+  add(m.bounty, '斩将悬赏 · 击破多得 1 桃，关羽冷却减少 1.2 秒');
+  if (m.prep && m.skillShield) add(m.prep, '魔威护盾 ' + shorten(m.skillShield) + ' · 集火打断');
+  for (const zone of s.zones)
+    if (zone.style === 'inkShoal' && rules.dist2(m, zone) <= zone.r ** 2) {
+      add(zone.ttl, '水墨浅滩 · 减速 40%，易伤 20%');
+      break;
+    }
   add(m.mark, '标记 · 兵将直接伤害 +15%');
   return tags.length
     ? `<div class="spec">${tags.map((n) => '<p class="bonus">' + n + '</p>').join('')}</div>`
@@ -348,8 +367,9 @@ function rosterInfo(game) {
           threshold = game.hubThreshold(i);
         return `${u.k} ${lv} 星 · ${lv < threshold ? '还差 ' + (threshold - lv) + ' 星' : s.ground[i] === 'inkwell' ? '墨池觉醒' : '已觉醒'}`;
       });
+      const baseMult = rules.campMultiplier(team.length, team[0].inkwellBonus);
       const title = linked
-        ? `${team.length} 将连营 · 伤害 ×${team[0].mult.toFixed(2)}${team[0].inkBonus ? '（含墨池）' : ''}`
+        ? `${team.length} 将连营 · 伤害 ×${baseMult.toFixed(2)}${team[0].inkwellBonus ? '（含墨池）' : ''}`
         : '独立出战';
       return `<div class="unit-row"><h3>${title}</h3><div>${units}</div>${why.length ? '<small>' + why.join('　') + '</small>' : ''}</div>`;
     })
@@ -390,18 +410,18 @@ function guideContent(game) {
     <p class="copy"><b>古碑</b>有时会在贴近弯道的阵位发现「碑」字标记。碑上已有一枚固定的二星字牌。向旁边开格就能拼将，同字同星可以往碑上合。</p>
     <p class="copy"><b>战功榜</b>点「当前阵势」或查看战报，可看本局每位名将和各兵种的实际伤害、击破与会心。离阵后的战功也会保留。</p>
     <p class="copy"><b>军功</b>每破一波 +${rules.waveMerit}，击退敌将 +4，最长连营从第 2 将起每将 +4，每位不同名将觉醒 +8。首次入谱的名将 +8、羁绊 +12、觉醒 +15、敌将 +6。失守自动结算，破 ${rules.retireWaves} 波或坚守满 ${rules.retireAt} 秒即可收兵。</p>
-    <p class="copy"><b>摆牌</b>点选一张牌再点目标，也能拖放。首波整备不限时，点「开战」迎敌。破波后休整 4 秒，敌将波后 6 秒，点顶部军情可速开。选牌或拖牌会暂停倒计时，操作结束后留 1.5 秒。迎敌时拖牌进入 0.25 倍缓时。异牌换位，同字同星合并升星，最高 7 星。「合」表示场上或兵营有匹配牌，选中后虚线圈出可合位置。</p>
+    <p class="copy"><b>摆牌</b>点选一张牌再点目标，也能拖放。首波整备不限时，点「开战」迎敌。破波后休整 4 秒，敌将波后 6 秒，点顶部军情可速开。选牌和拖牌时可以从容调整阵形。异牌换位，同字同星合并升星，最高 7 星。「合」表示场上或兵营有匹配牌，选中后虚线圈出可合位置。</p>
     <p class="copy"><b>快捷操作</b>选中有同字同星目标的牌时，兵营上方出现「合星」按钮。金框标出升级方向，场上主力优先吸收兵营牌。上阵、留牌和开地可点选或拖放。选中铲子后，绿框标出挖残营时一并开启的地块。也能长按牌、敌人或地块查看详情。</p>
     <p class="copy"><b>成将</b>兵牌单独出战。将字须在战场横向从左到右或纵向从上到下紧邻成名，才能出战。同一字可以参与多个姓名。字阵完成后会直接按规则出战，不提前揭示姓名。「将」字环显示技能充能。</p>
     <p class="copy"><b>整批征兵</b>每次用桃子换五张，剩下的牌会被替换。价格逐批上涨，刘恒前 ${rules.weiSupply.batches} 批不涨价。钦点牌在对应牌池权重 ×${rules.weight}，命中显示「钦」印。击破主将后未入场的护卫撤退。破波时领取整笔军粮，击破和守城仍有额外补给。铲子随机出现，挖残营能额外开相邻两格。</p>
     <p class="copy"><b>留牌与影</b>最右的「留」格不会刷新。「影」能在原位复制同星的兵牌或将字。</p>
-    <p class="copy"><b>连营与羁绊</b>共享字相连的武将每多一位，整支连营伤害再乘 1.28。断开后按剩余连通情况重算。有渊源的武将同场会触发羁绊，出现红色绳结。点牌看连线，牌底金焰表示攻速强化，长按看实际加成。</p>
+    <p class="copy"><b>连营与羁绊</b>共享字相连的武将每多一位，整支连营伤害再乘 1.28。断开后按剩余连通情况重算。大多数羁绊同场即可触发，关羽和项羽要在同一支连营中才能触发霸王武圣。羁绊以红色绳结标出。点牌看连线，牌底金焰表示攻速强化，长按看实际加成。</p>
     <p class="copy"><b>觉醒</b>两字都达到 7 星，或一个 ${game.terms.hubStar} 星及以上的共享字同时连出不同武将时，技能冷却缩短 20% 并解锁专属能力。差 1 星时星标微亮，墨池少需 1 星，达标后整营伤害再提高 8%。</p>
-    <p class="copy"><b>中后期</b>第 4 波起，已出战武将的相关字更易抽到。第 6 波起有机会直接抽到 2 星字牌。第 24 至 43 波，敌军逐渐抵抗控制和按生命上限计算的战法伤害。第 47 波起，控制抗性进一步提高。</p>
+    <p class="copy"><b>中后期</b>第 3 波起，已出战武将的相关字更易抽到。第 6 波起有机会直接抽到 2 星字牌。第 24 至 43 波，敌军逐渐抵抗控制和按生命上限计算的战法伤害。第 47 波起，控制抗性进一步提高。</p>
     <p class="copy"><b>战场</b>随机或在军府自选，整备时点战法查看详情，迎敌时点主按钮释放。危急时战法会亮起红金色提示。高台加射程，聚灵加速，山石无法开挖，藏宝格可取补给。</p>
     <p class="copy"><b>路段</b>敌军涉水减速 30%，过隘口多受 25% 伤害，下急坡加速 25%。火油段使灼烧、流血与火攻伤害提高 20%。点路上的标记可看说明。</p>
     <p class="copy"><b>合力减速</b>绊马索、骑兵和武将的减速可以叠加。最强的一项全额生效，其余效果打折，同一招只刷新时间。地形另算。点敌人可看实际减速。</p>
-    <p class="copy"><b>红圈闪避</b>敌将读条时自动缓至 0.75 倍。点被锁牌可闪到最近的安全空格。满格时可点虚线格合星，或点青色角标换位、撤回兵营。红圈锁定原格，换进去的牌也可能受影响。</p>
+    <p class="copy"><b>红圈闪避</b>敌将读条时战场会放慢。点被锁牌可闪到最近的安全空格。满格时可点虚线格合星，或点青色角标换位、撤回兵营。红圈锁定原格，换进去的牌也可能受影响。</p>
     <h3>兵牌</h3>${basics.map(troop).join('')}
     <h3>敌军</h3>${Object.keys(foes).map(enemy).join('')}
     <div class="dialog-actions">${button('back', '返回', 'green')}</div>`;

@@ -1,10 +1,12 @@
 /* 字阵显示层。地图只在开局和缩放时绘制，战斗坐标始终以格为单位。 */
 import * as ink from './ink.js';
 import * as plaque from './plaque.js';
-import { getArt, onArtReady } from './art.js';
+import { getArt, onArtReady, prepareSkills } from './art.js';
 import { COLS, ROWS, FIELD, point, pathAt, dist2, row } from './field.js';
+import { attackRange, attackCoverage } from './camps.js';
 import { boardArt, drawWeather, usesMapArt } from './landscape.js';
 import { drawEnemy, drawRemains, drawWarnings, facesLeft } from './pieces.js';
+import { castArt, drawSkillArt, dragonAura } from './skill-art.js';
 
 const vermilion = '#b43322',
   blue = '#1e5f74',
@@ -31,7 +33,13 @@ const pigments = {
   李广: gold,
   李牧: green,
   李信: gold,
+  吴起: blue,
   李靖: blue,
+  吴广: vermilion,
+  陆羽: green,
+  陆游: blue,
+  马良: purple,
+  马超: gold,
   韩信: green,
   杜牧: vermilion,
   杜甫: blue,
@@ -237,7 +245,7 @@ class Scene {
       this.particles.length = this.stains.length = 0;
       this.damaged.clear();
       this.impact = this.shake = 0;
-    }
+    } else prepareSkills(this.game.towers);
     // 设置页和整备拍也要刷新已有的天气、战痕与受击帧。
     this.draw(0);
   }
@@ -279,16 +287,24 @@ class Scene {
     if (this._mapFrame != null) this.board.ownerDocument.defaultView.cancelAnimationFrame(this._mapFrame);
     this._mapFrame = null;
   }
+  refreshRange(units) {
+    // 拖牌时显示的是落点预演，不能被原阵地的临时增益覆盖。
+    if (!units || units !== this.range) return false;
+    if (!units.some((t, i) => attackRange(t) !== this.drawnRanges[i])) return false;
+    this.preview(units);
+    return true;
+  }
   preview(input, plan = this.game) {
     this.range = input;
     const c = this.aim;
     c.clearRect(0, 0, W, H);
     const list = Array.isArray(input) ? input : input ? [input] : [];
-    for (const t of list) {
+    this.drawnRanges = list.map(attackRange);
+    for (const [i, t] of list.entries()) {
       const { x, y } = xy(t),
-        r = t.range * P;
+        r = this.drawnRanges[i] * P;
       c.save();
-      const ok = t.def.support || t.coverage.length > 0;
+      const ok = t.def.support || attackCoverage(t, this.game.s.path).length > 0;
       if (t.def.style === 'rope') {
         for (const rope of plan.ropes)
           if (rope.start === t.left || rope.end === t.left) {
@@ -379,7 +395,7 @@ class Scene {
       });
     }
   }
-  calligraphy(p, char, color, priority = false) {
+  calligraphy(p, char, color, priority = false, lag = 0) {
     if (this.reduced) {
       this.add('tag', p, 0.62, { text: char });
       return;
@@ -387,7 +403,7 @@ class Scene {
     // 同一击杀链只盖一次印，战法和觉醒优先。
     if (priority) this.fx = this.fx.filter((f) => f.type !== 'glyph');
     else if (this.fx.some((f) => f.type === 'glyph' && (f.text === char || f.t < 0.3))) return;
-    this.add('glyph', p, 0.72, { text: char, color });
+    this.add('glyph', p, 0.72, { text: char, color, lag });
   }
   inscription(p, text, seal, color, below = p.y < P * 1.9) {
     const pad = text.length * 28 + 80;
@@ -570,6 +586,9 @@ class Scene {
       const src = this.source(t),
         a = t.def.style,
         cut = ['whirl', 'sweep', 'roar', 'smash'].includes(a);
+      if (t.clock?.inkDragon && targets.length && getArt('inkdragon')) {
+        this.add('skillArt', src, 0.34, { art: 'inkdragon', to: xy(targets[0]) });
+      }
       if (a === 'arc') {
         this.add('dashTrail', src, 0.28, { pts: [src, ...targets.map(xy)], color: pigment(t) });
         return;
@@ -587,20 +606,30 @@ class Scene {
       const { t, targets, skillName, skillStyle } = p;
       const src = this.source(t);
       const target = p.center || p.zone || p.target || targets[0] || t;
-      if (glyphs[t.k]) this.calligraphy(xy(target), glyphs[t.k], pigment(t));
-      else this.add('skillTag', src, 0.84, { text: skillName, color: t.awake ? purple : pigment(t) });
-      if (t.awake) this.add('ring', src, 0.52, { color: purple, span: 69 });
+      if (glyphs[t.k]) {
+        // 先让人看清十字斩、虎啸和莲阵，再盖「杀」「吼」「醉」大字。
+        const lag = ['reap', 'roar', 'poem'].includes(skillStyle) ? 0.26 / Math.sqrt(this.tempo) : 0;
+        this.calligraphy(xy(target), glyphs[t.k], pigment(t), false, lag);
+      } else {
+        const pos = { x: src.x, y: src.y - (t.vertical ? 57 : 10) };
+        if (pos.y < 70) pos.y = src.y + (t.vertical ? 174 : 128);
+        this.add('skillTag', pos, 0.84, { text: skillName, color: t.awake ? purple : pigment(t) });
+      }
       if (!this.reduced && ['roar', 'quake', 'pillar', 'crescent'].includes(skillStyle))
         this.shake = Math.max(this.shake, 0.22);
+      if (castArt(this, p, src)) return;
+      if (t.awake) this.add('ring', src, 0.52, { color: purple, span: 69 });
       if (['dash', 'raid', 'rush'].includes(skillStyle)) {
         const pts = p.points.map(xy);
         if (pts.length) {
+          const spear = skillStyle === 'dash';
           if (skillStyle === 'dash' && t.awake)
-            this.add('dashTrail', src, 1.34, { pts, passes: 7, color: blue });
+            this.add('dashTrail', src, 1.34, { pts, passes: 7, color: t.def.color, spear });
           else
             this.add('dashTrail', src, skillStyle === 'dash' ? 0.79 : 0.53, {
               pts: [src, ...pts],
-              color: pigment(t),
+              color: spear ? t.def.color : pigment(t),
+              spear,
             });
         }
         for (const spot of pts.slice(0, 8)) this.bursts(spot, 5, pigment(t));
@@ -677,6 +706,12 @@ class Scene {
         this.add('rain', ctr, 0.55, { r: p.zone.r * P });
         this.add('cloud', ctr, 0.58, { size: Math.min(170, p.zone.r * P * 1.15), color: green });
         this.bursts(ctr, 16, green);
+      } else if (['torch', 'tea', 'ice', 'inkDragon', 'charge'].includes(skillStyle)) {
+        const color = pigment(t);
+        this.add('ring', src, 0.56, { color, span: (t.range + 0.5) * P });
+        for (const m of targets.slice(0, 8)) this.bursts(xy(m), skillStyle === 'ice' ? 8 : 6, color);
+        if (skillStyle === 'ice') this.add('freezeBolt', src, 0.5, { to: xy(targets[0] || t) });
+        if (skillStyle === 'inkDragon') this.add('silk', src, 0.58, { to: xy(targets[0] || t), cool: true });
       }
     } else if (ev === 'heal') {
       this.add('ring', xy(p.m), 0.6, { color: green, span: P * 2 });
@@ -749,6 +784,13 @@ class Scene {
         old.special = old.special || special;
       } else if (!old && this.fx.length < 38)
         this.add('damage', pt, 0.5, { id: m.id, amount: damage, special });
+    } else if (ev === 'bossInterrupt') {
+      const pt = xy(p.boss);
+      this.bursts(pt, 12, purple, 'shard');
+      this.add('skillTag', { x: pt.x, y: pt.y < P * 1.25 ? pt.y + 132 : pt.y - 40 }, 0.95, {
+        text: '破盾打断',
+        color: green,
+      });
     } else if (ev === 'shieldBreak') {
       this.bursts(xy(p.m), 12, moon, 'shard');
     } else if (ev === 'kill') {
@@ -756,7 +798,9 @@ class Scene {
       const boss = p.m.k === '将';
       const cut = p.cut || p.source === '岳飞';
       if (p.source === '白起' || p.source === '岳飞') this.stain(pt, 'blood');
-      if (!boss && p.source === '白起' && p.cut) this.calligraphy(pt, '杀', vermilion);
+      // 斩杀通知先于技能通知，给十字斩和朱砂战痕留出露脸的时间。
+      if (!boss && p.source === '白起' && p.cut)
+        this.calligraphy(pt, '杀', vermilion, false, 0.26 / Math.sqrt(this.tempo));
       this.add('remains', pt, 0.28, { m: p.m, cut });
       this.bursts(pt, boss ? 18 : 6, cut ? vermilion : black, 'ink');
       if (p.m.elite) this.bursts(pt, 8, gold, 'ink');
@@ -810,6 +854,21 @@ class Scene {
         continue;
       }
       const alpha = Math.min(1, z.ttl * 0.8);
+      if (z.style === 'inkShoal') {
+        c.save();
+        c.globalAlpha = alpha;
+        const angle = this.reduced ? 0 : this.t * 0.26;
+        const pool = ink.stamp(this.ground, 'inkpool', x, y, r * 2.38, '#4c668d', 0.65 * alpha, angle);
+        this.ground.save();
+        this.ground.globalAlpha = alpha;
+        circle(this.ground, x, y, r, pool ? null : '#1e5f743a', '#1e5f74aa', 2.5);
+        const ripple = this.reduced ? 0.78 : 0.78 + Math.sin(this.t * 3) * 0.08;
+        circle(this.ground, x, y, r * ripple, null, '#e5f5edb0', 2);
+        this.ground.restore();
+        ink.nameplate(c, clamp(x, 36, W - 36), clamp(y + r * 0.86, 16, H - 17), '墨滩', blue);
+        c.restore();
+        continue;
+      }
       c.save();
       c.translate(x, y);
       c.globalAlpha = alpha * 0.85;
@@ -955,7 +1014,9 @@ class Scene {
   }
   drawFx(c, f, r) {
     const { x, y } = f;
-    if (f.type === 'remains') {
+    if (f.type === 'skillArt') {
+      drawSkillArt(c, f, r, this.game.s.path);
+    } else if (f.type === 'remains') {
       drawRemains(c, { ...f, scene: this }, r);
     } else if (f.type === 'inscription') {
       c.translate(x, y);
@@ -1197,6 +1258,24 @@ class Scene {
       else for (let i = Math.ceil(start) - 1; i > end; i--) trail.push(pts[i]);
       trail.push(head);
       ink.beam(c, trail, 17 * (1 - r) + 4, f.color);
+      if (f.spear) {
+        const next = along(clamp(end + (start > end ? -0.3 : 0.3), 0, pts.length - 1));
+        const prev = along(clamp(end + (start > end ? 0.3 : -0.3), 0, pts.length - 1));
+        const theta = Math.atan2(next.y - prev.y, next.x - prev.x);
+        if (
+          ink.stamp(
+            c,
+            'dragon-spear',
+            head.x - Math.cos(theta) * 43,
+            head.y - Math.sin(theta) * 43,
+            177,
+            f.color,
+            1,
+            theta
+          )
+        )
+          return;
+      }
       if (f.arrow) {
         const prev = trail.at(-2);
         arrow(c, head.x, head.y, Math.atan2(head.y - prev.y, head.x - prev.x), 119, '#8e4418');
@@ -1282,6 +1361,9 @@ class Scene {
     this.drawGround(dt);
     this.drawRopes(c);
     this.drawZones(c);
+    for (const t of this.game.towers) {
+      if (t.clock?.inkDragon && !t.disabled) dragonAura(c, t, this.source(t), this.t, this.reduced);
+    }
     // 只排绘制副本，不改变寻敌和结算顺序。击飞过程用地面落点排序。
     let airborne;
     for (const f of this.fx)
@@ -1304,10 +1386,12 @@ class Scene {
           continue;
         }
         const r = Math.min(1, f.t / f.d);
-        c.save();
-        c.globalAlpha = f.type === 'arrow' ? 1 : Math.min(1, 2 - 2 * r);
-        this.drawFx(c, f, this.reduced ? 0.48 : r);
-        c.restore();
+        // 地面阵纹压在兵将和字牌下方，冲击与追击仍在前景。
+        const layer = f.behind ? this.ground : c;
+        layer.save();
+        layer.globalAlpha = f.type === 'arrow' ? 1 : Math.min(1, 2 - 2 * r);
+        this.drawFx(layer, f, this.reduced ? 0.48 : r);
+        layer.restore();
         f.t += dt;
       }
     this.fx = this.fx.filter((f) => f.t < f.d);

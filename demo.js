@@ -8,7 +8,7 @@ import { bosses, heroes, soldiers } from './src/units.js';
 import { defend } from './src/court.js';
 import { col, pathAt, row, SHADOW, stepRandom } from './src/field.js';
 import { battlefields, generate } from './src/camps.js';
-import { onArtReady } from './src/art.js';
+import { onArtReady, preloadArt, skillArt } from './src/art.js';
 
 const $ = (id) => document.getElementById(id);
 const palette = { 朱砂: '#b43322', 花青: '#236b58', 月白: '#f7f0d6' };
@@ -35,7 +35,8 @@ function bossCards() {
     button.setAttribute('aria-label', def.name + ' · ' + def.tag);
     button.addEventListener('click', () => {
       // 同一幕横向比较敌将。斩将之后换人则回到出场画面。
-      const target = game.s.mobs.some((m) => m.k === '将') ? index : 0;
+      const target = !$('hero').value && game.s.mobs.some((m) => m.k === '将') ? index : 0;
+      $('hero').value = '';
       bossChoice = id;
       build($('field').value);
       if (target) stepTo(target);
@@ -81,33 +82,81 @@ function showSkill(t, targets, extra = {}) {
   const { skillName, skillStyle } = t.def;
   canvasEvent('skill', { t, targets, skillName, skillStyle, ...extra });
 }
+// 试招使用正式战斗的索敌、技能和攻击事件。演示对象独立于存档，只推进画面和增益计时。
+function heroActs(t) {
+  const army = ['医', '疾', '卒', '盾', '卒'].map((k, i) => {
+    const m = game.spawn(false, k, 12.1 + i * 1.2);
+    m.max = m.hp = 100000;
+    return m;
+  });
+  if (t.k === '吴广' && t.awake) game.ignite(army[3], 3, 50, false, t);
+  // 枪挑追击需要先命中受控目标。
+  if (t.k === '马超') army[3].freeze = 1;
+  const frames = [
+    [
+      0,
+      t.awake?.[0] || t.def.skillName,
+      () => game.castSkill(t, game.targets(t)),
+      t.k === '马超' ? 0.18 : 0.25,
+    ],
+  ];
+  if (t.k === '李白') frames.push([0.72, '醉剑', () => game.attack(t, game.targets(t)), 0.16]);
+  if (t.k === '马良') {
+    frames.push([
+      0.85,
+      '墨龙追击',
+      () => {
+        for (const ally of game.towers) {
+          if (ally.clock.inkDragon) game.attack(ally, game.targets(ally));
+        }
+      },
+      0.16,
+    ]);
+  }
+  return frames;
+}
 function build(field) {
   stop();
   scene?.destroy();
+  const hero = $('hero').value;
+  const awake = $('awaken').getAttribute('aria-pressed') === 'true';
+  $('awaken').disabled = $('recast').disabled = !hero;
   // 用独立的三级阿斗展示缓兵路段，无需读取玩家的军府和存档。
   const profile = newProfile();
   profile.rulers.han = 3;
   game = new Game(
     572291,
     (event, p) => {
-      if (event === 'rout' || event === 'bossSkill') canvasEvent(event, p);
+      if (
+        event === 'rout' ||
+        event === 'bossSkill' ||
+        (hero && ['attack', 'swordWave', 'skill', 'shieldBreak'].includes(event))
+      )
+        canvasEvent(event, p);
       if (event === 'guardEnd') renderCapital(game);
     },
     null,
     profile
   );
   // 演示镜头与牌位固定，不随正式局的战场选路变化。
-  const path = [
-    3, 13, 23, 33, 32, 42, 41, 51, 50, 60, 70, 71, 72, 82, 83, 84, 85, 86, 87, 88, 89, 79, 69, 59, 49, 48, 38,
-    37, 36, 26, 25, 15, 5, 6, 7, 8, 9,
-  ];
+  const path = hero
+    ? [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 19, 29, 28, 27, 26, 25, 24, 23, 22, 21, 31, 32, 33, 43, 42, 41, 40, 50,
+        60, 70, 71, 72, 82, 83, 84, 85, 86, 87, 88, 89, 79, 69, 59, 49, 48, 38,
+      ]
+    : [
+        3, 13, 23, 33, 32, 42, 41, 51, 50, 60, 70, 71, 72, 82, 83, 84, 85, 86, 87, 88, 89, 79, 69, 59, 49, 48,
+        38, 37, 36, 26, 25, 15, 5, 6, 7, 8, 9,
+      ];
   const a = 34,
     b = 44,
     rng = { v: 572291 };
   game.road = new Set(path);
   game.s.path = path;
   game.s.open.fill(false);
-  const squares = [a, b, 12, 14, 17, 39, 46, 55, 56, 63, 65, 68];
+  const squares = [a, b, 39, 46, 55, 56, 63, 65, 68];
+  if (!hero) squares.push(12, 14, 17);
+  if (hero === '马良') squares.push(36);
   for (const i of squares) game.s.open[i] = true;
   Object.assign(
     game.s,
@@ -130,20 +179,27 @@ function build(field) {
     game.s.landform[71] = game.s.landform[72] = '';
     game.s.landform[84] = game.s.landform[85] = 'oil';
   }
+  // 试招只保留下半场的路格摆件，让上方的敌阵和水墨落点清晰可见。
+  if (hero) game.s.landform.fill('', 21, 30);
   game.s.slots.fill(null);
-  game.s.slots[a] = token('白', ++game.s.id, 7);
-  game.s.slots[b] = token('起', ++game.s.id, 7);
+  const stars = hero && !awake ? 2 : 7;
+  game.s.slots[a] = token(hero[0] || '白', ++game.s.id, stars);
+  game.s.slots[b] = token(hero[1] || '起', ++game.s.id, stars);
+  // 保证墨龙赋能后有远射兵能实际接敌，便于比较单龙和双龙追击。
+  if (hero === '马良') game.s.slots[36] = token('弓', ++game.s.id, 7);
   // 固定地图中部留出一组混合材质的折角连营，复用正式局的阵型和绘制逻辑。
-  const sites = { 18: 'rock', 20: 'high', 29: 'chest', 52: 'focus', 67: 'inkwell', 74: 'camp' };
+  const sites = { 18: 'rock', 20: 'high', [hero ? 61 : 29]: 'chest', 52: 'focus', 67: 'inkwell', 74: 'camp' };
   game.s.ground.fill('');
   Object.assign(game.s.ground, sites);
   game.s.ground[68] = 'high';
-  game.s.slots[12] = { ...token('李', ++game.s.id, 2), stele: true };
+  if (!hero) {
+    game.s.slots[12] = { ...token('李', ++game.s.id, 2), stele: true };
+    game.s.slots[14] = token('索', ++game.s.id, 2);
+    game.s.slots[17] = token('刀', ++game.s.id, 1);
+  }
   for (const [i, k, lv] of [
-    [14, '索', 2],
-    [17, '刀', 1],
     [46, '赵', 4],
-    [55, '岳', 5],
+    [55, '岳', hero === '马良' ? 4 : 5],
     [56, '云', 2],
     [63, SHADOW, 3],
     [65, '飞', 3],
@@ -153,7 +209,7 @@ function build(field) {
   }
   game.rebuild();
   renderCapital(game);
-  const t = game.towers.find((u) => u.k === '白起'),
+  const t = game.towers.find((u) => u.left === a && u.right === b),
     plan = plaque.layout(game);
   const land = $('land'),
     links = $('links');
@@ -196,6 +252,14 @@ function build(field) {
     land.append(slot);
   }
   meters = game.towers.filter((t) => t.hero).map((t) => plaque.seal(links, t, plan));
+  clock = index = 0;
+  if (hero) {
+    march = null;
+    acts = heroActs(t);
+    scene = new Scene(game, low);
+    updateActs(field);
+    return;
+  }
   const archer = game.towers.find((t) => t.k === '弓'),
     hammer = game.towers.find((t) => t.k === '岳云');
   const starts = [4, 7, 8.6, 10];
@@ -215,8 +279,6 @@ function build(field) {
   };
   const boss = game.spawn(true, null, 25);
   scene = new Scene(game, low);
-  clock = 0;
-  index = 0;
   const [a1, a2, a3, a4] = foes;
   const fly = previewHero('赵云', 4.5, 4.5);
   const roar = previewHero('张飞', 4.5, 4.5);
@@ -359,6 +421,9 @@ function build(field) {
       1.83,
     ],
   ];
+  updateActs(field);
+}
+function updateActs(field) {
   const select = $('act');
   select.replaceChildren(new Option('战场全貌', '0'));
   acts.forEach(([, name], i) => select.add(new Option(i + 1 + ' · ' + name, String(i + 1))));
@@ -383,9 +448,11 @@ function stop() {
 }
 function advance(dt) {
   if (game.s.court.line !== null) defend(game, dt);
-  // 演示只推进阵法的展示时间，不结算伤害。
+  for (const t of game.towers) {
+    if (t.clock.inkDragon) t.clock.inkDragon = Math.max(0, t.clock.inkDragon - dt);
+  }
   for (const z of game.s.zones) {
-    if (z.style === 'rain') {
+    if (z.style === 'rain' || z.style === 'inkShoal') {
       z.ttl -= dt;
       if (z.ttl <= 0) game.s.zones = game.s.zones.filter((item) => item !== z);
     }
@@ -393,7 +460,13 @@ function advance(dt) {
   scene.draw(dt);
 }
 function complete() {
-  return index === acts.length && game.s.court.line === null && !scene.needsClear;
+  return (
+    index === acts.length &&
+    game.s.court.line === null &&
+    !scene.needsClear &&
+    !game.s.zones.some((z) => z.style === 'inkShoal') &&
+    !game.towers.some((t) => t.clock.inkDragon)
+  );
 }
 function render(now) {
   const dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000);
@@ -447,16 +520,38 @@ function stepTo(target) {
 }
 $('step').addEventListener('click', () => stepTo((index % acts.length) + 1));
 $('act').addEventListener('change', (e) => stepTo(Number(e.target.value)));
-$('field').addEventListener('change', (e) => {
-  bossChoice = null;
-  build(e.target.value);
+function previewSelection() {
+  build($('field').value);
+  if ($('hero').value) stepTo(1);
+}
+for (const name of Object.keys(skillArt)) {
+  $('hero').add(new Option(name + ' · ' + heroes[name].skillName, name));
+}
+$('hero').addEventListener('change', previewSelection);
+$('awaken').addEventListener('click', () => {
+  const button = $('awaken');
+  button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+  previewSelection();
 });
-$('bossSkill').addEventListener('click', () =>
-  stepTo(acts.findIndex(([, name]) => name === bosses[game.s.bossId].tag) + 1)
-);
+$('recast').addEventListener('click', () => {
+  build($('field').value);
+  play();
+});
+$('field').addEventListener('change', () => {
+  bossChoice = null;
+  previewSelection();
+});
+$('bossSkill').addEventListener('click', () => {
+  if ($('hero').value) {
+    $('hero').value = '';
+    build($('field').value);
+  }
+  stepTo(acts.findIndex(([, name]) => name === bosses[game.s.bossId].tag) + 1);
+});
 $('motion').addEventListener('click', () => {
   low = !low;
   motion();
+  if ($('hero').value && raf === null && index) stepTo(index);
 });
 function setTilt(deg) {
   const frame = $('frame'),
@@ -469,7 +564,7 @@ if (tilt) {
   tilt.addEventListener('input', (e) => setTilt(Number(e.target.value) || 0));
   setTilt(Number(tilt.value) || 14);
 }
-window.addEventListener('resize', () => scene.resize());
+window.addEventListener('resize', () => scene?.resize());
 // 切换到八卦阵后若立刻选中定军，迟到的贴图也能替换暂停帧中的手绘阵纹。
 onArtReady((name) => {
   if (name === 'formation' && scene && raf === null && scene.fx.some((f) => f.type === 'sigil'))
@@ -477,9 +572,17 @@ onArtReady((name) => {
 });
 // 首屏载入期间也可选幕。图片和字体就绪后补画当前暂停帧。
 window.addEventListener('load', () => {
-  if (raf === null) scene.draw(0);
+  if (raf === null) scene?.draw(0);
 });
 cards();
 bossCards();
 motion();
-build($('field').value);
+const options = new URLSearchParams(location.search);
+const requested = options.get('hero');
+if (Object.hasOwn(skillArt, requested)) $('hero').value = requested;
+if (options.has('awake')) $('awaken').setAttribute('aria-pressed', 'true');
+previewSelection();
+preloadArt([...Object.values(skillArt), 'inkpool']).then(() => {
+  // 弱网下可能在图片到达前已经切将或选幕，补画当前定格即可。
+  if ($('hero').value && raf === null && index) stepTo(index);
+});

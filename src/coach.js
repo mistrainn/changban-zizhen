@@ -10,8 +10,8 @@ const card = (n) => `<span>${n}</span>`;
 const rule = `<div class="formation-art" aria-label="李和白左右相邻，组成李白">${card('李')}${card('白')}<i>将</i></div>`;
 const entry = `<button class="learn-entry" data-do="lessons">${symbol('book')}<b>新手教程</b><span>布阵与军府</span>${symbol('next')}</button>`;
 const intro = `${rule}
-  <p class="intro-goal">敌军正向阿斗进军。在弯道旁布兵，把相邻的字拼成名将，守住城门。</p>
-  <p class="small">首波点「开战」，之后破波领桃，自动迎敌。选牌时倒计时会等你。</p>
+  <p class="intro-goal">拼字成将，护住阿斗</p>
+  <p class="small">左右相邻拼出名将，先看李白登场。</p>
   <div class="dialog-actions"><button class="btn" data-do="skip-intro">跳过教程</button>
   <button class="btn green" data-focus data-do="deploy">开始布阵${symbol('next')}</button></div>
   <div class="footlinks"><button data-do="old-player">已有存档？前往导入</button></div>`;
@@ -95,7 +95,7 @@ class Coach {
   }
   render(t, { selected, practice, speed, dragging }) {
     const chosen = !!t && selected === t.from;
-    const key = t ? [t.index, t.button, chosen, practice, speed, dragging].join(',') : '';
+    const key = t ? [t.index, t.button, t.title, t.action, chosen, practice, speed, dragging].join(',') : '';
     if (key === this.key) return;
     clearTimeout(this.timer);
     this.key = key;
@@ -143,7 +143,7 @@ class Coach {
     } else if (t.button === 'speed' && this.speed > 1) {
       marks = '';
     } else {
-      const el = t.button === 'speed' ? document.querySelector('[data-rate="3"]') : $(t.button);
+      const el = t.button === 'speed' ? document.querySelector('#speed') : $(t.button);
       marks = ring(el, true, 2);
     }
     $('coachMarks').innerHTML = marks;
@@ -168,8 +168,9 @@ class Coach {
   }
 }
 function hallLesson(tab, p, practice) {
-  const i = tutorial.pages.indexOf(tab),
-    next = tutorial.pages[i + 1];
+  const i = tutorial.pages.indexOf(tab);
+  if (i < 0) return null;
+  const next = tutorial.pages[i + 1];
   const names = { book: '字谱', rulers: '国君', fields: '战场', picks: '点将', trials: '天命', home: '备战' };
   const cards = p.plan.picks,
     lit = Object.keys(p.book.heroes);
@@ -185,8 +186,8 @@ function hallLesson(tab, p, practice) {
           : '可以升级阿斗，也能攒下军功。';
   const explanation = {
     book: lit.length
-      ? `点名将看印绶。收集字谱、提升印绶能强化会心，当前 ${rate}%。`
-      : '实战拼出名将，战后就会入谱。点亮字谱和提升印绶可提高会心。',
+      ? `刚才拼出的名将已入谱。当前会心 ${rate}%，下局继续收集。`
+      : '实战拼出名将，战后就会入谱。刚才的李白和白起会留在这里。',
     rulers: upgrade + '2、4 级加补给，3、5 级解锁专长。',
     fields: '花军功解锁战场就能自选战法，升阶缩短冷却。路线依旧随机。',
     picks: cards.length
@@ -195,8 +196,8 @@ function hallLesson(tab, p, practice) {
     trials:
       '累计军功解锁天命，花掉也算。叠加挑战能提高战绩军功，破 ' + markWaves + ' 波或坚持 3 分钟可获印记。',
     home: practice
-      ? '演练即将结束。正式备战时可以切到纯净无尽，单独记录原始规则下的成绩。'
-      : '下局按此编成出战。纯净无尽关闭局外加成，另记成绩，照常赚军功。',
+      ? '可试升一次国君或钦点一个字，然后结束演练。'
+      : '军功够用时可升一次阿斗或钦点一个字，然后再开一战。',
   };
   const text =
     p.plan.pure && tab !== 'home' && tab !== 'book'

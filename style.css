@@ -18,6 +18,7 @@ button:not(.slot):active{transform:translateY(1px)}
 button svg,#alarm svg,.symbol{width:1.4em;height:1.4em;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;flex:none}
 [hidden]{display:none!important}
 h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025em;-webkit-text-stroke:.017em;rotate:-2deg;transform:skew(-5deg)}
+.brand small{font:600 calc(.26*var(--p))/1.1 var(--body);color:#dccb9a;white-space:nowrap;letter-spacing:.02em}
 .brand i{writing-mode:vertical-rl;background:#ad3423;color:#fff6dc;line-height:1;font:normal calc(.223*var(--p))/1 var(--brush);border-radius:2px;padding:.08em .06em;letter-spacing:.08em;box-shadow:0 0 0 1px #faebd1,0 0 0 2px #a02c1d;rotate:5deg}
 #frame{grid-row:1 / 5;grid-column:1;position:relative;align-self:center;padding:calc(var(--p)*.074);border:1px solid #665333;border-radius:.55em;box-shadow:inset 0 0 0 2px #efe1ba,inset 0 0 0 3px #b69761,0 .16em .05em #ad9362,0 .33em .9em #5a3a1520;background:linear-gradient(135deg,#f1e2bb,#c7ac78);transform:perspective(var(--depth)) rotateX(var(--tilt));transform-origin:center center;transform-style:preserve-3d;will-change:transform}
 #board{position:relative;isolation:isolate;overflow:visible;width:calc(10*var(--p));height:calc(9*var(--p));outline:1px solid #94794c;background:#dfd5bb;touch-action:none;border-radius:2px}
@@ -41,6 +42,13 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
 #battle{z-index:4}
 #signal{position:relative;flex:1;min-width:0}
 #signal:has(#notice:not([hidden])) #hint{visibility:hidden}
+#tierBar{display:flex;align-items:center;gap:.34em;min-width:0;overflow:hidden}
+#tierBadge{flex:none;padding:.16em .38em;border:1px solid #d8b86d;border-radius:3px;background:linear-gradient(145deg,#f6dfa1,#a7722d);box-shadow:inset 0 0 0 1px #fff0bd,0 1px 2px #1c140d;color:#3a2716;font:650 .78em/1 var(--body);text-shadow:0 1px #f8e7b5}
+#tierBadge:active{filter:brightness(1.15)}
+#tierOdds{display:flex;align-items:center;gap:.34em;min-width:0;overflow:hidden;white-space:nowrap;font:600 .72em/1 var(--body);font-variant-numeric:tabular-nums}
+#tierOdds span{flex:none}
+#tierOdds .star-1{color:#d8ceb1}.star-2{color:#78c4a3}.star-3{color:#6da6d4}.star-4{color:#d9a357}
+#signal:has(#notice:not([hidden])) #tierBar{visibility:hidden}
 #notice{position:absolute;left:0;top:50%;transform:translateY(-50%);color:#ffe29d;width:100%;font-size:.94em;line-height:1.23;animation:show .18s;text-wrap:pretty}
 #vignette{position:fixed;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 9vw #b82816ae;z-index:10}
 #vignette.hurt{animation:hit .47s}
@@ -175,6 +183,11 @@ h1{font:.635em/1 var(--brush);font-size:calc(var(--p)*.678);letter-spacing:.025e
 #release{margin-top:.75em}
 .footlinks button{color:#805733;font-size:.91em;border-bottom:1px solid #a68859;padding:.25em}
 #sheet .feedback{padding:.44em .72em;color:var(--rust);background:#ae42320e;border-radius:.3em;font-size:.94em;margin:1em 0 0}
+#tierTable{display:grid;gap:.35em;margin:1em 0}
+#tierTable>div{display:grid;grid-template-columns:4.2em 1fr;gap:.55em;align-items:center;padding:.42em .5em;border:1px solid #a9885259;border-radius:4px;background:#fffaf0aa}
+#tierTable>div.current{border-color:#b47d2c;background:#f7e7bd}
+#tierTable b{color:#865a24;white-space:nowrap}
+#tierTable span{font-size:.86em;color:#5f594a}
 noscript{position:fixed;inset:0;display:grid;place-items:center;z-index:56;background:#fff1d1}
 
 /* 按可用视口计算棋盘，避开刘海和底部手势区。 */

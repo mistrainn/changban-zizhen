@@ -134,8 +134,12 @@ nav button svg{width:53%;height:53%}
 #quickPlace{font-size:.92em;font-variant-numeric:tabular-nums}
 
 /* 下区兵牌架。第六格独占一列，铜条在独立的空列中，不参与落点判定。 */
-#barracks{grid-row:4;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:10fr 21fr 17fr 12fr;
+#barracks{grid-row:4;position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:10fr 21fr 17fr;
   padding:calc(2*var(--v)) 0 calc(4*var(--v));gap:calc(2.15*var(--v))}
+#tierBanner{position:absolute;z-index:12;left:calc(1.2*var(--u));right:calc(1.2*var(--u));top:-3.05em;display:flex;align-items:center;gap:.65em;padding:.42em .72em;border:1px solid #d4a34f;border-radius:4px;background:linear-gradient(105deg,#182c25f5,#382719f5 68%,#6f291df2);box-shadow:inset 0 0 0 1px #f4d48b55,0 3px 7px #130d0999;color:#f9e8b9;pointer-events:none;animation:tier-rise 2.2s ease-out both}
+#tierBanner b{font:normal 1.2em/1 var(--brush);color:#ffdb79;white-space:nowrap}
+#tierBanner span{font-size:.76em;color:#f3e4c6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes tier-rise{0%{opacity:0;translate:0 .8em;filter:brightness(1.7)}12%,76%{opacity:1;translate:0 0;filter:none}100%{opacity:0;translate:0 -.35em}}
 .cap{gap:.55em}
 .cap h2{font:normal 1.46em/1 var(--brush);color:var(--silk)}
 #hint{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.87em;line-height:1.25;color:var(--quiet)}
@@ -190,12 +194,12 @@ nav button svg{width:53%;height:53%}
   background:linear-gradient(150deg,#d74925,#982319);text-shadow:0 1px #5b190b;animation:edict .72s ease-in-out infinite}
 @keyframes edict{50%{box-shadow:inset 0 0 0 2px #ffd080,0 0 .66em #ff742d,0 3px #671509}}
 #commandHint{font:650 .55em/1.2 var(--body);font-variant-numeric:tabular-nums}
-#speed{align-self:center;display:grid;grid-template-columns:1.44fr repeat(3,1fr);align-items:center;position:relative;
-  color:var(--quiet);text-align:center;gap:.14em;padding-right:.17em}
-#speed:before{content:'';position:absolute;grid-column:2/-1;inset:-.12em -.14em;border:1px solid #96744282;border-radius:2em;
+#speed{align-self:center;display:flex;align-items:center;position:relative;
+  color:var(--quiet);text-align:center;gap:.18em;padding:.1em .22em}
+#speed:before{content:'';position:absolute;inset:-.12em -.14em;border:1px solid #96744282;border-radius:2em;
   background:linear-gradient(#091d17,#20372b);box-shadow:inset 0 2px 4px #03120da6,0 1px #fae6b11c}
-#speed span{justify-self:start;font-size:.86em;letter-spacing:.12em;white-space:nowrap}
-#speed button{position:relative;border:1px solid var(--line-color);border-radius:2em;color:#d7ceb0;font:600 1em/1 Georgia,serif}
+#speed span{display:none}
+#speed button{position:relative;min-width:2.35em;border:1px solid var(--line-color);border-radius:2em;color:#d7ceb0;font:600 1.12em/1 Georgia,serif;padding:.24em .54em}
 #speed button.on{color:#352916;background:linear-gradient(#f7f0d6,#d6b574);box-shadow:inset 0 0 0 1px #d5b478,0 1px 3px #0e1811}
 #speed.caution span{color:#f7f0d6;background:#a63221;font-size:.79em;border-radius:3px;padding:.25em .38em;letter-spacing:0}
 #speed.caution button.on{background:none;color:#c5b798;box-shadow:none}
@@ -261,7 +265,7 @@ nav button svg{width:53%;height:53%}
   #tactic{gap:calc(3*var(--u))}
   #tactic b{font-size:1.6em}
   .totem{width:calc(8.8*var(--v))}
-  #barracks{margin-top:calc(-1.1*var(--u));grid-template-rows:calc(8.3*var(--v)) calc(21*var(--v)) calc(15.5*var(--v)) calc(10.2*var(--v));
+  #barracks{margin-top:calc(-1.1*var(--u));grid-template-rows:calc(8.3*var(--v)) calc(21*var(--v)) calc(15.5*var(--v));
     border-top:none;border-radius:0 0 5px 5px;padding-block:var(--u) calc(1.7*var(--u));gap:calc(1.5*var(--u))}
   #bench .slot{font-size:calc(13.7*var(--u))}
   .actions .btn{font-size:calc(6.55*var(--u))}
@@ -291,14 +295,15 @@ nav button svg{width:53%;height:53%}
 .folio-info dl{display:grid;grid-template-columns:repeat(4,1fr);margin:.65em 0 0;gap:.25em;font-size:.87em}
 .folio-info dt{color:#85653b;white-space:nowrap}
 .folio-info dd{margin:0;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-.miniature{display:flex;flex:none;font-size:clamp(43px,13vw,63px);margin-inline:.3em}
-.miniature.double{margin:0;border-radius:.08em;overflow:hidden;background:#213931;border:.044em solid #25433c;
+.miniature{display:flex;flex:none;justify-content:center;width:1.82em;font-size:clamp(43px,13vw,63px)}
+.miniature.double{border-radius:.08em;overflow:hidden;background:#213931;border:.044em solid #25433c;
   box-shadow:0 0 0 1px #b78736,0 .07em #403322,.045em .1em .08em #34221366}
-.miniature .piece{position:relative;inset:auto;width:1em;height:1.08em}
-.miniature.double .piece{width:.87em;height:1em;border:0;border-radius:0;box-shadow:none}
+.miniature .piece{position:relative;inset:auto;width:1em;height:1.08em;grid-template-rows:minmax(0,1fr) auto;padding-bottom:.055em}
+.miniature.double .piece{width:50%;height:1em;border:0;border-radius:0;box-shadow:none}
 .miniature.double .piece+.piece{box-shadow:inset .023em 0 #a97833}
 .miniature.double .piece:before{display:none}
-.miniature .piece .rank{right:5%;bottom:4%;min-width:0;font-size:max(9px,.18em);padding:.1em .15em;
+.miniature .piece .letter{padding:0;font-size:.58em}
+.miniature .piece .rank{position:relative;inset:auto;min-width:0;font-size:max(9px,.18em);padding:.1em .28em;
   color:#fff3cf;background:#833322;box-shadow:0 0 0 1px #d6aa68}
 .boss-portrait{width:30%;height:auto;filter:drop-shadow(.15em .25em .17em #4b371b55)}
 .boss-portrait+.folio-info h3 span{background:#9c3424}
@@ -371,7 +376,7 @@ nav button svg{width:53%;height:53%}
   #tactic b{font-size:1.35em}
   .totem{width:calc(7.5*var(--v))}
   #barracks{margin-top:calc(-.45*var(--u));min-height:0;height:calc(.6*var(--w) + 95px);
-    grid-template-rows:1fr 2.5fr 2.1fr 1fr;gap:calc(1.2*var(--u));padding-block:calc(1.1*var(--u)) calc(1.25*var(--u));border-radius:4px}
+    grid-template-rows:1fr 2.5fr 2.1fr;gap:calc(1.2*var(--u));padding-block:calc(1.1*var(--u)) calc(1.25*var(--u));border-radius:4px}
   .cap h2{font-size:1.15em}
   #hint{font-size:.72em}
   #bench{padding-inline:calc(1.1*var(--u));gap:calc(.7*var(--u))}
@@ -380,9 +385,9 @@ nav button svg{width:53%;height:53%}
   .actions .btn{font-size:calc(5.8*var(--u))}
   /* 充能只留在按钮底缘，文字始终落在统一底色上。 */
   #primary.charging i{inset:auto 0 0;height:3px;transform-origin:left;border-right:0}
-  #speed{transform:none;justify-self:end;grid-template-columns:repeat(3,1fr);gap:.28em;width:calc(24*var(--u));align-self:center}
-  #speed:before{grid-column:1/-1;inset:-.16em - .2em;border-radius:50%;background:transparent;border:0;box-shadow:none}
+  #speed{transform:none;display:flex;justify-self:end;gap:.18em;width:auto;align-self:center}
+  #speed:before{inset:-.16em - .2em;border-radius:1.5em;background:transparent;border:0;box-shadow:none}
   #speed span{display:none}
-  #speed button{width:calc(7.4*var(--u));height:calc(7.4*var(--u));padding:0;border-radius:50%;font-size:.72em;background:linear-gradient(145deg,#17382f,#0b241f);box-shadow:inset 0 0 0 1px #8a744a,0 1px 2px #031511}
+  #speed button{min-width:calc(10*var(--u));height:calc(9.2*var(--u));padding:0 .42em;border-radius:1.35em;font-size:.9em;background:linear-gradient(145deg,#17382f,#0b241f);box-shadow:inset 0 0 0 1px #8a744a,0 1px 2px #031511}
   #speed button.on{background:radial-gradient(circle at 36% 25%,#fff1c8,#d3aa5f 70%,#8d5c28);box-shadow:inset 0 0 0 1px #f8e2a7,0 1px 3px #031511;color:#3b2818}
 }
