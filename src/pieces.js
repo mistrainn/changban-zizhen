@@ -2,7 +2,7 @@
 import { atRisk } from './camps.js';
 import * as ink from './ink.js';
 import { preloadArt } from './art.js';
-import { bosses, foes, eliteTraits } from './units.js';
+import { bosses, foes, eliteTraits, attackSlowCount } from './units.js';
 import { col, pathAt, point, COLS, ROWS } from './field.js';
 
 const P = 96,
@@ -519,7 +519,7 @@ function dress(c, m, q) {
     back = q.boss ? q.wide / 2 : r,
     rx = q.boss ? q.wide * 0.5 : r;
   if (m.armorBreak > 0) cracks(c, r, id, rx);
-  if (m.slow > 0 || m.dread || m.chill) veil(c, r, id, !!m.dread, rx);
+  if (attackSlowCount(m) || m.dread || m.chill) veil(c, r, id, !!m.dread, rx);
   if (m.burn > 0 || m.fireLeft > 0 || m.flame)
     sparks(c, r, id, t, still, !!(m.flame && m.flame.trueFire), rx);
   if (m.snare > 0) cord(c, r, rx);

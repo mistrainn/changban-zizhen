@@ -677,7 +677,8 @@ test('张良双目标牵制与标记，号令催招 1.5 秒。留侯全军额外
       b = mob(2.4),
       c = mob(21);
     strike();
-    assert.ok(a.mark && a.slow && b.mark && b.slow);
+    assert.ok(a.mark && b.mark);
+    for (const m of [a, b]) close(C.marchSpeed(g.s, m) / m.speed, 0.55);
     local.clock.wait = far.clock.wait = 0.72;
     local.clock.skill = far.clock.skill = 6;
     cast();

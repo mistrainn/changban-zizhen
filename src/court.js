@@ -1,6 +1,6 @@
 /* 字镇山河 · 国君、虎符与战法提示。所有距离都沿路线计，不按直线距离判断危机。 */
 import { has, dist2 } from './field.js';
-import { foes, bosses } from './units.js';
+import { foes, bosses, attackSlowCount } from './units.js';
 import { atRisk, landforms, landformAt } from './camps.js';
 
 const weiSupply = { batches: 10, price: 20, step: 4 };
@@ -160,6 +160,25 @@ function defend(game, dt) {
   }
 }
 
+// 最强减速全额生效，其余每 10% 减速增加 4% 行军耗时。合并后结算韧性，地形独立。
+const secondarySlow = 0.4;
+const unimpeded = { slow: 0, repeatPush: 1 };
+function controlEffects(s, m) {
+  if (m.rage) return unimpeded;
+  const rope = m.ropeSlow || 0;
+  const trap = s.zones.some((z) => z.style === 'ambush' && dist2(m, z) <= z.r * z.r) ? 0.6 : 0;
+  const mine = m.exposed ? 0.65 : 0;
+  const chill = m.chill ? 0.2 : 0;
+  const hits = attackSlowCount(m) + Number(!!m.dread);
+  const strongest = Math.max(rope, trap, mine, chill, hits ? 0.45 : 0);
+  if (!strongest) return unimpeded;
+  const rest = rope + trap + mine + chill + 0.45 * hits - strongest;
+  // 连续冲击按相同比例缩短击退，避免额外减速让每次击退超过敌人刚走过的距离。
+  const repeatPush = 1 / (1 + secondarySlow * rest);
+  const slow = rest > 0 ? 1 - (1 - strongest) * repeatPush : strongest;
+  return { slow: slow * (1 - m.tenacity), repeatPush };
+}
+
 // 预估到城时间与实际行军使用同一套移速，包括绊马索、伏兵和敌将加速。
 function marchSpeed(s, m, road = true) {
   const skill = bosses[m.boss]?.skill;
@@ -168,14 +187,7 @@ function marchSpeed(s, m, road = true) {
   if (!m.blocked && skill === 'lubu' && m.hp <= m.max * 0.5) speed *= 1.35;
   if (!m.blocked && skill === 'dongzhuo' && m.shield) speed *= 1.3;
   if (m.haste && !m.blocked && !m.chaos) speed *= m.k === '疾' ? 1.45 : 1.4;
-  if (!m.rage) {
-    const trap = s.zones.some((z) => z.style === 'ambush' && dist2(m, z) <= z.r * z.r);
-    speed *=
-      1 -
-      Math.max(m.ropeSlow, trap ? 0.6 : 0, m.exposed ? 0.65 : m.slow || m.dread ? 0.45 : m.chill ? 0.2 : 0) *
-        (1 - m.tenacity);
-  }
-  return speed;
+  return speed * (1 - controlEffects(s, m).slow);
 }
 // 格界在两格中心的中点。只把尚未走过的水面、急坡折算为等效路程。
 function remainingRoad(s, start) {
@@ -230,5 +242,6 @@ export {
   reliefPerLife,
   defend,
   marchSpeed,
+  controlEffects,
   tacticHint,
 };

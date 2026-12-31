@@ -1,11 +1,12 @@
 /* 命中、击破、持续伤害和战斗时钟。所有战果只在这里结算一次，不依赖画面帧率。 */
 import { point, dist2, pathAt, stepRandom, LIFE } from './field.js';
 import { tally, feat } from './war.js';
-import { foes, bosses, eliteTraits } from './units.js';
+import { foes, bosses, eliteTraits, attackSlowCount } from './units.js';
 import { attackRate, furyBonus, isFrost, landformAt, landforms } from './camps.js';
 import { cast as castHeroSkill, heroStrike } from './generals.js';
 import { noteKill } from './progress.js';
 import { veteran } from './waves.js';
+import { controlEffects } from './court.js';
 
 const alive = (m) => m.hp > 0;
 const inside = (a, b, r) => dist2(a, b) <= r * r;
@@ -130,7 +131,8 @@ class Battle {
     if (t) {
       if (this.terms.hold && m.d >= this.guardStart) amount *= 1.45;
       if (isBoss) amount *= t.vsBoss;
-      if (t.hunter && (m.stun || m.slow || m.snare || m.exposed || m.dread || m.chill)) amount *= 1.55;
+      if (t.hunter && (m.stun || attackSlowCount(m) || m.snare || m.exposed || m.dread || m.chill))
+        amount *= 1.55;
       if (t.piercing) pierce = true;
       if (t.k === '白起') amount *= 1 + furyBonus(t);
       if (t.k === '项羽') {
@@ -275,8 +277,9 @@ class Battle {
       if (!alive(m)) continue;
       if (d.style === 'charge') {
         if (m.k === '疾') m.haste = 0;
+        const push = m.slow ? controlEffects(s, m).repeatPush : 1;
         m.slow = Math.max(m.slow, this.duration(m, 1.8));
-        this.displace(m, 0.24);
+        this.displace(m, 0.24 * push);
       }
       if (d.style === 'whirl' && c.strikes % 3 === 0) this.burn(m, 3, t.damage * 0.35, false, t);
       if (d.style === 'pierce') {

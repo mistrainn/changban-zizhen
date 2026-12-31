@@ -22,7 +22,17 @@ import {
   newMap,
   firstBattle,
 } from './field.js';
-import { soldiers, heroes, frontline, glyphs, partners, foes, bosses, eliteTraits } from './units.js';
+import {
+  soldiers,
+  heroes,
+  frontline,
+  glyphs,
+  partners,
+  foes,
+  bosses,
+  eliteTraits,
+  attackSlowTimers,
+} from './units.js';
 import {
   battlefields,
   atRisk,
@@ -68,6 +78,24 @@ const token = (k, id, lv = 1) => ({ k, id, lv });
 const mergeable = (a, b) => !!a && !!b && a.k !== TOOL && a.k === b.k && a.lv === b.lv && a.lv < MAX_STAR;
 const alive = (m) => m.hp > 0;
 const inside = (a, b, r) => dist2(a, b) <= r * r;
+const mobTimers = [
+  ...attackSlowTimers,
+  'stun',
+  'haste',
+  'rage',
+  'armorBreak',
+  'weaken',
+  'mark',
+  'snare',
+  'chill',
+  'wound',
+  'dread',
+  'blocked',
+  'noHeal',
+  'exposed',
+  'chaos',
+  'inspire',
+];
 
 function fresh(seed, profile = null) {
   seed = seed >>> 0 || 1;
@@ -943,7 +971,8 @@ class Game extends Battle {
         boss.d = Math.min(s.path.length - 1, boss.d + 3.3);
         boss.rage = 2;
       }
-      boss.stun = boss.slow = 0;
+      boss.stun = 0;
+      for (const key of attackSlowTimers) boss[key] = 0;
       p.to = pathAt(s.path, boss.d);
       Object.assign(boss, p.to);
     } else if (skill === 'dongzhuo') {
@@ -1033,25 +1062,7 @@ class Game extends Battle {
         }
       if (!m.snare) m.ropeSlow = 0;
       if (!m.stun && !m.prep) m.d += dt * marchSpeed(s, m);
-      for (const k of [
-        'slow',
-        'stun',
-        'haste',
-        'rage',
-        'armorBreak',
-        'weaken',
-        'mark',
-        'snare',
-        'chill',
-        'wound',
-        'dread',
-        'blocked',
-        'noHeal',
-        'exposed',
-        'chaos',
-        'inspire',
-      ])
-        if (m[k]) m[k] = Math.max(0, m[k] - dt);
+      for (const k of mobTimers) if (m[k]) m[k] = Math.max(0, m[k] - dt);
       if (!m.stun && m.returnLane !== undefined) {
         m.d = m.returnLane;
         delete m.returnLane;

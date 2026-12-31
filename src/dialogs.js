@@ -140,14 +140,21 @@ function enemy(k, mob) {
   }
   return `<div class="spec"><h3>${d.name}</h3><small>基础生命 ${d.hp}　移速 ${d.speed}　护甲 ${d.armor}　掉落 ${d.drop} 桃子</small><p>${d.desc}</p></div>`;
 }
-function statusNotes(m) {
+function statusNotes(s, m) {
   const tags = [];
   const add = (ttl, label) => {
     if (ttl) tags.push(`${label} · ${ttl.toFixed(1)} 秒`);
   };
+  const { slow } = rules.controlEffects(s, m);
+  if (slow) tags.push(`控制减速 ${+(slow * 100).toFixed(1)}% · 已计韧性，地形另算`);
+  add(m.rage, '狂暴 · 免疫控制减速');
   add(m.stun, '眩晕');
-  add(m.exposed, '伏兵 · 减速 65%，易伤 30%');
-  add(m.dread, '胆寒 · 减速，敌将技能冷却暂停');
+  add(m.snare, '绊马索');
+  for (const [name, timer] of Object.entries(rules.attackSlows)) {
+    add(m[timer], name === '骑' ? '骑兵拦截' : name + '牵制');
+  }
+  add(m.exposed, '伏兵 · 易伤 30%');
+  add(m.dread, '胆寒 · 敌将技能冷却暂停');
   add(m.chaos, '溃乱 · 护甲归零，易伤 40%，禁疗并封锁号令');
   if (m.wounds) add(m.wound, '箭创 ' + m.wounds + ' 层 · 受伤 +' + 6 * m.wounds + '%');
   add(m.flame?.left, (m.flame?.trueFire ? '真火' : '东风') + ' · 向邻敌传火，阵亡时引爆');
@@ -156,7 +163,7 @@ function statusNotes(m) {
     add(m.armorBreak, '破甲');
     add(m.noHeal, '禁疗');
   }
-  add(m.chill, '减疗 35%，减速 20%');
+  add(m.chill, '寒霜 · 减疗 35%');
   add(m.mark, '标记 · 兵将直接伤害 +15%');
   return tags.length
     ? `<div class="spec">${tags.map((n) => '<p class="bonus">' + n + '</p>').join('')}</div>`
@@ -198,7 +205,7 @@ function bossInfo(game, m, d, note = '', title = '') {
     title || (note ? '本波军情' : '敌将战令'),
     note +
       `<div class="spec unit-spec">${header}<small>${stats}</small><p>${d.desc}</p></div>` +
-      (m ? statusNotes(m) : ''),
+      (m ? statusNotes(game.s, m) : ''),
     { bossIndex: id }
   );
 }
@@ -228,7 +235,7 @@ function cellInfo(game, profile, i) {
     html = m
       ? `<p class="subtitle">生命 ${Math.ceil(m.hp)} / ${m.max}　护盾 ${Math.ceil(m.shield)}　当前护甲 ${m.armorBreak ? 0 : m.armor}</p>` +
         enemy(m.k, m) +
-        statusNotes(m)
+        statusNotes(s, m)
       : `<p class="copy">从「敌」进攻${game.ruler.name}的王城。此处是第 ${s.path.indexOf(i) + 1} / ${s.path.length} 格，道路不能开挖或布阵。</p>`;
     html = effect + html;
   } else if (!u && s.ground[i]) {
@@ -393,6 +400,7 @@ function guideContent(game) {
     <p class="copy"><b>中后期</b>第 4 波起，已出战武将的相关字更易抽到。第 6 波起有机会直接抽到 2 星字牌。第 24 至 43 波，敌军逐渐抵抗控制和按生命上限计算的战法伤害。第 47 波起，控制抗性进一步提高。</p>
     <p class="copy"><b>战场</b>随机或在军府自选，整备时点战法查看详情，迎敌时点主按钮释放。危急时战法会亮起红金色提示。高台加射程，聚灵加速，山石无法开挖，藏宝格可取补给。</p>
     <p class="copy"><b>路段</b>敌军涉水减速 30%，过隘口多受 25% 伤害，下急坡加速 25%。火油段使灼烧、流血与火攻伤害提高 20%。点路上的标记可看说明。</p>
+    <p class="copy"><b>合力减速</b>绊马索、骑兵和武将的减速可以叠加。最强的一项全额生效，其余效果打折，同一招只刷新时间。地形另算。点敌人可看实际减速。</p>
     <p class="copy"><b>红圈闪避</b>敌将读条时自动缓至 0.75 倍。点被锁牌可闪到最近的安全空格。满格时可点虚线格合星，或点青色角标换位、撤回兵营。红圈锁定原格，换进去的牌也可能受影响。</p>
     <h3>兵牌</h3>${basics.map(troop).join('')}
     <h3>敌军</h3>${Object.keys(foes).map(enemy).join('')}

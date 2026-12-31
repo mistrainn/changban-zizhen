@@ -2,6 +2,7 @@
 import { point, dist2, pathAt, near } from './field.js';
 import { feat, tally } from './war.js';
 import { thaw } from './camps.js';
+import { attackSlows } from './units.js';
 
 const alive = (m) => m.hp > 0;
 const inside = (a, b, r) => dist2(a, b) <= r * r;
@@ -132,7 +133,8 @@ function heroStrike(g, t, list) {
     if (t.k === '李靖') m.noHeal = 2;
     if (t.k === '杜甫') m.chill = g.duration(m, 2);
     if (t.k === '张飞') g.stun(m, 0.16);
-    if (d === 'net' || d === 'charge') m.slow = Math.max(m.slow, g.duration(m, 1.3));
+    const slow = attackSlows[t.k];
+    if (slow) m[slow] = Math.max(m[slow] || 0, g.duration(m, 1.3));
     if (t.k === '张辽' && m.k === '疾') m.haste = 0;
     // 岳云的三倍伤害只计在盾上。破盾后的余力按普通倍率结算。
     g.damageMob(m, t.damage, t, pierce, factor, false, '', false, t.k === '岳云' ? 3 : 1);

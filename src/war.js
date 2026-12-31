@@ -1,5 +1,5 @@
 /* 单局战功及新存档字段。局内按兵种、武将姓名和战法归并，不改变军功与字谱规则。 */
-import { glyphs, basics, names as heroNames } from './units.js';
+import { glyphs, basics, names as heroNames, attackSlowTimers } from './units.js';
 import { FIELD, near, mapStats, pick, stepRandom, firstBattle, point } from './field.js';
 
 const sources = [...heroNames, ...basics, '战法'];
@@ -83,6 +83,7 @@ const clockNums = [
   'versePower',
 ];
 const mobNums = [
+  ...attackSlowTimers,
   'chill',
   'wound',
   'wounds',
