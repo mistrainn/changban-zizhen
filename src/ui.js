@@ -13,6 +13,7 @@ const ART_ICONS = Object.freeze({
 });
 const icon = (id, extra = '') => {
   if (id === 'peach') return '<img class="symbol peach" src="assets/art/ui-peach.webp" alt="桃">';
+  if (id === 'medal') return '<img class="symbol medal" src="assets/art/ui-medal.webp" alt="">';
   return `<svg class="symbol${extra ? ' ' + extra : ''}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 };
 // 地标和路段统一用两字短名，完整说明仍由阵位详情提供。

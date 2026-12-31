@@ -19,8 +19,13 @@ const neighbors = (a, b) =>
   [a.left, a.right].some((i) => [b.left, b.right].some((j) => i === j || near[i].includes(j)));
 const front = (xs) => xs.reduce((a, b) => (a.d >= b.d ? a : b));
 const heroOf = (xs) => xs.find((m) => m.k === '将') || xs[0];
-const sweepBack = (army, leader, length) =>
-  army.filter((m) => alive(m) && m.d <= leader.d + 0.2 && m.d >= leader.d - length).sort(ahead);
+function sweepBack(army, leader, length, p) {
+  // 在击退前记住来路的里程，画面与判定共用同一段弯道。
+  const start = leader.d,
+    end = start - length;
+  p.sweep = { start, end: Math.max(0, end) };
+  return army.filter((m) => alive(m) && m.d <= start + 0.2 && m.d >= end).sort(ahead);
+}
 function freeze(g, t, m) {
   const duration = g.duration(m, 2.5 * (1 + (t.chillBonus || 0)));
   m.freeze = Math.max(m.freeze || 0, duration);
@@ -67,10 +72,12 @@ function supportTargets(g, t, enemies) {
 // 引爆只消耗施法前已有的东风、炬火和流血。先按原位置合并重叠爆区，再伤害、击退、点新火。
 function detonate(g, t, targets) {
   const blasts = new Map();
+  const centers = [];
   for (const m of targets) {
     const flame = m.flame;
     const residual = 0.6 * ((flame ? flame.left * flame.dps : 0) + m.burn * m.burnDps);
     if (!residual) continue;
+    centers.push({ x: m.x, y: m.y });
     delete m.flame;
     delete m.burnOwner;
     m.burn = m.burnDps = 0;
@@ -78,6 +85,7 @@ function detonate(g, t, targets) {
     for (const other of around(g, m, 1.2)) blasts.set(other, Math.max(blasts.get(other) || 0, residual));
   }
   for (const [m, damage] of blasts) g.damageMob(m, damage, null, true, 1, false, t.k);
+  return centers;
 }
 
 function arc(t, first, targets, cos) {
@@ -242,6 +250,7 @@ function breakFormation({ g, t, list, p, hit }) {
     p.targets.push(...more.slice(0, Math.max(0, Math.ceil(army.length / 2) - list.length)));
   }
   feat(g.s, t, p.targets.length);
+  p.shattered = p.targets.find((m) => m.shield > 0);
   for (const m of p.targets) {
     g.shatter(m, t);
     m.armorBreak = Math.max(5 + (t.breachBonus || 0), m.armorBreak);
@@ -552,10 +561,9 @@ const moves = {
     p.collisions = [...splashed];
   },
   吴广({ g, t, list, p, hit }) {
-    p.targets = sweepBack(g.s.mobs, front(list), 3.5);
-    p.points = p.targets.map((m) => ({ x: m.x, y: m.y }));
+    p.targets = sweepBack(g.s.mobs, front(list), 3.5, p);
     const power = 1 + 0.2 * Math.max(0, t.camp - 1);
-    if (t.awake) detonate(g, t, p.targets);
+    if (t.awake) p.blasts = detonate(g, t, p.targets);
     for (const m of p.targets) {
       if (!alive(m)) continue;
       hit(m, 2.2);
@@ -592,8 +600,7 @@ const moves = {
         g.s.hexes[i] = null;
         g.pendingRefresh = true;
       }
-    p.targets = sweepBack(g.s.mobs, front(list), 5);
-    p.points = p.targets.map((m) => ({ x: m.x, y: m.y }));
+    p.targets = sweepBack(g.s.mobs, front(list), 5, p);
     p.wave = t.awake ? 2 : 1;
     for (let wave = 0; wave < p.wave; wave++)
       for (const m of p.targets) {
@@ -620,6 +627,7 @@ const moves = {
   },
   马超({ g, t, list, p, hit }) {
     const center = crowd(g, list, 1.6);
+    p.center = { x: center.x, y: center.y };
     p.targets = around(g, center, 1.6);
     p.from = p.targets.map((m) => ({ x: m.x, y: m.y }));
     const follow = [];

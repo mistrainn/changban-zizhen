@@ -10,6 +10,7 @@ button.has-unlock:before,.hall-tabs .pending-find:before{content:"";position:abs
 }
 #sheet.hall-sheet{
   --shade:#194f45;--faint:#e1d8b9;--ink-border:#9b794849;--type:#203f36;--lit:#8e3524;
+  --mountains:url("assets/art/hall-banner.webp");
   display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden;
   width:min(680px,100%);height:min(760px,100%);padding:0;line-height:1.5;
   color:var(--type);font-size:clamp(14px,1.2vw,16px);
@@ -22,13 +23,15 @@ button.has-unlock:before,.hall-tabs .pending-find:before{content:"";position:abs
 #sheet.hall-sheet small{display:block;font:500 .84em/1.5 var(--body);color:#796648;letter-spacing:0}
 #sheet.hall-sheet :where(p){margin:0}
 #sheet .hall-head{display:flex;align-items:center;justify-content:space-between;gap:1.1em;padding:.88em 1.25em .87em 1.65em;
-  color:#f8d794;background:#0d3a34 url("assets/shanhe.svg") center 48%/cover;border-bottom:3px double #e6c78a}
+  color:#f8d794;background:#0d3a34 var(--mountains) center 47%/cover;border-bottom:3px double #e6c78a}
 #sheet .hall-head h2{display:flex;align-items:center;gap:.52em;margin:0;color:#ffedc8;line-height:1;font-size:2.05em;letter-spacing:.09em}
 .hall-head h2:before{content:"山河";writing-mode:vertical-rl;line-height:1;letter-spacing:.07em;padding:.14em .12em .1em;
   color:#ffedd0;transform:rotate(-5deg);font-size:.42em;border:1px solid #d89969;border-radius:.17em;background:#9f3824;box-shadow:0 0 0 2px #85291e}
 .hall-head .wallet,.pay-report strong,.payline,.purchase span,.choose,.writ-slot span,.atlas-total,.duo,.insignia,.mini-head{display:flex;align-items:center;justify-content:center;gap:.36em}
 .hall-head .wallet{margin-left:auto;padding:.3em .61em;min-height:2.7em;border-radius:.54em;background:#0927215e;border:1px solid #e4bd7766}
 .hall-head .wallet svg:last-child{width:.77em}
+.symbol.medal{width:1.66em;height:1.66em;object-fit:contain;filter:brightness(1.17) contrast(1.16) drop-shadow(0 1px 1px #321c1180)}
+.wallet .medal{width:1.95em;height:1.95em}
 .ledger,.in-flight{display:flex;align-items:center;justify-content:space-between;color:#73532c;margin:1.05em 0 .55em}
 .ledger{padding:.84em 0;border-block:1px solid var(--ink-border);justify-content:space-around}
 .ledger span{display:grid;gap:.23em;text-align:center;font-size:.93em}
@@ -65,25 +68,24 @@ button.has-unlock:before,.hall-tabs .pending-find:before{content:"";position:abs
 #sheet .banner,.destiny,.mastery,.pay-report{background:linear-gradient(125deg,#134338,#215346 52%,#103e36);
   color:#fff6d7;border-radius:.71em;border:1px solid #c0a266;box-shadow:inset 0 0 0 3px #15372d66,inset 0 0 0 4px #ecd09e40,0 2px 4px #67481c1c}
 #sheet .banner{margin-top:1.04em;padding:1.44em 1.35em;display:flex;width:100%;align-items:center;gap:1.32em;
-  text-align:left;white-space:normal;background:#194b3d url("assets/shanhe.svg") center 74%/cover}
+  text-align:left;white-space:normal;background:#194b3d var(--mountains) center 72%/cover}
 #sheet .banner h3{font-size:1.85em}
 #sheet .banner small,#sheet .rank-body small{display:inline;color:#ffdd9a;margin-left:.4em;font-size:.54em;vertical-align:middle}
 #sheet .banner strong{display:block;font-size:.91em;font-weight:600;margin:.46em auto .28em;color:#ffdf9c}
 #sheet .banner p{line-height:1.55;font-size:.91em;color:#e5eddf}
 .banner>span:nth-child(2){flex:1}
 .banner>svg{width:1.12em}
-.crest-tile{--base:#9f3324;--deep:#591e16;position:relative;display:grid;place-items:center;flex:none;align-self:center;
-  width:4em;height:4.46em;color:#ffdf9c;isolation:isolate;font-family:var(--brush);filter:drop-shadow(0 2px 1px #4e351c33)}
-.crest-tile.shu{--base:#286955;--deep:#103d38}
-.crest-tile.wei{--base:#345879;--deep:#192b48}
-.crest-tile.wu{--base:#a64b23;--deep:#732712}
-.crest-tile.wuhou{--base:#725277;--deep:#312841}
-.crest-tile:before,.crest-tile:after{content:"";position:absolute;z-index:-1;inset:0;
-  clip-path:polygon(50% 0,96% 13%,94% 70%,76% 87%,50% 100%,24% 87%,6% 70%,4% 13%);
-  background:linear-gradient(164deg,#b47f35,#ffedac 45%,#af7528 73%,#ffdf92)}
-.crest-tile:after{inset:.17em;background:radial-gradient(ellipse at 50% 18%,var(--base) 20%,var(--deep))}
-.crest-tile b{display:grid;place-items:center;font-size:2.13em;line-height:1.15;
-  width:1.48em;height:1.48em;border:1px solid #ffdf945c;border-radius:50%;text-shadow:0 1px #3f1c10;rotate:-5deg}
+.crest-tile{--glow:#b53a27;position:relative;display:grid;place-items:center;flex:none;align-self:center;
+  width:4.1em;height:4.1em;color:#ffe4a5;isolation:isolate;font-family:var(--brush);
+  background:url("assets/art/ui-crest.webp") center/contain no-repeat;filter:drop-shadow(0 2px 1px #4e351c55)}
+.crest-tile.shu{--glow:#21946d}
+.crest-tile.wei{--glow:#417fc0}
+.crest-tile.wu{--glow:#c76d24}
+.crest-tile.wuhou{--glow:#a759b3}
+.crest-tile:before{content:"";position:absolute;z-index:-1;inset:18%;
+  clip-path:polygon(28% 0,72% 0,100% 28%,100% 72%,72% 100%,28% 100%,0 72%,0 28%);
+  background:radial-gradient(ellipse at 50% 39%,var(--glow),transparent 82%),#102d2c66}
+.crest-tile b{font:normal 2.12em/1 var(--brush);text-shadow:0 1px 2px #301909}
 .banner .crest-tile{font-size:1.28em}
 .path-list,.rank-list,.vow-list{display:grid;gap:.61em}
 .path-list{margin:.95em auto}
@@ -96,8 +98,10 @@ button.has-unlock:before,.hall-tabs .pending-find:before{content:"";position:abs
 .path-link strong,.vow-list strong{display:block;font-weight:600;font-size:1.09em}
 .path-link>b{color:#245d4f;font-weight:600}
 .path-link>svg,.atlas-summary>svg{width:1em;color:#796040}
-.atlas-summary{display:grid;grid-template-columns:1fr auto auto;gap:.6em 1em;align-items:center;color:#654521;
-  background:linear-gradient(115deg,#f3deb1,#ffefca);padding:.89em 1.2em}
+.atlas-summary{display:grid;grid-template-columns:1fr auto auto;gap:.6em 1em;align-items:center;
+  color:#fff0ca;padding:.89em 1.2em;border-color:#c0a266}
+.atlas-summary,.mastery{background:#163d35 var(--mountains) center 32%/cover}
+.atlas-summary>svg,.atlas-total b{color:#ffda8e}
 .atlas-total{justify-content:flex-start;font:normal 1.33em/1.3 var(--brush)}
 .atlas-total b{font:600 .66em/1.36 var(--body)}
 .atlas-total svg{width:1.05em}
@@ -122,7 +126,7 @@ button.has-unlock:before,.hall-tabs .pending-find:before{content:"";position:abs
   background:linear-gradient(#f8dda6,#f0ca81);color:#562b13;padding:.42em .8em}
 #sheet .purchase.poor{background:#f4ecda;border-color:#cbb68e;color:#735a35}
 #sheet .purchase.poor small{color:#904025;font-size:.88em}
-.purchase .symbol{width:1.14em;height:1.14em}
+.purchase .medal{width:1.48em;height:1.48em}
 #sheet .choose{color:var(--shade);background:#fffcf1;border-color:#578776;flex-direction:row;gap:.4em}
 #sheet .choose[aria-pressed=true]{background:var(--shade);color:#fbefcd}
 .choose svg{width:1.13em;height:1.13em}
@@ -168,8 +172,9 @@ button.has-unlock:before,.hall-tabs .pending-find:before{content:"";position:abs
 .mastery{display:grid;grid-template-columns:1fr auto auto auto;gap:.81em 1.85em;align-items:center;
   padding:1.13em 1.45em;margin-bottom:1em}
 #sheet .mastery small{margin-top:.32em;color:#e6daba}
-.mastery .ink-bar,.destiny .ink-bar{background:#192d27a8}
-.mastery .ink-bar i,.destiny .ink-bar i{background:#ecd08c}
+.destiny .ink-bar{background:#192d27a8}
+.atlas-summary .ink-bar,.mastery .ink-bar{background:#f1d99535}
+.atlas-summary .ink-bar i,.mastery .ink-bar i,.destiny .ink-bar i{background:#ecd08c}
 .mastery>span:not(.ink-bar){display:grid;gap:.22em;text-align:center;color:#f0e3cc;font-size:.86em}
 .mastery span b{font:bold 1.55em/1.2 Georgia;color:#ffdf93}
 .mastery button{font:bold 1.25em/1 Georgia;color:#ffda99;width:1.7em;height:1.7em;border:1px solid #f0d09b80;border-radius:50%}
@@ -207,7 +212,7 @@ button.has-unlock:before,.hall-tabs .pending-find:before{content:"";position:abs
 #sheet .pay-report{padding:.85em 1.05em;line-height:1.5}
 .pay-report>div{display:flex;align-items:center;justify-content:space-between}
 .pay-report strong{font:600 1.38em/1.4 var(--body);color:#ffdd8e}
-.pay-report strong svg{width:1.1em}
+.pay-report strong .medal{width:1.52em;height:1.52em}
 #sheet .pay-report p{font-size:.9em;margin:.28em 0 0;color:#faf3d6}
 .credits{display:grid;grid-template-columns:repeat(2,1fr);gap:.45em;padding:.7em 1.25em;background:#c6ac6c19;color:#645331;
   border-radius:.38em;margin:.73em auto .35em;font-size:.92em}
