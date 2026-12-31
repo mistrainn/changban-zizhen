@@ -31,7 +31,8 @@ function makeProfile(spec = 'base', C = current) {
   };
   // 模拟已经结算过的收藏，只用正式购买与装备接口建立对应的军功余额。
   if (all || stage === 'book' || mid) {
-    const names = mid ? ['李白', '白起', '赵云', '张飞', '岳飞', '岳云', '杜甫', '李靖'] : C.names;
+    // 中期样本在两个版本都保留八将、四组羁绊和两次觉醒，便于同进度比较。
+    const names = mid ? ['李白', '白起', '赵云', '张飞', '岳飞', '岳云', '杜甫', '韩信'] : C.names;
     p.history = Array.from({ length: mid ? 10 : 80 }, (_, i) => 0xffffffff - i);
     for (const n of names) p.book.heroes[n] = { first: 1, games: mid ? 6 : 65, kills: mid ? 100 : 450 };
     for (const b of C.bonds) if (names.includes(b.a) && names.includes(b.b)) p.book.bonds[b.name] = 2;

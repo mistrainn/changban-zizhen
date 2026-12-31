@@ -92,7 +92,7 @@ test('杀神每次命中检查新的斩杀线，杀意收益受上限约束，�
   strike([c]);
   assert.equal(a.hp, 0);
   assert.equal(b.hp, 0);
-  assert.ok(c.hp > 0);
+  assert.ok(c.hp > c.max * 0.12 && c.hp < 1.3e5);
   c.hp = 100000;
   const before = s.war.白起.damage;
   cast([c]);
@@ -510,7 +510,7 @@ test('张辽按射程内人数加速，优先拦截疾兵，全路突袭前四�
     assert.ok(boss.bossCd < cd);
   }
 });
-test('天公雷法链式递增，未觉醒至多七个不同目标，觉醒后可单挑十二弹并打断一次天罚', () => {
+test('天公雷法链式递增，未觉醒至多七个不同目标，觉醒后单体最多五弹并打断一次天罚', () => {
   for (const awake of [false, true]) {
     const { g, s, t, mob, cast, last } = field('张角', awake);
     const m = mob(3, '将', 1e7);
@@ -526,8 +526,10 @@ test('天公雷法链式递增，未觉醒至多七个不同目标，觉醒后�
     const n = awake ? 5 : 7;
     assert.equal(last().targets.length, n);
     assert.equal(s.war.张角.feat, 1);
-    assert.ok(m.max - m.hp > m.max * 0.1);
-    assert.ok(last().targets.filter((x) => x === m).length <= 5);
+    const strikes = last().targets.filter((x) => x === m).length;
+    assert.equal(strikes, awake ? 5 : 1);
+    const chain = Array.from({ length: strikes }, (_, i) => (1 + 0.15 * i) * 0.8 ** i);
+    close(m.max - m.hp, m.max * 0.1 + t.damage * 2.1 * chain.reduce((a, b) => a + b));
     if (!awake) {
       close(others[5].max - others[5].hp, t.damage * 2.1 * 1.9);
       assert.equal(others[6].hp, others[6].max);
@@ -535,14 +537,14 @@ test('天公雷法链式递增，未觉醒至多七个不同目标，觉醒后�
     if (awake) {
       const weak = mob(2.7, '卒', 1);
       cast([weak, m]);
-      assert.ok(last().targets.length >= 5 && last().targets.length <= 12);
+      assert.equal(last().targets.length, 6);
       assert.equal(weak.hp, 0);
-      assert.ok(last().targets.filter((x) => x === m).length <= 5);
+      assert.equal(last().targets.filter((x) => x === m).length, 5);
     }
   }
 });
-test('李靖短暂禁疗，溃乱并行封锁军医、疾驰和嬴政护卫，五秒后解除', () => {
-  const { g, t, mob, cast, strike } = field('李靖');
+test('吴起短暂禁疗，溃乱并行封锁军医、疾驰和嬴政护卫，五秒后解除', () => {
+  const { g, t, mob, cast, strike } = field('吴起');
   const weak = mob(3, '盾', 1e5, 70),
     healer = mob(2, '医'),
     horse = mob(4, '疾'),
@@ -591,13 +593,23 @@ test('卫公兵法至少扩散到一半敌军，溃乱敌人阵亡只鼓舞周�
   close(get('枪').clock.rapid, 0);
 });
 test('关羽只为实际击破返桃，四连斩只返三次冷却，武圣斩将有额外奖励并立即刷新', () => {
-  const { t, s, mob, cast, last } = field('关羽');
+  const { g, t, s, mob, cast, last } = field('关羽');
+  s.field = '八卦阵'; // 隔离官渡第十次击破的额外补给。
   const initial = s.food;
-  mob();
+  const marked = mob(),
+    late = mob();
   cast();
   assert.equal(s.food, initial);
   close(t.clock.skill, t.skillCd);
-  let earned = 0;
+  assert.equal(marked.bounty, 3);
+  g.damageMob(marked, marked.hp, null, true);
+  assert.equal(s.food - initial, C.foes.卒.drop + 1);
+  close(t.clock.skill, t.skillCd - 1.2);
+  repeat(180, () => g.march(STEP));
+  g.damageMob(late, late.hp, null, true);
+  assert.equal(s.food - initial, 2 * C.foes.卒.drop + 1);
+  assert.equal(s.war.关羽.feat, 1);
+  let earned = 1;
   for (let i = 0; i < 4; i++) {
     const before = s.food;
     mob(2, '卒', 1);
@@ -665,7 +677,7 @@ test('杜甫普攻减速减疗，解冻全场、催招与诗韵生效范围独�
     assert.equal(t.clock.verse, undefined);
   }
 });
-test('张良双目标牵制与标记，号令催招 1.5 秒。留侯全军额外齐射，不消耗原普攻进度', () => {
+test('张良双目标牵制与标记，号令缩短剩余冷却两成。留侯全军额外齐射，不消耗原普攻进度', () => {
   for (const awake of [false, true]) {
     const { g, place, get, mob, cast, strike } = field('张良', awake);
     place('岳飞', 14);

@@ -13,8 +13,11 @@ import {
   has,
   interior,
 } from './field.js';
+import { names } from './units.js';
 
 const HUB_STAR = 3;
+const CAMP_FACTOR = 1.28;
+const campMultiplier = (size, ink) => CAMP_FACTOR ** (size - 1) * (ink ? 1.08 : 1);
 const terrain = {
   high: { mark: '高', title: '高台', desc: '在这里的兵将射程增加 0.65 格。武将有一字落在这里即可。' },
   focus: {
@@ -67,7 +70,7 @@ const battlefields = {
     effect: '击溃最靠前的 7 名普通敌人，另对场上每位敌将造成 18% 最大生命的伤害。',
   },
 };
-const bonds = [
+const legacyBonds = [
   ['蜀汉双雄', '赵云', '张飞', '两人攻速提高 25%', (t) => (t.cd /= 1.25)],
   ['岳家父子', '岳飞', '岳云', '两人对敌将增伤 50%', (t) => (t.vsBoss *= 1.5)],
   ['诗剑双绝', '李白', '白起', '两人攻击无视护甲', (t) => (t.piercing = true)],
@@ -98,7 +101,17 @@ const bonds = [
     '两人墨龙与号令时长提高 30%，射程增加 0.4 格',
     (t) => {
       t.range += 0.4;
-      t.inkBonus = true;
+      t.inkDurationBonus = true;
+    },
+  ],
+  [
+    '铁马诗魂',
+    '陆游',
+    '杜甫',
+    '陆游的铁马冰河伤害提高 30%，极寒与杜甫的寒霜时长提高 25%',
+    (t) => {
+      t.skillPower = 1.3;
+      t.chillBonus = 0.25;
     },
   ],
   [
@@ -108,11 +121,13 @@ const bonds = [
     '两人同营额外获得一层连营，攻击范围提高 20%',
     (t) => {
       t.range *= 1.2;
-      t.damage *= 1.28;
       t.camp += 1;
+      t.mult *= CAMP_FACTOR;
+      t.damage *= CAMP_FACTOR;
     },
   ],
 ].map(([name, a, b, desc, apply]) => ({ name, a, b, desc, apply }));
+const bonds = legacyBonds.filter(({ a, b }) => names.includes(a) && names.includes(b));
 const awakenings = {
   赵云: ['常胜将军', '沿全路往返贯穿七枪。龙胆保留至本将离阵。', 'path'],
   岳云: ['双锤镇岳', '同时破甲 5 秒，震碎的护甲值也计入震爆伤害。', 'shatter'],
@@ -120,11 +135,11 @@ const awakenings = {
   张飞: ['万人敌', '断桥聚拢半径扩大 50%，定身结束后 3 秒内敌人无法加速或疾驰。', 'bridge'],
   张辽: ['古之召虎', '突袭增至 6 人。技能后 3 秒保持满层攻速。', 'vanguard'],
   张良: ['留侯', '号令覆盖全场。所有能攻击且有目标的受令兵将立即齐射一次，不消耗普攻进度。', 'guide'],
-  张角: ['苍天已死', '天雷增至 12 弹，允许折返。即使只有一个目标也可落满十二道。', 'storm'],
+  张角: ['苍天已死', '天雷增至 12 弹，允许折返。单个目标最多承受 5 弹，重复命中伤害逐次衰减。', 'storm'],
   李白: ['谪仙', '醉剑中的穿甲剑气覆盖全图。醉剑每击破 3 敌延长 0.5 秒，最多延长 2 秒。', 'poet'],
   白起: [
     '杀神',
-    '每 10 层杀意攻击 +7.5%，上限 +150%。每次命中斩杀余血不超过 25% 的普通敌人和 12% 的敌将。',
+    '每 10 层杀意攻击 +7.5%，上限 +150%。普攻命中后，斩杀余血不超过 25% 的普通敌人和 12% 的敌将。',
     'execute',
   ],
   李广: ['飞将军', '普攻忽略一半护甲。贯日箭增强穿甲，命中首敌后折向来路，沿路再贯穿一次。', 'sun'],
@@ -139,10 +154,10 @@ const awakenings = {
   项羽: ['西楚霸王', '对路线后半程的敌人狂怒增伤 40%。掀飞忽略一半韧性。', 'overlord'],
   吴广: [
     '王侯将相',
-    '炬火化为真火，冲过时引爆目标身上的灼烧、流血与东风，造成剩余总伤的 60% 范围爆破。',
+    '炬火化为真火，冲过时引爆目标身上的灼烧、流血与东风，造成剩余总伤的 60% 范围爆破。重叠爆破只取最高伤害，不消耗官渡火攻。',
     'torch',
   ],
-  陆羽: ['陆羽烹泉', '全图连营享清茗。每成功驱散一格干扰，立刻推进该格武将 40% 技能冷却。', 'tea'],
+  陆羽: ['陆羽烹泉', '清茗和驱散覆盖全场友军。每成功驱散一格干扰，该格武将的剩余技能冷却缩短 40%。', 'tea'],
   陆游: ['北定中原', '化作双道冲击波贯穿前段。场上每位诗系名将或连营成员使技能伤害提高 18%。', 'ice'],
   马良: ['神笔生辉', '同时赋能两位友军，并绘出存在 5 秒的水墨浅滩，过路减速 40%、易伤 20%。', 'inkDragon'],
   马超: ['锦马神威', '冲锋必破甲 4 秒，对受控敌军追击无视护甲，命中敌将打断加速并附加胆寒。', 'charge'],
@@ -334,12 +349,14 @@ function components(towers, byCell, slots, state, terms) {
           byCell[i].some((u) => u.hero && !u.disabled && !u.isolated && u.k !== t.k)
       )
     );
-    const mult = 1.28 ** (team.length - 1) * (ink ? 1.08 : 1);
+    const mult = campMultiplier(team.length, ink);
+    const campId = groups.length + 1;
     groups.push(team);
     longest = Math.max(longest, team.length);
     for (const v of team) {
       v.camp = team.length;
-      v.inkBonus = ink;
+      v.campId = campId;
+      v.inkwellBonus = ink;
       v.mult = mult;
       v.damage *= mult;
     }
@@ -392,6 +409,7 @@ function evaluate(towers, byCell, slots, path, state = {}, terms = {}) {
     t.bonds = [];
     t.hubs = [];
     t.camp = 1;
+    t.campId = 0;
     t.mult = 1;
     t.vsBoss = field === '虎牢关' ? 1.15 : 1;
     t.ground = [...new Set([ground[t.left], ground[t.right]].filter(Boolean))];
@@ -411,19 +429,19 @@ function evaluate(towers, byCell, slots, path, state = {}, terms = {}) {
   const camps = components(towers, byCell, slots, state, terms);
   for (const bond of bonds) {
     if (!live.has(bond.a) || !live.has(bond.b)) continue;
-    const half = towers.filter((t) => !t.disabled && !t.isolated && (t.k === bond.a || t.k === bond.b));
-    buffs.push({ bond, from: half.find((t) => t.k === bond.a), to: half.find((t) => t.k === bond.b) });
-    for (const t of half) {
-      t.bonds.push(bond);
-      bond.apply(t);
+    const groups = bond.name === '霸王武圣' ? camps.groups : [towers];
+    for (const group of groups) {
+      const half = group.filter((t) => !t.disabled && !t.isolated && (t.k === bond.a || t.k === bond.b));
+      const from = half.find((t) => t.k === bond.a);
+      const to = half.find((t) => t.k === bond.b);
+      if (!from || !to) continue;
+      buffs.push({ bond, from, to });
+      for (const t of half) {
+        t.bonds.push(bond);
+        bond.apply(t);
+      }
     }
   }
-  // 铁马诗魂作为羽陆岛的专属联动保留效果，但不重复占用 15 组公开羁绊名额。
-  if (live.has('陆游') && live.has('杜甫'))
-    for (const t of towers.filter((v) => !v.disabled && ['陆游', '杜甫'].includes(v.k))) {
-      t.skillPower = 1.3;
-      t.chillBonus = 0.25;
-    }
   for (const t of towers) {
     if (!t.disabled && !t.def.support) {
       if (terms.couplet && t.camp > 1) {
@@ -458,12 +476,10 @@ function attackRate(t) {
       ? 1 + 0.05 * (c.dragon || 0)
       : t.k === '张辽'
         ? 1 + (c.rapidMax ? 1 : Math.min(1, 0.12 * (c.crowd || 0)))
-        : c.tea
-          ? 1.3
-          : c.drunk
-            ? 2
-            : 1;
-  return personal * (c.rapid ? 1 / 0.65 : 1);
+        : c.drunk
+          ? 2
+          : 1;
+  return personal * (c.tea ? 1.3 : 1) * (c.rapid ? 1 / 0.65 : 1);
 }
 // 显示比较的是同星、无加成的数值。条件伤害与无视护甲单列，不混进普攻。
 function bonuses(t) {
@@ -500,7 +516,7 @@ const hexDefs = {
   blaze: { name: '火笼', seconds: 6, desc: '暂停出战与连营' },
   howl: { name: '震慑', seconds: 7, desc: '暂时压星，合星仍按原星级' },
   riot: { name: '失联', seconds: 6, desc: '连营倍率与羁绊暂失，仍可攻击' },
-  sima: { name: '霜封', seconds: 4.5, desc: '暂停出战，春雨或定军可提前解除' },
+  sima: { name: '霜封', seconds: 4.5, desc: '暂停出战，清茗、春雨或定军可提前解除' },
 };
 function effectiveLevel(u, hex) {
   return hex?.skill === 'howl' ? Math.max(1, u.lv - (u.lv >= 6 ? 2 : 1)) : u.lv;
@@ -561,12 +577,7 @@ function useTactic(game) {
   } else if (s.field === '八卦阵') {
     thaw(s);
     for (const m of targets) {
-      if (m.k === '将' && m.prep && !m.alert) {
-        m.prep = 0;
-        m.cells = [];
-        m.bossCd = game.bossDelay(game.bossDef(m)) * 0.5;
-        m.alert = 4;
-      }
+      if (m.k === '将' && m.prep && !m.alert) game.interruptBoss(m);
       m.rage = 0;
       m.stun = Math.max(game.duration(m, 3.5), m.stun);
     }
@@ -604,6 +615,7 @@ function useTactic(game) {
 
 export {
   HUB_STAR,
+  campMultiplier,
   terrain,
   landforms,
   battlefields,
@@ -625,5 +637,6 @@ export {
   disrupt,
   useTactic,
   bonds,
+  legacyBonds,
   awakening,
 };

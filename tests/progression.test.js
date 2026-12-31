@@ -140,6 +140,16 @@ test('全部名将、觉醒、羁绊及敌将都能通过战斗点亮，重复�
       s.slots.fill(null);
       row(g, pair.a, 21);
       row(g, pair.b, 31);
+      if (pair.name === '霸王武圣') {
+        assert.ok(!g.buffs.some(({ bond }) => bond === pair));
+        // 再添一个项字，从上面与关羽共用羽，旁边一队项羽仍是独立的。
+        row(g, '项', 12);
+        const { from, to } = g.buffs.find(({ bond }) => bond === pair);
+        assert.equal(from.right, to.right);
+        assert.equal(from.camp, 3);
+        assert.equal(from.mult, 1.28 ** 2);
+        assert.equal(g.towers.find((t) => t.left === 31).mult, 1);
+      }
       g.tick();
     }
     s.slots.fill(null);
@@ -167,7 +177,8 @@ test('全部名将、觉醒、羁绊及敌将都能通过战斗点亮，重复�
   const seals = Object.values(p.book.heroes).reduce((n, a) => n + C.rank(a), 0);
   assert.equal(C.mastery(p).points, seals + C.names.length * 2 + C.bonds.length);
   assert.equal(p.book.heroes.杜牧.games, 2);
-  assert.equal(p.book.awake.李靖, 1);
+  assert.equal(p.book.awake.吴起, 1);
+  assert.equal(p.book.awake.李靖, undefined);
   for (const hero of Object.values(p.book.heroes)) hero.kills = 1500;
   const q = C.mastery(p);
   assert.equal(q.points, C.markTotal);
@@ -669,6 +680,20 @@ test('旧档原位续局，新档可恢复军府和出征规则，拒绝越界�
   const next = new Game(92, () => {}, null, p);
   const original = JSON.parse(encode(p, next.s));
   assert.deepEqual(unpack(original), { state: next.s, profile: p });
+  // 已退场的字仍能留在战局、手牌及历史记录里，新的点将位需要腾出来。
+  const legacy = clone(original);
+  legacy.profile.plan.picks = legacy.state.run.picks = ['靖'];
+  legacy.profile.seen = legacy.state.run.seen = ['李', '靖', '信'];
+  const log = legacy.state.run.log;
+  log.heroes = { 李靖: 0, 李信: 0 };
+  log.awake.李靖 = 1;
+  log.bonds.行军破袭 = 1;
+  legacy.state.slots[FIELD] = { ...token('靖', ++legacy.state.id), writ: '靖' };
+  const restored = unpack(legacy);
+  assert.deepEqual(restored.state, legacy.state);
+  assert.deepEqual(restored.profile.plan.picks, []);
+  assert.ok(!C.glyphs.includes('靖') && !C.writs.includes('靖'));
+  assert.ok(!C.volumes.bonds.includes('行军破袭'));
   for (const edit of [
     (d) => (d.profile.rulers.han = 6),
     (d) => (d.profile.fields.官渡 = -1),

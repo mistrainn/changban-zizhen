@@ -761,6 +761,13 @@ class Scene {
         old.special = old.special || special;
       } else if (!old && this.fx.length < 38)
         this.add('damage', pt, 0.5, { id: m.id, amount: damage, special });
+    } else if (ev === 'bossInterrupt') {
+      const pt = xy(p.boss);
+      this.bursts(pt, 12, purple, 'shard');
+      this.add('skillTag', { x: pt.x, y: pt.y < P * 1.25 ? pt.y + 132 : pt.y - 40 }, 0.95, {
+        text: '破盾打断',
+        color: green,
+      });
     } else if (ev === 'shieldBreak') {
       this.bursts(xy(p.m), 12, moon, 'shard');
     } else if (ev === 'kill') {
@@ -822,6 +829,26 @@ class Scene {
         continue;
       }
       const alpha = Math.min(1, z.ttl * 0.8);
+      if (z.style === 'inkShoal') {
+        const shoal = getArt('road-shoal');
+        c.save();
+        c.globalAlpha = alpha;
+        c.save();
+        c.beginPath();
+        c.arc(x, y, r, 0, tau);
+        c.clip();
+        if (shoal) {
+          c.globalAlpha = alpha * 0.36;
+          c.drawImage(shoal, x - r, y - r, r * 2, r * 2);
+        }
+        c.restore();
+        circle(c, x, y, r, '#1e5f7429', '#1e5f74c0', 3);
+        const ripple = this.reduced ? 0.78 : 0.78 + Math.sin(this.t * 3) * 0.08;
+        circle(c, x, y, r * ripple, null, '#e5f5edb0', 2);
+        ink.nameplate(c, clamp(x, 36, W - 36), clamp(y + r * 0.86, 16, H - 17), '墨滩', blue);
+        c.restore();
+        continue;
+      }
       c.save();
       c.translate(x, y);
       c.globalAlpha = alpha * 0.85;

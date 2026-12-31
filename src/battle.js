@@ -1,7 +1,7 @@
 /* 命中、击破、持续伤害和战斗时钟。所有战果只在这里结算一次，不依赖画面帧率。 */
 import { point, dist2, pathAt, stepRandom, LIFE } from './field.js';
 import { tally, feat } from './war.js';
-import { foes, bosses, eliteTraits, attackSlowCount } from './units.js';
+import { foes, bosses, eliteTraits, isControlled } from './units.js';
 import { attackRate, furyBonus, landformAt, landforms } from './camps.js';
 import { cast as castHeroSkill, heroStrike } from './generals.js';
 import { noteKill } from './progress.js';
@@ -56,7 +56,7 @@ class Battle {
       else delete m.burnOwner;
     }
   }
-  ignite(m, left, dps, trueFire, t = null) {
+  ignite(m, left, dps, trueFire, t = null, owner = t?.k || '杜牧') {
     if (!alive(m) || left <= 1e-8) return false;
     const prev = m.flame;
     // 只接续原火剩余的时间。同一团火在两个目标之间传播不会重置五秒寿命。
@@ -72,6 +72,7 @@ class Battle {
       tick: prev?.tick ?? 1,
       dps: stronger ? dps : prev.dps,
       trueFire: stronger ? trueFire : prev.trueFire,
+      owner: stronger ? owner : prev.owner || '杜牧',
     };
     return !prev;
   }
@@ -84,12 +85,23 @@ class Battle {
     if (!f) return;
     const friends = this.s.mobs.filter((v) => v !== m && alive(v) && inside(m, v, death ? 2 : 1.2));
     const passed = [];
-    for (const v of friends) if (!v.flame && this.ignite(v, f.left, f.dps, f.trueFire)) passed.push(v);
-    if (passed.length) tally(this.s, '杜牧').feat += passed.length;
+    for (const v of friends) {
+      if (v.flame) continue;
+      if (this.ignite(v, f.left, f.dps, f.trueFire, null, f.owner)) passed.push(v);
+    }
+    if (passed.length && (!f.owner || f.owner === '杜牧')) tally(this.s, '杜牧').feat += passed.length;
     if (death || passed.length) this.emit('spread', { m, death, targets: passed });
     if (death)
       for (const v of friends)
-        this.damageMob(v, f.dps * (f.trueFire ? 2 : 1), null, f.trueFire, this.firePower(v), false, '杜牧');
+        this.damageMob(
+          v,
+          f.dps * (f.trueFire ? 2 : 1),
+          null,
+          f.trueFire,
+          this.firePower(v),
+          false,
+          f.owner || '杜牧'
+        );
   }
   flames(m, dt) {
     const f = m.flame;
@@ -97,7 +109,7 @@ class Battle {
     const step = Math.min(dt, f.left);
     f.left = Math.max(0, f.left - step);
     f.tick -= step;
-    this.damageMob(m, f.dps * step, null, f.trueFire, this.firePower(m), false, '杜牧');
+    this.damageMob(m, f.dps * step, null, f.trueFire, this.firePower(m), false, f.owner || '杜牧');
     if (!alive(m)) return;
     if (f.left < 1e-8) delete m.flame;
     else if (f.tick < 1e-8) {
@@ -131,10 +143,8 @@ class Battle {
     if (t) {
       if (this.terms.hold && m.d >= this.guardStart) amount *= 1.45;
       if (isBoss) amount *= t.vsBoss;
-      if (t.hunter && (m.stun || attackSlowCount(m) || m.snare || m.exposed || m.dread || m.chill))
-        amount *= 1.55;
-      if (t.controlBonus && (m.stun || attackSlowCount(m) || m.snare || m.exposed || m.dread || m.chill))
-        amount *= t.controlBonus;
+      if (t.hunter && isControlled(m)) amount *= 1.55;
+      if (t.controlBonus && isControlled(m)) amount *= t.controlBonus;
       if (t.piercing) pierce = true;
       if (t.k === '白起') amount *= 1 + furyBonus(t);
       if (t.k === '项羽') {
@@ -150,10 +160,7 @@ class Battle {
     if (isBoss && m.prep > 0 && bosses[m.boss]?.skill === 'howl' && m.skillShield > 0 && raw > 0) {
       m.skillShield = Math.max(0, m.skillShield - raw * bonus);
       if (!m.skillShield) {
-        m.prep = 0;
-        m.cells = [];
-        m.bossCd = this.bossDelay(bosses[m.boss]) * 0.5;
-        m.alert = 4;
+        this.interruptBoss(m);
         this.emit('bossInterrupt', { boss: m, source: t?.k || owner });
       }
     }
@@ -233,7 +240,15 @@ class Battle {
       for (const a of this.towers)
         if (!a.disabled && !a.def.support && inside(m, a, 2.6)) a.clock.rapid = Math.max(a.clock.rapid, 2);
     const elite = m.elite && !isBoss ? eliteTraits[m.k] : null;
-    const gain = foes[m.k].drop + (elite?.drop ?? 0) + (s.field === '官渡' && s.kills % 10 === 0 ? 2 : 0);
+    let gain = foes[m.k].drop + (elite?.drop ?? 0) + (s.field === '官渡' && s.kills % 10 === 0 ? 2 : 0);
+    if (m.bounty && m.bountyOwner) {
+      gain++;
+      tally(s, '关羽').feat++;
+      const ownerTower = this.towers.find((a) => a.k === '关羽' && a.key === m.bountyOwner);
+      if (ownerTower) ownerTower.clock.skill = Math.max(0, ownerTower.clock.skill - 1.2);
+      m.bounty = 0;
+      delete m.bountyOwner;
+    }
     s.food += gain;
     const eliteCut = Math.min(s.tactic, elite?.cut ?? 0);
     s.tactic -= eliteCut;
@@ -248,12 +263,6 @@ class Battle {
       if (this.terms.cut) s.tactic = Math.max(0, s.tactic - this.terms.cut);
     }
     noteKill(s, m, key);
-    if (m.bounty && m.bountyOwner) {
-      const ownerTower = this.towers.find((a) => a.key === m.bountyOwner);
-      s.food += 1;
-      if (ownerTower) ownerTower.clock.skill = Math.max(0, ownerTower.clock.skill - 1.2);
-      m.bounty = 0;
-    }
     this.emit('kill', { m, gain, recover, cut: !!(crit || execute), eliteCut, source: key });
     // 先记本次击破，再逐个结算殉爆。被多团火覆盖的目标只死亡一次。
     if (m.flame) {
@@ -320,12 +329,7 @@ class Battle {
     if (t.disabled || !t.hero) return;
     if (t.k === '韩信') {
       if (!this.mineSpace(t)) return;
-    } else if (
-      !list.length &&
-      !(t.k === '杜甫' && this.s.hexes.some(Boolean)) &&
-      !(t.k === '陆羽' && this.s.hexes.some(Boolean))
-    )
-      return;
+    } else if (!list.length && !((t.k === '杜甫' || t.k === '陆羽') && this.s.hexes.some(Boolean))) return;
     castHeroSkill(this, t, list);
   }
   addZone(z) {
@@ -480,13 +484,7 @@ class Battle {
               if (scope.length) break;
             }
         }
-        if (
-          scope.length ||
-          t.k === '韩信' ||
-          (t.k === '杜甫' && s.hexes.some(Boolean)) ||
-          (t.k === '陆羽' && s.hexes.some(Boolean))
-        )
-          this.castSkill(t, scope);
+        this.castSkill(t, scope);
       }
       if (!c.wait) this.attack(t, cast ? this.targets(t) : list);
     }

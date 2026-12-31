@@ -1,6 +1,6 @@
 /* 字镇山河 · 国君、虎符与战法提示。所有距离都沿路线计，不按直线距离判断危机。 */
 import { has, dist2 } from './field.js';
-import { foes, bosses, attackSlowCount } from './units.js';
+import { foes, bosses, attackSlowSources } from './units.js';
 import { atRisk, landforms, landformAt } from './camps.js';
 
 const weiSupply = { batches: 10, price: 20, step: 4 };
@@ -169,10 +169,17 @@ function controlEffects(s, m) {
   const trap = s.zones.some((z) => z.style === 'ambush' && dist2(m, z) <= z.r * z.r) ? 0.6 : 0;
   const mine = m.exposed ? 0.65 : 0;
   const chill = m.chill ? 0.2 : 0;
-  const hits = attackSlowCount(m) + Number(!!m.dread);
-  const strongest = Math.max(rope, trap, mine, chill, hits ? 0.45 : 0);
+  const freeze = m.freeze ? 0.5 : 0;
+  const dread = m.dread ? 0.45 : 0;
+  let strongest = Math.max(rope, trap, mine, freeze, chill, dread);
+  let total = rope + trap + mine + freeze + chill + dread;
+  for (const { timer, strength } of attackSlowSources) {
+    if (!m[timer]) continue;
+    strongest = Math.max(strongest, strength);
+    total += strength;
+  }
   if (!strongest) return unimpeded;
-  const rest = rope + trap + mine + chill + 0.45 * hits - strongest;
+  const rest = total - strongest;
   // 连续冲击按相同比例缩短击退，避免额外减速让每次击退超过敌人刚走过的距离。
   const repeatPush = 1 / (1 + secondarySlow * rest);
   const slow = rest > 0 ? 1 - (1 - strongest) * repeatPush : strongest;

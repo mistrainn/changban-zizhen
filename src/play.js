@@ -153,6 +153,7 @@ function hideHint() {
 function lightTip(key, message, anchor = '') {
   if (hintSeen.has(key) || practice || lesson === 'board') return;
   hintSeen.add(key);
+  clearTimeout(hintTimer);
   const bubble = $('hintBubble');
   bubble.textContent = message;
   bubble.hidden = false;
@@ -245,8 +246,7 @@ function notify(ev, p) {
     if (game.towers.filter((t) => t.hero).length >= 2)
       lightTip('details', '长按字牌可看绝技与羁绊', '#bench');
   }
-  if (ev === 'boss' && (p.mob?.elite || game.s.wave >= 3))
-    lightTip('elite', '强敌压境，留战法集火', '#alarm');
+  if (ev === 'elite' || (ev === 'boss' && game.s.wave >= 3)) lightTip(ev, '强敌压境，留战法集火', '#alarm');
   if (ev === 'waveClear') {
     musicScene();
     finishBoardIfDone();
@@ -302,7 +302,6 @@ function notify(ev, p) {
     notice(`击退${bosses[p.m.boss].name}${fled} · 桃子 +${p.gain}${p.recover ? ' · 体力 +1' : ''}`);
   }
   if (ev === 'kill' && p.m.elite) {
-    lightTip('elite', '强敌压境，留战法集火', '#alarm');
     const seconds = Math.round(p.eliteCut * 10) / 10;
     const cut = seconds > 0 ? ` · 战法 −${seconds}秒` : '';
     notice(`击破校尉 · 桃子 +${p.gain}${cut}`, 1800);

@@ -1,6 +1,6 @@
 /* 一份存档含一个本地档案和一场战斗。单次写入让战报与军功一起落盘。 */
 import { loadSave } from './rules.js';
-import { validProfile } from './progress.js';
+import { activePicks, validProfile } from './progress.js';
 
 const archiveKey = 'shanhe.save.1';
 function unpack(data, local = false) {
@@ -9,7 +9,13 @@ function unpack(data, local = false) {
   if (!state || (!local && state.phase === 'ended')) return null;
   if (data.profile !== undefined && (!validProfile(data.profile) || !state.run)) return null;
   if (local && !data.profile) return null;
-  const result = { state, profile: data.profile || null };
+  let profile = data.profile || null;
+  if (profile) {
+    const picks = activePicks(profile.plan.picks);
+    if (picks.length !== profile.plan.picks.length)
+      profile = { ...profile, plan: { ...profile.plan, picks } };
+  }
+  const result = { state, profile };
   // 只恢复本机的教学进度。跨设备读档不应将人锁在导入者的教学步骤中。
   if (local && typeof data.lesson === 'string') result.lesson = data.lesson;
   return result;

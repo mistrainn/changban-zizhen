@@ -86,9 +86,9 @@ function spec(game, profile, t, selectedCell) {
     const def = rules.hexDefs[h.skill];
     notes.push(def.name + ' · ' + def.desc + '，剩 ' + h.left.toFixed(1) + ' 秒');
   }
-  if (t.camp > 1) sources.push(['camp', t.camp + ' 将连营 ×' + t.mult.toFixed(2)]);
+  if (t.camp > 1) sources.push(['camp', t.camp + ' 层连营 ×' + t.mult.toFixed(2)]);
   if (t.advice) sources.push(['aid', t.advice + ' 星谋士']);
-  if (t.inkBonus) sources.push(['land', '墨池 +8%']);
+  if (t.inkwellBonus) sources.push(['land', '墨池 +8%']);
   for (const g of t.ground)
     if (g !== 'inkwell' && (!t.def.support || g === 'high')) sources.push(['land', rules.terrain[g].title]);
   for (const bond of t.bonds) {
@@ -150,20 +150,32 @@ function statusNotes(s, m) {
   add(m.rage, '狂暴 · 免疫控制减速');
   add(m.stun, '眩晕');
   add(m.snare, '绊马索');
-  for (const [name, timer] of Object.entries(rules.attackSlows)) {
-    add(m[timer], name === '骑' ? '骑兵拦截' : name + '牵制');
+  for (const { name, timer, strength } of rules.attackSlowSources) {
+    const action = name === '骑' ? '骑兵拦截' : name + '牵制';
+    add(m[timer], action + ' · 减速 ' + Math.round(strength * 100) + '%');
   }
   add(m.exposed, '伏兵 · 易伤 30%');
   add(m.dread, '胆寒 · 敌将技能冷却暂停');
   add(m.chaos, '溃乱 · 护甲归零，易伤 40%，禁疗并封锁号令');
   if (m.wounds) add(m.wound, '箭创 ' + m.wounds + ' 层 · 受伤 +' + 6 * m.wounds + '%');
-  add(m.flame?.left, (m.flame?.trueFire ? '真火' : '东风') + ' · 向邻敌传火，阵亡时引爆');
+  if (m.flame) {
+    const source = m.flame.owner === '吴广' ? '炬火' : '东风';
+    add(m.flame.left, source + (m.flame.trueFire ? '真火' : '') + ' · 向邻敌传火，阵亡时引爆');
+  }
   add(m.blocked, '断桥 · 禁止加速与疾驰');
   if (!m.chaos) {
     add(m.armorBreak, '破甲');
     add(m.noHeal, '禁疗');
   }
-  add(m.chill, '寒霜 · 减疗 35%');
+  add(m.chill, m.freeze ? '寒霜 · 减速 20%' : '寒霜 · 减速 20%，减疗 35%');
+  add(m.freeze, '极寒 · 减速 50%，减疗 65%');
+  add(m.bounty, '斩将悬赏 · 击破多得 1 桃，关羽冷却减少 1.2 秒');
+  if (m.prep && m.skillShield) add(m.prep, '魔威护盾 ' + shorten(m.skillShield) + ' · 集火打断');
+  for (const zone of s.zones)
+    if (zone.style === 'inkShoal' && rules.dist2(m, zone) <= zone.r ** 2) {
+      add(zone.ttl, '水墨浅滩 · 减速 40%，易伤 20%');
+      break;
+    }
   add(m.mark, '标记 · 兵将直接伤害 +15%');
   return tags.length
     ? `<div class="spec">${tags.map((n) => '<p class="bonus">' + n + '</p>').join('')}</div>`
@@ -348,8 +360,9 @@ function rosterInfo(game) {
           threshold = game.hubThreshold(i);
         return `${u.k} ${lv} 星 · ${lv < threshold ? '还差 ' + (threshold - lv) + ' 星' : s.ground[i] === 'inkwell' ? '墨池觉醒' : '已觉醒'}`;
       });
+      const baseMult = rules.campMultiplier(team.length, team[0].inkwellBonus);
       const title = linked
-        ? `${team.length} 将连营 · 伤害 ×${team[0].mult.toFixed(2)}${team[0].inkBonus ? '（含墨池）' : ''}`
+        ? `${team.length} 将连营 · 伤害 ×${baseMult.toFixed(2)}${team[0].inkwellBonus ? '（含墨池）' : ''}`
         : '独立出战';
       return `<div class="unit-row"><h3>${title}</h3><div>${units}</div>${why.length ? '<small>' + why.join('　') + '</small>' : ''}</div>`;
     })
@@ -395,7 +408,7 @@ function guideContent(game) {
     <p class="copy"><b>成将</b>兵牌单独出战。将字须在战场横向从左到右或纵向从上到下紧邻成名，才能出战。同一字可以参与多个姓名。字阵完成后会直接按规则出战，不提前揭示姓名。「将」字环显示技能充能。</p>
     <p class="copy"><b>整批征兵</b>每次用桃子换五张，剩下的牌会被替换。价格逐批上涨，刘恒前 ${rules.weiSupply.batches} 批不涨价。钦点牌在对应牌池权重 ×${rules.weight}，命中显示「钦」印。击破主将后未入场的护卫撤退。破波时领取整笔军粮，击破和守城仍有额外补给。铲子随机出现，挖残营能额外开相邻两格。</p>
     <p class="copy"><b>留牌与影</b>最右的「留」格不会刷新。「影」能在原位复制同星的兵牌或将字。</p>
-    <p class="copy"><b>连营与羁绊</b>共享字相连的武将每多一位，整支连营伤害再乘 1.28。断开后按剩余连通情况重算。有渊源的武将同场会触发羁绊，出现红色绳结。点牌看连线，牌底金焰表示攻速强化，长按看实际加成。</p>
+    <p class="copy"><b>连营与羁绊</b>共享字相连的武将每多一位，整支连营伤害再乘 1.28。断开后按剩余连通情况重算。大多数羁绊同场即可触发，关羽和项羽要在同一支连营中才能触发霸王武圣。羁绊以红色绳结标出。点牌看连线，牌底金焰表示攻速强化，长按看实际加成。</p>
     <p class="copy"><b>觉醒</b>两字都达到 7 星，或一个 ${game.terms.hubStar} 星及以上的共享字同时连出不同武将时，技能冷却缩短 20% 并解锁专属能力。差 1 星时星标微亮，墨池少需 1 星，达标后整营伤害再提高 8%。</p>
     <p class="copy"><b>中后期</b>第 4 波起，已出战武将的相关字更易抽到。第 6 波起有机会直接抽到 2 星字牌。第 24 至 43 波，敌军逐渐抵抗控制和按生命上限计算的战法伤害。第 47 波起，控制抗性进一步提高。</p>
     <p class="copy"><b>战场</b>随机或在军府自选，整备时点战法查看详情，迎敌时点主按钮释放。危急时战法会亮起红金色提示。高台加射程，聚灵加速，山石无法开挖，藏宝格可取补给。</p>

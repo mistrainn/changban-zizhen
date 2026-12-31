@@ -1,8 +1,8 @@
 /* 单局战功及新存档字段。局内按兵种、武将姓名和战法归并，不改变军功与字谱规则。 */
-import { glyphs, basics, names as heroNames, attackSlowTimers } from './units.js';
+import { legacyGlyphs, basics, legacyNames, attackSlowTimers } from './units.js';
 import { FIELD, near, mapStats, pick, stepRandom, firstBattle, point } from './field.js';
 
-const sources = [...heroNames, ...basics, '战法'];
+const sources = [...legacyNames, ...basics, '战法'];
 const featLabels = {
   白起: '杀意峰值',
   项羽: '撞击命中',
@@ -136,7 +136,7 @@ function validCombat(s) {
         u.stele !== true ||
         i >= FIELD ||
         u.lv < 2 ||
-        !glyphs.includes(u.k) ||
+        !legacyGlyphs.includes(u.k) ||
         s.ground[i] ||
         !mapStats(s.path).gold.includes(i)
       )
@@ -168,6 +168,8 @@ function validCombat(s) {
       (m) =>
         m &&
         fields(m, mobNums) &&
+        (m.bountyOwner === undefined ||
+          (typeof m.bountyOwner === 'string' && /^\d+\.\d+$/.test(m.bountyOwner))) &&
         (m.returnLane === undefined || m.returnLane < s.path.length - 1) &&
         count(m.wounds ?? 0) &&
         (m.wounds ?? 0) <= 6 &&
@@ -176,6 +178,7 @@ function validCombat(s) {
           (obj(m.flame) &&
             ['left', 'tick', 'dps'].every((k) => number(m.flame[k])) &&
             typeof m.flame.trueFire === 'boolean' &&
+            (m.flame.owner === undefined || ['杜牧', '吴广'].includes(m.flame.owner)) &&
             m.flame.left <= 5 &&
             m.flame.tick <= 1 + 1e-8))
     )
@@ -185,7 +188,7 @@ function validCombat(s) {
 }
 function validZone(z, path) {
   if (!obj(z) || !['x', 'y', 'r', 'dps'].every((k) => number(z[k]))) return false;
-  if (z.owner !== undefined && !heroNames.includes(z.owner)) return false;
+  if (z.owner !== undefined && !legacyNames.includes(z.owner)) return false;
   if (z.style === 'mine') {
     if (z.owner !== '韩信' || !count(z.lane) || z.lane >= path.length || typeof z.awake !== 'boolean')
       return false;

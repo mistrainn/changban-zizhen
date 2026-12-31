@@ -28,6 +28,7 @@ import {
   frontline,
   glyphs,
   partners,
+  legacyGlyphs,
   foes,
   bosses,
   eliteTraits,
@@ -62,7 +63,7 @@ const kind = (k) =>
       ? 'shadow'
       : has(soldiers, k)
         ? 'soldier'
-        : has(partners, k)
+        : legacyGlyphs.includes(k)
           ? 'glyph'
           : '';
 // 前几批递增更明显，十批后回到较缓的长期斜率。五张里兵、字、工具的总体比例不随时间变。
@@ -96,6 +97,7 @@ const mobTimers = [
   'chaos',
   'inspire',
   'freeze',
+  'bounty',
   'alert',
 ];
 
@@ -221,7 +223,7 @@ function formation(slots, path, state = {}) {
     const a = slots[i];
     if (!a) continue;
     if (has(soldiers, a.k)) add(i, i);
-    else if (has(partners, a.k))
+    else if (legacyGlyphs.includes(a.k))
       for (const j of forward(i)) {
         if (slots[j] && has(heroes, a.k + slots[j].k)) add(i, j);
       }
@@ -376,10 +378,6 @@ function validate(s) {
         'mark',
         'fireLeft',
         'fireRate',
-        'freeze',
-        'bounty',
-        'alert',
-        'skillShield',
       ]) &&
       m.tenacity <= 1 &&
       (m.elite === undefined || typeof m.elite === 'boolean') &&
@@ -594,6 +592,7 @@ class Game extends Battle {
         if (t.hero && !t.disabled) {
           for (const i of [t.left, t.right]) {
             const u = s.slots[i];
+            if (!has(partners, u.k)) continue;
             if (t.hubs.includes(i) && u.lv < this.hubThreshold(i)) choices.push(u.k, u.k, u.k);
             else for (const name of partners[u.k]) if (name !== t.k) choices.push(name.replace(u.k, ''));
           }
@@ -966,6 +965,7 @@ class Game extends Battle {
       fireLeft: 0,
       fireRate: 0,
       weaken: 0,
+      noHeal: 0,
       mark: 0,
       freeze: 0,
       bounty: 0,
@@ -981,13 +981,21 @@ class Game extends Battle {
     };
     s.mobs.push(m);
     if (boss) this.emit('boss', { mob: m });
+    else if (trait) this.emit('elite', { mob: m });
     return m;
   }
   windUp(boss, def) {
     boss.prep = def.wind;
     boss.cells = targetCells(this, def.skill);
-    if (def.skill === 'howl') boss.skillShield = boss.max * 0.08;
+    boss.skillShield = boss.max * (def.windShield || 0);
     this.emit('warning', { boss, name: def.tag, cells: boss.cells });
+  }
+  interruptBoss(boss) {
+    boss.prep = 0;
+    boss.skillShield = 0;
+    boss.cells = [];
+    boss.bossCd = this.bossDelay(this.bossDef(boss)) * 0.5;
+    boss.alert = 4;
   }
   triggerBossSkill(boss, dt) {
     const s = this.s,
@@ -1028,6 +1036,7 @@ class Game extends Battle {
         boss.speed *= 1.12;
       }
     }
+    boss.skillShield = 0;
     boss.cells = [];
     this.emit('bossSkill', p);
   }
@@ -1079,7 +1088,10 @@ class Game extends Battle {
                 !other.chaos &&
                 inside(m, other, 2)
               )
-                other.hp = Math.min(other.max, other.hp + other.max * 0.08 * (other.chill ? 0.65 : 1));
+                other.hp = Math.min(
+                  other.max,
+                  other.hp + other.max * 0.08 * (other.freeze ? 0.35 : other.chill ? 0.65 : 1)
+                );
             this.emit('heal', { m });
           } else {
             m.pulse = 2.2;
@@ -1099,7 +1111,8 @@ class Game extends Battle {
         }
       if (!m.snare) m.ropeSlow = 0;
       if (!m.stun && !m.prep) m.d += dt * marchSpeed(s, m);
-      for (const k of mobTimers) if (m[k]) m[k] = Math.max(0, m[k] - dt);
+      for (const k of mobTimers) if (m[k]) m[k] = m[k] <= dt + 1e-9 ? 0 : m[k] - dt;
+      if (m.bountyOwner && !m.bounty) delete m.bountyOwner;
       if (!m.stun && m.returnLane !== undefined) {
         m.d = m.returnLane;
         delete m.returnLane;

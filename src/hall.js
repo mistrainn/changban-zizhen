@@ -11,7 +11,6 @@ const fieldDef = (p, id, lv) => rules.tacticFor(id, lv, hasEdict(p));
 const sections = Object.keys(rules.volumes);
 const int = (n) => String(Math.floor(n)).padStart(2, '0');
 const time = (n) => int(n / 60) + ':' + int(n % 60);
-const count = (obj) => Object.keys(obj).length;
 const rate = (q) => +(100 * q.rate).toFixed(2) + '%';
 const multi = (q) => +(100 * q.mult).toFixed(1) + '%';
 const bonus = (ids) => '×' + (rules.difficulty(ids) / 100).toFixed(2);
@@ -21,7 +20,7 @@ const bar = (value, total) =>
   `<span class="ink-bar"><i style="width:${Math.min(100, (value / total) * 100)}%"></i></span>`;
 const crest = (k) => `<span class="crest-tile ${k}"><b>${rules.rulers[k].crest}</b></span>`;
 const price = (n) => icon('medal') + ' ' + n;
-const bookCount = (p) => sections.reduce((n, k) => n + count(p.book[k]), 0);
+const bookCount = (p) => sections.reduce((n, k) => n + rules.collectedCount(p.book, k), 0);
 const bookTotal = sections.reduce((n, k) => n + rules.volumes[k].length, 0);
 const gridTitle = (name, v = '') => `<div class="subhead"><h3>${name}</h3><small>${v}</small></div>`;
 const findList = (items) => sections.flatMap((k) => items[k].map((s) => rules.titles[k] + ' · ' + s));
@@ -187,7 +186,7 @@ function atlas(p, section, s) {
     view = book[section];
   const extra = rules.inProgress(s) && !p.history.includes(s.seed) ? rules.firstFinds(p, s.run.log) : null;
   const open = (key) =>
-    `<button data-h="section" data-id="${key}" aria-pressed="${section === key}">${rules.titles[key]} <small>${count(book[key])}/${rules.volumes[key].length}</small></button>`;
+    `<button data-h="section" data-id="${key}" aria-pressed="${section === key}">${rules.titles[key]} <small>${rules.collectedCount(book, key)}/${rules.volumes[key].length}</small></button>`;
   const seen = rules.seenGlyphs(p, s);
   const known = (n) => !!book.heroes[n] || extra?.heroes.includes(n);
   const clues = {

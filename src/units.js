@@ -1,12 +1,24 @@
 /* 所有距离以格计，时间以秒计。冷却、控制抗性、技能和索敌规则分别定义。 */
 
 // 骑兵沿用旧档的 slow。每种普攻独立计时，重复上阵同名兵将只刷新自己的时长。
-export const attackSlows = { 骑: 'slow', 张辽: 'zhangLiaoSlow', 张良: 'zhangLiangSlow', 韩信: 'hanXinSlow' };
+export const attackSlowSources = [
+  ['骑', 'slow', 0.45],
+  ['张辽', 'zhangLiaoSlow', 0.45],
+  ['张良', 'zhangLiangSlow', 0.45],
+  ['韩信', 'hanXinSlow', 0.45],
+  ['吴广', 'wuGuangSlow', 0.2],
+  ['陆羽', 'luYuSlow', 0.25],
+  ['马良', 'maLiangSlow', 0.3],
+].map(([name, timer, strength]) => ({ name, timer, strength }));
+export const attackSlows = Object.fromEntries(attackSlowSources.map(({ name, timer }) => [name, timer]));
 export const attackSlowTimers = Object.values(attackSlows);
 export function attackSlowCount(m) {
   let count = 0;
   for (const key of attackSlowTimers) if (m[key] > 0) count++;
   return count;
+}
+export function isControlled(m) {
+  return !!(m.stun || m.snare || m.exposed || m.dread || m.chill || m.freeze || attackSlowCount(m));
 }
 
 const soldiers = {
@@ -148,7 +160,7 @@ const heroes = {
     'order',
     '#366880',
     '调度友军集中齐射',
-    '牵制两人，减速 45% 持续 1.3 秒，并标记 2 秒，友军命中增伤 15%。号令 2.6 格内兵将，攻击间隔缩短 35%，持续 4 秒，其他武将技能立即推进 1.5 秒。'
+    '牵制两人，减速 45% 持续 1.3 秒，并标记 2 秒，友军命中增伤 15%。号令 2.6 格内兵将，攻击间隔缩短 35%，持续 4 秒，其他武将的剩余技能冷却立即缩短 20%。'
   ),
   张角: hero(
     'arc',
@@ -184,7 +196,7 @@ const heroes = {
     'reap',
     '#993045',
     '越杀越强的守线主将',
-    '普攻对半血以下敌人增伤 40%。杀阵造成 3.5 倍伤害，斩杀余血不超过 25% 的普通敌人和 12% 的敌将。本将每击破一敌永久积一层杀意，每 10 层攻击 +6%，最高 +150%。'
+    '普攻对半血以下敌人增伤 40%。杀阵造成 3.5 倍伤害，斩杀余血不超过 35% 的普通敌人和 15% 的敌将。本将每击破一敌永久积一层杀意，每 10 层攻击 +6%，最高 +120%。'
   ),
   李广: hero(
     'arrow',
@@ -281,7 +293,7 @@ const heroes = {
     'crescent',
     '#14614a',
     '挥刀收桃，击破再斩',
-    '大弧横斩。过关斩将对周围造成 4.2 倍伤害，每斩一敌多得 1 桃。有击破就返还本次 40% 冷却，最多连续返还 3 次。'
+    '大弧横斩。过关斩将对周围造成 4.2 倍伤害，每斩一敌多得 1 桃，有击破就返还本次 40% 冷却，最多连续返还 3 次。幸存者被悬赏 3 秒，期间被击破时多得 1 桃，关羽技能冷却减少 1.2 秒。'
   ),
   项羽: hero(
     'smash',
@@ -317,7 +329,7 @@ const heroes = {
     'torch',
     '#b34a25',
     '灼烧引爆手',
-    '溅射 2 至 3 人并施加惊惶，减速 20%，受到持续与范围伤害提高 15%。炬火逆冲 3.5 格，点燃沿途敌人并击退；每个连营武将使火势提高 20%。'
+    '溅射 2 至 3 人并施加惊惶，减速 20%，受到兵将直接伤害提高 15%。炬火逆冲 3.5 格，点燃沿途敌人并击退；每个连营武将使火势提高 20%。'
   ),
   陆羽: hero(
     'arc',
@@ -329,7 +341,7 @@ const heroes = {
     'tea',
     '#3d7a67',
     '清除干扰的茶圣',
-    '泼茶烟减速 25%，令目标受普攻伤害提高 15%。茶经醒神清除连营及周围 2.6 格友军的火笼、失联、霜封和震慑，并赐清茗 4 秒，攻速提高 30%，普攻附带 50% 破甲。'
+    '泼茶烟减速 25%，令目标受兵将直接伤害提高 15%。茶经醒神清除连营及周围 2.6 格友军的火笼、失联、霜封和震慑，并赐清茗 4 秒，攻速提高 30%，普攻附带 50% 破甲。'
   ),
   陆游: hero(
     'arrow',
@@ -341,7 +353,7 @@ const heroes = {
     'ice',
     '#2f6d85',
     '远程冰控主 C',
-    '剑气贯穿两人，目标越靠近王城伤害越高，最高提高 45%。铁马冰河向最前敌军冲击 5 格，造成 3.2 倍伤害并施加极寒。'
+    '剑气贯穿两人，目标越靠近王城伤害越高，最高提高 45%。铁马冰河从最前敌军沿来路扫过 5 格，造成 3.2 倍伤害。普攻和技能命中均施加 2.5 秒极寒，减速 50%、减疗 65%。'
   ),
   马良: hero(
     'arrow',
@@ -370,7 +382,9 @@ const heroes = {
 };
 const basics = Object.keys(soldiers),
   frontline = basics.filter((k) => !soldiers[k].support),
-  names = Object.keys(heroes);
+  legacyNames = Object.keys(heroes),
+  names = legacyNames.filter((n) => n !== '李靖');
+const legacyGlyphs = [...new Set(legacyNames.join(''))];
 const glyphs = [...new Set(names.join(''))];
 const partners = Object.fromEntries(glyphs.map((k) => [k, names.filter((n) => n.includes(k))]));
 
@@ -494,7 +508,7 @@ const bosses = [
     hp: 1,
     speed: 0.96,
     armor: 20,
-    desc: '锁定两个出战格，封冻 4.5 秒，无法出战。杜甫春雨或八卦阵定军可提前解冻。',
+    desc: '锁定两个出战格，封冻 4.5 秒，无法出战。陆羽清茗、杜甫春雨或八卦阵定军可提前解冻。',
   },
   {
     name: '黄巢',
@@ -510,6 +524,7 @@ const bosses = [
   {
     name: '蚩尤',
     skill: 'howl',
+    windShield: 0.08,
     tag: '震慑',
     cd: 10,
     wind: 2.5,
@@ -531,4 +546,17 @@ const bosses = [
   },
 ];
 
-export { frontline, soldiers, heroes, basics, names, glyphs, partners, foes, bosses, eliteTraits };
+export {
+  frontline,
+  soldiers,
+  heroes,
+  basics,
+  names,
+  glyphs,
+  partners,
+  legacyNames,
+  legacyGlyphs,
+  foes,
+  bosses,
+  eliteTraits,
+};

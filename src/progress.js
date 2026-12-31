@@ -1,7 +1,7 @@
 /* 山河字谱、军功与备战。永久进度只在结算和军府操作时写入，战斗读一份开局快照。 */
 import { rulers } from './court.js';
-import { battlefields, bonds } from './camps.js';
-import { names, bosses, glyphs } from './units.js';
+import { battlefields, bonds, legacyBonds } from './camps.js';
+import { names, legacyNames, bosses, glyphs, legacyGlyphs } from './units.js';
 import { has } from './field.js';
 import { clearedWaves } from './waves.js';
 import { tally } from './war.js';
@@ -19,6 +19,16 @@ const firstMerit = { heroes: 8, bonds: 12, awake: 15, bosses: 6 };
 const ranks = [40, 150, 360, 750, 1350];
 const markTotal = names.length * (2 + ranks.length) + bonds.length;
 const writs = [...glyphs, '影', '谋', '索'];
+// 旧局仍能读出已出战的李靖和行军破袭。新局点将、字谱进度只统计当前可获得的条目。
+const archiveWrits = [...legacyGlyphs, '影', '谋', '索'];
+const archiveVolumes = {
+  ...volumes,
+  heroes: legacyNames,
+  awake: legacyNames,
+  bonds: legacyBonds.map((b) => b.name),
+};
+const activePicks = (picks) => picks.filter((k) => writs.includes(k));
+const collectedCount = (book, section) => volumes[section].filter((n) => has(book[section], n)).length;
 const trials = {
   haste: {
     name: '急鼓',
@@ -75,8 +85,8 @@ function critAt(points) {
 }
 function mastery(p) {
   const b = p.book;
-  const seals = Object.values(b.heroes).reduce((n, a) => n + rank(a), 0);
-  const collected = (k) => Object.keys(b[k]).length;
+  const seals = names.reduce((n, name) => n + rank(b.heroes[name]), 0);
+  const collected = (k) => collectedCount(b, k);
   return { ...critAt(seals + collected('heroes') + collected('bonds') + collected('awake')), seals };
 }
 const difficulty = (ids) => ids.reduce((n, k) => n + trials[k].bonus, 100);
@@ -169,7 +179,7 @@ function clue(name, seen) {
 function validProfile(p) {
   if (!obj(p) || p.version !== 1 || !obj(p.plan) || !obj(p.book) || !obj(p.records) || !obj(p.records.marks))
     return false;
-  if (p.seen !== undefined && !unique(p.seen, glyphs)) return false;
+  if (p.seen !== undefined && !unique(p.seen, legacyGlyphs)) return false;
   if (p.viewedUnlocks !== undefined && !unique(p.viewedUnlocks, unlockKeys)) return false;
   if (
     !count(p.merit) ||
@@ -210,19 +220,19 @@ function validProfile(p) {
     !lords.includes(a.ruler) ||
     !p.rulers[a.ruler] ||
     (a.field !== '' && (!fields.includes(a.field) || !p.fields[a.field])) ||
-    !unique(a.picks, writs, p.slots) ||
+    !unique(a.picks, archiveWrits, p.slots) ||
     !unique(a.trials, trialKeys) ||
     a.trials.some((id) => p.earned < trials[id].unlock)
   )
     return false;
   const first = (n) => range(n, 1, p.history.length);
-  for (const [section, keys] of entries(volumes)) {
+  for (const [section, allowed] of entries(archiveVolumes)) {
     const list = p.book[section];
     if (
       !obj(list) ||
       !entries(list).every(
         ([k, v]) =>
-          keys.includes(k) &&
+          allowed.includes(k) &&
           (section === 'heroes'
             ? obj(v) && first(v.first) && range(v.games, 1, p.history.length) && count(v.kills)
             : first(v))
@@ -230,7 +240,7 @@ function validProfile(p) {
     )
       return false;
   }
-  for (const b of bonds)
+  for (const b of legacyBonds)
     if (p.book.bonds[b.name] && (!p.book.heroes[b.a] || !p.book.heroes[b.b])) return false;
   return Object.keys(p.book.awake).every((n) => p.book.heroes[n]);
 }
@@ -263,12 +273,15 @@ function noteFormation(game) {
 function noteKill(s, m, name) {
   const log = s.run?.log;
   if (!log) return;
-  if (name && names.includes(name)) log.heroes[name] = (log.heroes[name] || 0) + 1;
+  if (name && legacyNames.includes(name)) log.heroes[name] = (log.heroes[name] || 0) + 1;
   if (m.k === '将') log.bosses[bosses[m.boss].name] = 1;
 }
 function firstFinds(p, log) {
   return Object.fromEntries(
-    Object.keys(volumes).map((k) => [k, Object.keys(log[k]).filter((n) => !has(p.book[k], n))])
+    Object.keys(volumes).map((k) => [
+      k,
+      Object.keys(log[k]).filter((n) => volumes[k].includes(n) && !has(p.book[k], n)),
+    ])
   );
 }
 const totalFinds = (finds) => Object.values(finds).reduce((n, a) => n + a.length, 0);
@@ -339,6 +352,10 @@ function hasMark(p, id) {
 
 export {
   volumes,
+  archiveVolumes,
+  archiveWrits,
+  activePicks,
+  collectedCount,
   titles,
   ranks,
   markTotal,

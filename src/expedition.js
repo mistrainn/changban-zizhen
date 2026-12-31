@@ -3,17 +3,18 @@ import {
   unique,
   level,
   markTotal,
-  writs,
+  archiveWrits,
+  activePicks,
   trialKeys,
-  volumes,
+  archiveVolumes,
   critAt,
   emptyLog,
   mastery,
   noteCards,
 } from './progress.js';
 import { has, stepRandom, LIFE, PACK, SHADOW, STASH, TOOL, interior, mapStats, near, pick } from './field.js';
-import { battlefields, HUB_STAR, bonds } from './camps.js';
-import { frontline, glyphs } from './units.js';
+import { battlefields, HUB_STAR, legacyBonds } from './camps.js';
+import { frontline, legacyGlyphs } from './units.js';
 import { startFood, talents } from './court.js';
 
 function planFor(p, field, pure = p.plan.pure) {
@@ -25,7 +26,7 @@ function planFor(p, field, pure = p.plan.pure) {
     fixed: !pure && !!a.field,
     rank: pure ? 1 : p.rulers[ruler],
     fieldLevel: pure ? 1 : p.fields[field] || 1,
-    picks: pure ? [] : [...a.picks],
+    picks: pure ? [] : activePicks(a.picks),
     trials: pure ? [] : [...a.trials],
     points: pure ? 0 : mastery(p).points,
   };
@@ -119,7 +120,7 @@ function validRun(s) {
     !level(r.rank) ||
     !level(r.fieldLevel) ||
     !unique(r.trials, trialKeys) ||
-    !unique(r.picks, writs, 2) ||
+    !unique(r.picks, archiveWrits, 2) ||
     !Number.isInteger(r.points) ||
     r.points < 0 ||
     r.points > markTotal ||
@@ -130,7 +131,7 @@ function validRun(s) {
     r.crits < 0
   )
     return false;
-  if (r.seen !== undefined && !unique(r.seen, glyphs)) return false;
+  if (r.seen !== undefined && !unique(r.seen, legacyGlyphs)) return false;
   if (
     r.hits !== undefined &&
     (!Number.isSafeInteger(r.hits) || r.hits < 0 || r.hits > s.draws * PACK || (!r.picks.length && r.hits))
@@ -157,7 +158,7 @@ function validRun(s) {
   const terms = termsFor(s);
   if (s.life > terms.life || (!terms.guard && s.court.used)) return false;
   let kills = 0;
-  for (const [k, allowed] of Object.entries(volumes)) {
+  for (const [k, allowed] of Object.entries(archiveVolumes)) {
     const log = r.log[k];
     if (!log || typeof log !== 'object' || Array.isArray(log)) return false;
     for (const [name, v] of Object.entries(log)) {
@@ -169,7 +170,7 @@ function validRun(s) {
     }
   }
   if (kills > s.kills || Object.keys(r.log.bosses).length > s.defeated) return false;
-  if (bonds.some((b) => r.log.bonds[b.name] && (!has(r.log.heroes, b.a) || !has(r.log.heroes, b.b))))
+  if (legacyBonds.some((b) => r.log.bonds[b.name] && (!has(r.log.heroes, b.a) || !has(r.log.heroes, b.b))))
     return false;
   return Object.keys(r.log.awake).every((n) => has(r.log.heroes, n));
 }
