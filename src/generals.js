@@ -43,6 +43,27 @@ function teaTargets(g, t) {
   }
   return g.towers.filter((a) => team.has(a) || inside(t, a, 2.6));
 }
+// 施法条件和实际受益者使用同一份名单。被封锁的兵将不接敌，但仍可接受驱散。
+function supportTargets(g, t, enemies) {
+  const tea = t.k === '陆羽';
+  const ink = t.k === '马良';
+  if (!enemies.length && !g.s.mobs.length && !(tea && g.s.hexes.some(Boolean))) return [];
+  const allies = tea
+    ? teaTargets(g, t)
+    : g.towers.filter(
+        (a) =>
+          !a.disabled &&
+          !a.def.support &&
+          (t.awake || inside(t, a, ink ? t.range : 2.6) || (ink && t.campId && a.campId === t.campId))
+      );
+  if (enemies.length) return allies;
+  if (tea && allies.some((a) => g.s.hexes[a.left] || g.s.hexes[a.right])) return allies;
+  if (t.awake || !g.s.mobs.length) return [];
+  const engaged = (a) => a !== t && !a.disabled && !a.def.support && g.targets(a).length > 0;
+  // 马良在后排借友军接敌时，墨龙优先给真正能出手的兵将。
+  if (ink) return allies.filter(engaged);
+  return allies.some(engaged) ? allies : [];
+}
 // 引爆只消耗施法前已有的东风、炬火和流血。先按原位置合并重叠爆区，再伤害、击退、点新火。
 function detonate(g, t, targets) {
   const blasts = new Map();
@@ -336,8 +357,7 @@ const moves = {
     if (t.awake) c.rapidMax = 3;
   },
   张良({ g, t, p }) {
-    const allies = g.towers.filter((a) => !a.disabled && !a.def.support && (t.awake || inside(t, a, 2.6)));
-    p.targets = allies;
+    const allies = p.targets;
     feat(g.s, t, allies.length);
     for (const a of allies) {
       a.clock.rapid = Math.max(a.clock.rapid, 4 * (t.inkDurationBonus ? 1.3 : 1));
@@ -549,15 +569,14 @@ const moves = {
     const s = g.s;
     const cleared = new Set();
     for (const ally of p.targets) {
-      ally.clock.tea = 4;
+      if (!ally.def.support) ally.clock.tea = 4;
+      if (!s.hexes[ally.left] && !s.hexes[ally.right]) continue;
+      // 按将减冷却，按格计战功。共用字的武将各享一次，双格受扰也只算一次。
+      if (t.awake && ally.hero && ally.key !== t.key) ally.clock.skill *= 0.6;
       for (const i of [ally.left, ally.right]) if (s.hexes[i]) cleared.add(i);
     }
     if (!cleared.size) return;
-    for (const i of cleared) {
-      s.hexes[i] = null;
-      if (!t.awake) continue;
-      for (const ally of g.byCell[i]) if (ally.hero) ally.clock.skill *= 0.6;
-    }
+    for (const i of cleared) s.hexes[i] = null;
     feat(s, t, cleared.size);
     g.pendingRefresh = true;
   },
@@ -585,20 +604,14 @@ const moves = {
       }
   },
   马良({ g, t, list, p }) {
-    const allies = g.towers.filter(
-      (a) =>
-        !a.disabled &&
-        !a.def.support &&
-        (t.awake || inside(t, a, t.range) || (t.campId && a.campId === t.campId))
-    );
-    p.targets = allies
+    p.targets = p.targets
       .sort((a, b) => b.damage - a.damage || a.left - b.left || a.right - b.right)
       .slice(0, t.awake ? 2 : 1);
     for (const target of p.targets) {
       target.clock.inkDragon = Math.max(target.clock.inkDragon || 0, 4 * (t.inkDurationBonus ? 1.3 : 1));
     }
     feat(g.s, t, p.targets.length);
-    if (t.awake) {
+    if (t.awake && list.length) {
       const path = g.s.path;
       const cell = path[Math.min(path.length - 1, Math.max(0, Math.round(front(list).d)))];
       p.zone = { style: 'inkShoal', ...point(cell), r: 1.4, dps: 0, ttl: 5, tick: 0, owner: t.k };
@@ -634,9 +647,7 @@ const moves = {
   },
 };
 
-function cast(g, t, list) {
-  const targets = t.k === '陆羽' ? teaTargets(g, t) : [];
-  if (t.k === '陆羽' && !list.length && !targets.some((a) => g.s.hexes[a.left] || g.s.hexes[a.right])) return;
+function cast(g, t, list, targets = []) {
   const c = t.clock,
     d = t.def,
     ordered = !!c.order;
@@ -658,4 +669,4 @@ function cast(g, t, list) {
   g.emit('skill', p);
 }
 
-export { heroStrike, cast };
+export { heroStrike, cast, supportTargets };

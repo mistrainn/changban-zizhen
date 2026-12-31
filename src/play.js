@@ -246,7 +246,8 @@ function notify(ev, p) {
     if (game.towers.filter((t) => t.hero).length >= 2)
       lightTip('details', '长按字牌可看绝技与羁绊', '#bench');
   }
-  if (ev === 'elite' || (ev === 'boss' && game.s.wave >= 3)) lightTip(ev, '强敌压境，留战法集火', '#alarm');
+  if (ev === 'elite') lightTip('elite', '强敌压境，留战法集火', '#alarm');
+  if (ev === 'boss' && game.s.wave >= 3) lightTip('boss', '点军情查看敌将招式', '#alarm');
   if (ev === 'waveClear') {
     musicScene();
     finishBoardIfDone();

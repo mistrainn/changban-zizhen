@@ -2,8 +2,8 @@
 import { point, dist2, pathAt, stepRandom, LIFE } from './field.js';
 import { tally, feat } from './war.js';
 import { foes, bosses, eliteTraits, isControlled } from './units.js';
-import { attackRate, furyBonus, landformAt, landforms } from './camps.js';
-import { cast as castHeroSkill, heroStrike } from './generals.js';
+import { attackRange, attackRate, furyBonus, landformAt, landforms } from './camps.js';
+import { cast as castHeroSkill, heroStrike, supportTargets } from './generals.js';
 import { noteKill } from './progress.js';
 import { veteran } from './waves.js';
 import { controlEffects } from './court.js';
@@ -138,7 +138,8 @@ class Battle {
     if (!alive(m)) return false;
     const isBoss = m.k === '将';
     const crit = !!(!execute && raw > 0 && (t || periodic) && this.rollCrit());
-    let amount = raw * bonus;
+    const baseDamage = raw * bonus;
+    let amount = baseDamage;
     if (crit) amount *= this.terms.crit.mult;
     if (t) {
       if (this.terms.hold && m.d >= this.guardStart) amount *= 1.45;
@@ -158,7 +159,8 @@ class Battle {
       if (m.mark) amount *= 1.15;
     }
     if (isBoss && m.prep > 0 && bosses[m.boss]?.skill === 'howl' && m.skillShield > 0 && raw > 0) {
-      m.skillShield = Math.max(0, m.skillShield - raw * bonus);
+      // 魔威盾是独立的打断进度，计入招式倍率，忽略会心、对敌将增伤、护甲与易伤。
+      m.skillShield = Math.max(0, m.skillShield - baseDamage);
       if (!m.skillShield) {
         this.interruptBoss(m);
         this.emit('bossInterrupt', { boss: m, source: t?.k || owner });
@@ -327,9 +329,15 @@ class Battle {
   }
   castSkill(t, list) {
     if (t.disabled || !t.hero) return;
+    if (t.k === '张良' || t.k === '陆羽' || t.k === '马良') {
+      const enemies = t.awake ? this.s.mobs.filter(alive) : list;
+      const allies = supportTargets(this, t, enemies);
+      if (allies.length) castHeroSkill(this, t, enemies, allies);
+      return;
+    }
     if (t.k === '韩信') {
       if (!this.mineSpace(t)) return;
-    } else if (!list.length && !((t.k === '杜甫' || t.k === '陆羽') && this.s.hexes.some(Boolean))) return;
+    } else if (!list.length && !(t.k === '杜甫' && this.s.hexes.some(Boolean))) return;
     castHeroSkill(this, t, list);
   }
   addZone(z) {
@@ -433,7 +441,7 @@ class Battle {
   targets(t) {
     const chase = t.k === '岳飞' && t.awake,
       poet = t.k === '李白' && t.awake && t.clock.drunk;
-    const range = t.range + (t.clock.inkDragon ? 0.5 : 0);
+    const range = attackRange(t);
     const list = this.s.mobs.filter((m) => alive(m) && (inside(t, m, range) || (chase && m.k === '将')));
     if (!list.length && poet) {
       const first = this.s.mobs.find(alive);
@@ -469,20 +477,11 @@ class Battle {
       const cast = t.hero && !c.skill;
       const list = this.targets(t);
       if (cast) {
-        const global =
-          t.k === '张辽' || t.k === '杜甫' || (t.awake && ['赵云', '李白', '张良'].includes(t.k));
+        const global = t.k === '张辽' || t.k === '杜甫' || (t.awake && ['赵云', '李白'].includes(t.k));
         let scope = global ? s.mobs.filter(alive) : list;
         if (t.k === '张飞' && !list.length) {
           const radius = (t.range + 0.35) * (t.awake ? 1.5 : 1);
           scope = s.mobs.filter((m) => alive(m) && inside(m, t, radius));
-        }
-        // 中军可以远离道路。只要号令范围里有友军接敌，就能调度齐射。
-        if (t.k === '张良' && !scope.length && !t.awake && s.mobs.length) {
-          for (const ally of this.towers)
-            if (ally !== t && !ally.disabled && !ally.def.support && inside(t, ally, 2.6)) {
-              scope = this.targets(ally);
-              if (scope.length) break;
-            }
         }
         this.castSkill(t, scope);
       }

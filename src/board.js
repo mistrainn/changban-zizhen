@@ -344,7 +344,8 @@ export function createBoardView(slots, emblems) {
   }
 
   function refresh(game, scene, selected) {
-    if (emblems.refresh(selected)) updateHint(game, selected);
+    const rangeChanged = scene?.refreshRange(game.byCell[selected]);
+    if (emblems.refresh(selected) || rangeChanged) updateHint(game, selected);
     for (const link of links) {
       const { node, t } = link,
         ready = t.clock.skill <= 0;

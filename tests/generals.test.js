@@ -709,8 +709,13 @@ test('张良双目标牵制与标记，号令缩短剩余冷却两成。留侯�
     );
   }
 });
-test('后排辅助不必等到自己射程内出现敌人。杜甫能催远将，张良可指挥身旁远射兵', () => {
-  for (const name of ['张良', '杜甫']) {
+test('后排辅助可在友军接敌时出招，号令、春雨、清茗、墨龙作用于远射友军', () => {
+  for (const [name, buff, reduction] of [
+    ['张良', 'rapid', 1],
+    ['杜甫', 'verse', 1.5],
+    ['陆羽', 'tea', 0],
+    ['马良', 'inkDragon', 0],
+  ]) {
     const { g, place, get, mob, unit } = field(name);
     place('李广', 14);
     g.rebuild();
@@ -722,10 +727,10 @@ test('后排辅助不必等到自己射程内出现敌人。杜甫能催远将�
     a.clock.skill = 0;
     b.clock.skill = 5;
     g.fight(STEP);
-    close(b.clock.skill, 5 - STEP - (name === '张良' ? 1 : 1.5));
+    close(b.clock.skill, 5 - STEP - reduction);
     assert.ok(a.clock.skill > 0);
-    if (name === '张良') assert.ok(b.clock.rapid > 3);
-    else assert.ok(b.clock.verse);
+    if (buff === 'verse') assert.ok(b.clock.verse);
+    else assert.ok(b.clock[buff] > 3);
   }
 });
 test('古碑在黄金格自带二星，开局连位与地形不挤占。险道和筑台下至少能向两面成将', () => {

@@ -26,7 +26,7 @@ function miniature(units, hero) {
 }
 function unitHead(t, units) {
   const d = t.def,
-    range = +t.range.toFixed(2) + '格';
+    range = +rules.attackRange(t).toFixed(2) + '格';
   const values = d.support
     ? [
         ['作用范围', range],
@@ -36,7 +36,9 @@ function unitHead(t, units) {
         ['攻击', Math.round(t.damage * (1 + rules.furyBonus(t)))],
         ['攻速', (rules.attackRate(t) / t.cd).toFixed(2) + '/秒'],
         ['射程', range],
-        t.hero ? ['技能冷却', +t.skillCd.toFixed(2) + '秒'] : ['攻击间隔', t.cd.toFixed(2) + '秒'],
+        t.hero
+          ? ['技能冷却', +t.skillCd.toFixed(2) + '秒']
+          : ['攻击间隔', (t.cd / rules.attackRate(t)).toFixed(2) + '秒'],
       ];
   return folio(miniature(units, t.hero ? t : null), d.title || t.k, d.role || d.tag, values);
 }
@@ -72,6 +74,8 @@ function spec(game, profile, t, selectedCell) {
   if (t.k === '韩信') notes.push('沿路已埋 ' + game.s.zones.filter((z) => z.style === 'mine').length + ' 阵');
   if (c.verse) notes.push('诗韵 · 下一招伤害 +25%');
   if (c.rapid) notes.push('全速出击 · 剩余 ' + c.rapid.toFixed(1) + ' 秒');
+  if (c.tea) notes.push('清茗 · 剩余 ' + c.tea.toFixed(1) + ' 秒');
+  if (c.inkDragon) notes.push('墨龙 · 剩余 ' + c.inkDragon.toFixed(1) + ' 秒');
   if (t.clock.order) notes.push('敕令在身 · 下一次出招免冷却');
   if (t.royal && !t.disabled) notes.push(game.ruler.name + ' · ' + t.royal + ' 生效中');
   const effects = [
@@ -120,7 +124,7 @@ function spec(game, profile, t, selectedCell) {
         ? (t.vertical ? '纵列' : '横排') + ' · 攻击间隔 ' + (t.cd / rules.attackRate(t)).toFixed(2) + ' 秒 · '
         : '') +
       '覆盖 ' +
-      t.coverage.length +
+      rules.attackCoverage(t, game.s.path).length +
       ' 格';
   return `<div class="spec unit-spec">${unitHead(t, units)}
     ${chips ? '<div class="source-tags">' + chips + '</div>' : ''}${boostList(t)}
@@ -410,7 +414,7 @@ function guideContent(game) {
     <p class="copy"><b>留牌与影</b>最右的「留」格不会刷新。「影」能在原位复制同星的兵牌或将字。</p>
     <p class="copy"><b>连营与羁绊</b>共享字相连的武将每多一位，整支连营伤害再乘 1.28。断开后按剩余连通情况重算。大多数羁绊同场即可触发，关羽和项羽要在同一支连营中才能触发霸王武圣。羁绊以红色绳结标出。点牌看连线，牌底金焰表示攻速强化，长按看实际加成。</p>
     <p class="copy"><b>觉醒</b>两字都达到 7 星，或一个 ${game.terms.hubStar} 星及以上的共享字同时连出不同武将时，技能冷却缩短 20% 并解锁专属能力。差 1 星时星标微亮，墨池少需 1 星，达标后整营伤害再提高 8%。</p>
-    <p class="copy"><b>中后期</b>第 4 波起，已出战武将的相关字更易抽到。第 6 波起有机会直接抽到 2 星字牌。第 24 至 43 波，敌军逐渐抵抗控制和按生命上限计算的战法伤害。第 47 波起，控制抗性进一步提高。</p>
+    <p class="copy"><b>中后期</b>第 3 波起，已出战武将的相关字更易抽到。第 6 波起有机会直接抽到 2 星字牌。第 24 至 43 波，敌军逐渐抵抗控制和按生命上限计算的战法伤害。第 47 波起，控制抗性进一步提高。</p>
     <p class="copy"><b>战场</b>随机或在军府自选，整备时点战法查看详情，迎敌时点主按钮释放。危急时战法会亮起红金色提示。高台加射程，聚灵加速，山石无法开挖，藏宝格可取补给。</p>
     <p class="copy"><b>路段</b>敌军涉水减速 30%，过隘口多受 25% 伤害，下急坡加速 25%。火油段使灼烧、流血与火攻伤害提高 20%。点路上的标记可看说明。</p>
     <p class="copy"><b>合力减速</b>绊马索、骑兵和武将的减速可以叠加。最强的一项全额生效，其余效果打折，同一招只刷新时间。地形另算。点敌人可看实际减速。</p>

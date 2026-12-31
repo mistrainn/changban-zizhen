@@ -3,6 +3,7 @@ import * as ink from './ink.js';
 import * as plaque from './plaque.js';
 import { getArt, onArtReady } from './art.js';
 import { COLS, ROWS, FIELD, point, pathAt, dist2, row } from './field.js';
+import { attackRange, attackCoverage } from './camps.js';
 import { boardArt, drawWeather, usesMapArt } from './landscape.js';
 import { drawEnemy, drawRemains, drawWarnings, facesLeft } from './pieces.js';
 
@@ -285,16 +286,24 @@ class Scene {
     if (this._mapFrame != null) this.board.ownerDocument.defaultView.cancelAnimationFrame(this._mapFrame);
     this._mapFrame = null;
   }
+  refreshRange(units) {
+    // 拖牌时显示的是落点预演，不能被原阵地的临时增益覆盖。
+    if (!units || units !== this.range) return false;
+    if (!units.some((t, i) => attackRange(t) !== this.drawnRanges[i])) return false;
+    this.preview(units);
+    return true;
+  }
   preview(input, plan = this.game) {
     this.range = input;
     const c = this.aim;
     c.clearRect(0, 0, W, H);
     const list = Array.isArray(input) ? input : input ? [input] : [];
-    for (const t of list) {
+    this.drawnRanges = list.map(attackRange);
+    for (const [i, t] of list.entries()) {
       const { x, y } = xy(t),
-        r = t.range * P;
+        r = this.drawnRanges[i] * P;
       c.save();
-      const ok = t.def.support || t.coverage.length > 0;
+      const ok = t.def.support || attackCoverage(t, this.game.s.path).length > 0;
       if (t.def.style === 'rope') {
         for (const rope of plan.ropes)
           if (rope.start === t.left || rope.end === t.left) {

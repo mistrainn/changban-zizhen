@@ -110,7 +110,7 @@ const legacyBonds = [
     '杜甫',
     '陆游的铁马冰河伤害提高 30%，极寒与杜甫的寒霜时长提高 25%',
     (t) => {
-      t.skillPower = 1.3;
+      if (t.k === '陆游') t.skillPower = 1.3;
       t.chillBonus = 0.25;
     },
   ],
@@ -157,9 +157,17 @@ const awakenings = {
     '炬火化为真火，冲过时引爆目标身上的灼烧、流血与东风，造成剩余总伤的 60% 范围爆破。重叠爆破只取最高伤害，不消耗官渡火攻。',
     'torch',
   ],
-  陆羽: ['陆羽烹泉', '清茗和驱散覆盖全场友军。每成功驱散一格干扰，该格武将的剩余技能冷却缩短 40%。', 'tea'],
+  陆羽: [
+    '陆羽烹泉',
+    '清茗和驱散覆盖全场。被驱散的其他武将剩余技能冷却缩短 40%，同次施法每将只生效一次。',
+    'tea',
+  ],
   陆游: ['北定中原', '化作双道冲击波贯穿前段。场上每位诗系名将或连营成员使技能伤害提高 18%。', 'ice'],
-  马良: ['神笔生辉', '同时赋能两位友军，并绘出存在 5 秒的水墨浅滩，过路减速 40%、易伤 20%。', 'inkDragon'],
+  马良: [
+    '神笔生辉',
+    '赋能全场攻击最高的两名兵将，在最前敌军脚下绘出 5 秒的水墨浅滩，过路减速 40%、易伤 20%。',
+    'inkDragon',
+  ],
   马超: ['锦马神威', '冲锋必破甲 4 秒，对受控敌军追击无视护甲，命中敌将打断加速并附加胆寒。', 'charge'],
 };
 const awakening = (t) => awakenings[t.k];
@@ -460,13 +468,23 @@ function evaluate(towers, byCell, slots, path, state = {}, terms = {}) {
         t.cd /= 1.15 + 0.04 * (t.advice - 1);
       }
     }
-    t.coverage = path.filter((i) => dist2(t, point(i)) <= t.range * t.range);
+    t.coverage = roadCoverage(path, t, t.range);
   }
   const ropes = tethers(towers, byCell, path, ground, slots);
   return { towers, byCell, ...camps, buffs, ropes };
 }
 function furyBonus(t) {
   return t.k === '白起' ? Math.min(20, Math.floor((t.clock?.fury || 0) / 10)) * (t.awake ? 0.075 : 0.06) : 0;
+}
+function roadCoverage(path, t, range) {
+  return path.filter((i) => dist2(t, point(i)) <= range * range);
+}
+function attackRange(t) {
+  return t.range + (t.clock?.inkDragon ? 0.5 : 0);
+}
+// 墨龙只扩大临时射程，韩信布阵等仍用常驻覆盖格。
+function attackCoverage(t, path) {
+  return t.clock?.inkDragon ? roadCoverage(path, t, attackRange(t)) : t.coverage;
 }
 function attackRate(t) {
   const c = t.clock;
@@ -500,13 +518,16 @@ function bonuses(t) {
       });
     if (t.piercing) items.push({ icon: 'sword', label: '无视护甲', value: '' });
     if (t.hunter) items.push({ icon: 'sword', label: '对受控敌军', value: '+55%' });
+    gain('sword', '对受控敌军', t.controlBonus);
+    gain('power', '技能伤害', t.skillPower);
     gain('flag', '对敌将', t.vsBoss);
   }
-  if (t.range > b.range)
+  const range = attackRange(t);
+  if (range > b.range)
     items.push({
       icon: 'sight',
       label: t.def.support ? '范围' : '射程',
-      value: '+' + +(t.range - b.range).toFixed(2) + ' 格',
+      value: '+' + +(range - b.range).toFixed(2) + ' 格',
     });
   return items;
 }
@@ -625,6 +646,8 @@ export {
   campNeighbors,
   hubThreshold,
   evaluate,
+  attackRange,
+  attackCoverage,
   attackRate,
   furyBonus,
   bonuses,
