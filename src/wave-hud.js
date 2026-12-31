@@ -166,7 +166,6 @@ class WaveHUD {
       $('leader').textContent,
       $('trait').textContent,
       $('geoHint').textContent,
-      signal,
       $('eta').textContent,
       $('order').textContent,
     ]
