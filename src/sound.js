@@ -65,7 +65,6 @@ const quietTime = {
   skill: 0.22,
   special: 0.32,
   kill: 0.19,
-  leak: 0.48,
   warning: 0.25,
   bossSkill: 0.16,
   urgent: 2,
@@ -250,14 +249,16 @@ class Effects {
     const t = this.ctx.currentTime;
     // 按真实时间限流。高倍速下也保留预警的独立发声窗口。
     if (t < this.hushUntil && ['attack', 'skill', 'kill', 'special', 'critical'].includes(action)) return;
-    if (t - (this.last[action] ?? -Infinity) < (quietTime[action] ?? 0.06)) return;
     const key = sampleName(action, p);
     if (!Object.hasOwn(levels, key)) return;
-    // 斩将同时破波、漏兵同时失守等情况只击一次。
+    const buffer = this.samples.get(key);
+    // 漏兵和失守共用一声锣，按同一段录音的时长去重。
+    const channel = key === 'lost' ? 'lost' : action;
+    const interval = key === 'lost' ? (buffer?.duration ?? 0.48) : (quietTime[action] ?? 0.06);
+    if (t - (this.last[channel] ?? -Infinity) < interval) return;
     if (action === 'waveClear' && t - this.last.victory < 0.8) return;
-    if (action === 'lost' && t - this.last.leak < 0.12) return;
     if (action === 'urgent' && t - this.last.warning < 0.45) return;
-    this.last[action] = t;
+    this.last[channel] = t;
     if (
       ['warning', 'formation', 'boss', 'lost', 'tactic', 'victory', 'guard', 'urgent', 'waveClear'].includes(
         action
@@ -266,7 +267,6 @@ class Effects {
       this.hushUntil = t + 0.32;
       this.music.duck();
     }
-    const buffer = this.samples.get(key);
     if (!buffer) return this.synthesize(action, p);
     const hit = this.ctx.createBufferSource();
     const amp = this.ctx.createGain();

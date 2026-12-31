@@ -238,8 +238,8 @@
 .piece.basic{ border-radius:18%; }
 
 /* 字 / 将：微竖长匾；待机内框淡 */
+:where(.slot,.lifted) .piece.word{inset:3% 8% 8%}
 .piece.word{
-  inset:3% 8% 8%;
   border-radius:9% 9% 6% 6% / 7% 7% 5% 5%;
 }
 .piece.word::before{ --tk-frame:rgba(29,40,36,.2); }

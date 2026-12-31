@@ -187,8 +187,11 @@ function musicScene() {
     sfx.setMusicDucked(false);
     return;
   }
-  const activeRun = rules.inProgress(game.s);
-  const sceneName = game.s.phase === 'ended' || overlay === 'hall' || !activeRun ? 'prep' : 'fight';
+  let sceneName = 'prep';
+  if (overlay !== 'hall') {
+    if (game.s.phase === 'ended') sceneName = 'report';
+    else if (rules.inProgress(game.s)) sceneName = 'fight';
+  }
   const ordinaryDialog = overlay && !['end', 'hall', 'intro', 'stale'].includes(overlay);
   const soften = sceneName === 'fight' && (game.s.phase === 'prep' || ordinaryDialog);
   sfx.setScene(sceneName);

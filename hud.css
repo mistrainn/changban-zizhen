@@ -295,14 +295,15 @@ nav button svg{width:53%;height:53%}
 .folio-info dl{display:grid;grid-template-columns:repeat(4,1fr);margin:.65em 0 0;gap:.25em;font-size:.87em}
 .folio-info dt{color:#85653b;white-space:nowrap}
 .folio-info dd{margin:0;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-.miniature{display:flex;flex:none;font-size:clamp(43px,13vw,63px);margin-inline:.3em}
-.miniature.double{margin:0;border-radius:.08em;overflow:hidden;background:#213931;border:.044em solid #25433c;
+.miniature{display:flex;flex:none;justify-content:center;width:1.82em;font-size:clamp(43px,13vw,63px)}
+.miniature.double{border-radius:.08em;overflow:hidden;background:#213931;border:.044em solid #25433c;
   box-shadow:0 0 0 1px #b78736,0 .07em #403322,.045em .1em .08em #34221366}
-.miniature .piece{position:relative;inset:auto;width:1em;height:1.08em}
-.miniature.double .piece{width:.87em;height:1em;border:0;border-radius:0;box-shadow:none}
+.miniature .piece{position:relative;inset:auto;width:1em;height:1.08em;grid-template-rows:minmax(0,1fr) auto;padding-bottom:.055em}
+.miniature.double .piece{width:50%;height:1em;border:0;border-radius:0;box-shadow:none}
 .miniature.double .piece+.piece{box-shadow:inset .023em 0 #a97833}
 .miniature.double .piece:before{display:none}
-.miniature .piece .rank{right:5%;bottom:4%;min-width:0;font-size:max(9px,.18em);padding:.1em .15em;
+.miniature .piece .letter{padding:0;font-size:.58em}
+.miniature .piece .rank{position:relative;inset:auto;min-width:0;font-size:max(9px,.18em);padding:.1em .28em;
   color:#fff3cf;background:#833322;box-shadow:0 0 0 1px #d6aa68}
 .boss-portrait{width:30%;height:auto;filter:drop-shadow(.15em .25em .17em #4b371b55)}
 .boss-portrait+.folio-info h3 span{background:#9c3424}
