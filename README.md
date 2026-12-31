@@ -133,6 +133,8 @@ npm run --silent summary -- /tmp/growth.jsonl
 | 预览命令 | `npx wrangler preview` |
 | 自定义域名 | `zhaoyun.hongshuytao.icu` |
 
+早期的 Workers Builds 配置仍会执行 `node tests/rules.test.cjs`。这个兼容入口只转调 `npm test`，任一用例失败都会阻止部署。新配置直接使用上表的构建命令。确认生产和预览都改为 `npm test` 后可删除兼容入口。
+
 推送到 `main` 会触发生产部署。要部署测试分支，在 Cloudflare 的 Workers & Pages、`changban-zizhen`、Settings、Builds 中打开 Preview builds。之后推送 `dev/v1.8.0` 或其他非生产分支，就会执行预览命令并更新该分支自己的 Preview URL。预览地址在 Worker 的 Previews 页面查看，不会替换生产域名。发布后仍需在 Cloudflare 部署记录核对提交号。
 
 ### 手动发布
