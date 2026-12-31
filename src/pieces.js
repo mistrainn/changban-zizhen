@@ -366,30 +366,31 @@ function piece(c, q, mob) {
   const troop = troops[kind];
   c.save();
   if (q.left) c.scale(-1, 1);
-  if (mob?.elite) {
-    const scale = eliteTraits[kind]?.scale || 1.24;
+  if (q.elite) {
+    const scale = eliteTraits[kind].scale;
     c.scale(scale, scale);
   }
   const drawn = ink.drawArt(c, troop.art, 0, 0, r * troop.scale, 1 - q.flash * 0.25);
   if (!drawn) troop.draw(c, r, face, q.shield > 0.5);
   c.restore();
-  if (mob?.elite) {
+  if (q.elite) {
     // 小竖旗和金红甲饰是精英的无字识别点，保持正向，不随行军方向翻转。
     c.save();
-    c.translate(-r * 0.7, -r * 0.98);
+    c.translate(-r * 1.18, -r * 0.38);
     c.strokeStyle = INK;
     c.lineWidth = 1.8;
     c.beginPath();
     c.moveTo(0, 0);
-    c.lineTo(0, -r * 0.48);
+    c.lineTo(0, -r * 0.7);
     c.stroke();
     c.fillStyle = q.kind === '盾' ? ZHU : JIN;
     c.beginPath();
-    c.moveTo(1, -r * 0.46);
-    c.lineTo(r * 0.3, -r * 0.38);
-    c.lineTo(1, -r * 0.2);
+    c.moveTo(1, -r * 0.68);
+    c.lineTo(r * 0.46, -r * 0.51);
+    c.lineTo(1, -r * 0.31);
     c.closePath();
     c.fill();
+    c.stroke();
     c.restore();
   }
   // 仅翻转兵身，兵种字和头顶状态始终正读。

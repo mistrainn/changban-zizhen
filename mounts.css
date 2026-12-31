@@ -237,19 +237,18 @@ body.quiet .terrain-base.focus::before,body.quiet .terrain-base.focus::after,bod
   place-items: center;
   pointer-events: none;
 }
-#land .landmark svg[data-art] {
+#land .landmark img {
   position: absolute;
   top: -9%;
   width: 94%;
   height: 90%;
-  background: var(--icon-art) center / contain no-repeat;
+  object-fit: contain;
   transform-origin: center 86%;
   transform: perspective(var(--depth,1480px)) rotateX(calc(var(--tilt,0deg) * -.42));
   filter: drop-shadow(.028em .04em .022em #3824176b);
 }
-#land .landmark use { display: none; }
-#land [data-ground=rock] .landmark svg { top: -19%; width: 106%; height: 103%; }
-#land [data-ground=focus] .landmark svg {
+#land [data-ground=rock] .landmark img { top: -19%; width: 106%; height: 103%; }
+#land [data-ground=focus] .landmark img {
   top: -23%;
   width: 114%;
   height: 114%;
@@ -276,7 +275,14 @@ body.quiet .terrain-base.focus::before,body.quiet .terrain-base.focus::after,bod
 #land [data-ground=focus] .site-name, #land [data-ground=inkwell] .site-name { background: #1e504b; }
 #land [data-ground=chest] .site-name, #land [data-ground=camp] .site-name { background: #793b25; }
 #land .slot:has(> .site-name) .pad:after { content: none; }
-@media (prefers-reduced-motion: reduce) {
-  #land [data-ground=focus] .landmark svg { animation: none; }
+@media (prefers-reduced-motion: reduce), (pointer: coarse) {
+  #land [data-ground=focus] .landmark img { animation: none; }
 }
-body.quiet #land [data-ground=focus] .landmark svg { animation: none; }
+body.quiet #land [data-ground=focus] .landmark img { animation: none; }
+
+/* 触屏使用平面棋盘，不为每个地标另建透视和滤镜层。 */
+@media (pointer: coarse) {
+  #capital .capital-art,
+  #land .slot.stele:not(.joined) .piece,
+  #land .landmark img { transform: none; filter: none; }
+}

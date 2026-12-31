@@ -193,8 +193,10 @@ function drawFormation(c, r) {
 }
 
 function setCanvas(c, ratio) {
-  c.canvas.width = Math.round(W * ratio);
-  c.canvas.height = Math.round(H * ratio);
+  const width = Math.round(W * ratio),
+    height = Math.round(H * ratio);
+  if (c.canvas.width !== width) c.canvas.width = width;
+  if (c.canvas.height !== height) c.canvas.height = height;
   c.setTransform(c.canvas.width / W, 0, 0, c.canvas.height / H, 0, 0);
   c.lineCap = 'round';
   c.lineJoin = 'round';
@@ -207,6 +209,9 @@ class Scene {
     this.map = el('map').getContext('2d');
     this.aim = el('aim').getContext('2d');
     this.fg = el('battle').getContext('2d');
+    this.layers = [this.map, this.ground, this.aim, this.fg];
+    this.restoreLayers = () => this.resize();
+    for (const { canvas } of this.layers) canvas.addEventListener?.('contextrestored', this.restoreLayers);
     this._reduced = reduced ?? doc.defaultView.matchMedia('(prefers-reduced-motion:reduce)').matches;
     // 同一帧到达的多张路面图只重绘一次地图。兵身和特效随战斗帧更新。
     this._stopArtReady = onArtReady((name) => {
@@ -253,17 +258,22 @@ class Scene {
     this.resize();
   }
   resize() {
-    const board = this.board,
-      box = board.getBoundingClientRect();
-    this.p = (board.offsetWidth || box.width) / COLS;
-    const ratio = board.ownerDocument.defaultView.devicePixelRatio || 1;
+    const board = this.board;
+    const width = board.offsetWidth || board.getBoundingClientRect().width;
+    if (!width) return;
+    this.p = width / COLS;
+    const view = board.ownerDocument.defaultView;
+    // 触屏上四层共享两倍分辨率上限，避免三倍屏在转屏或恢复页面时反复申请大画布。
+    const touch = view.matchMedia?.('(pointer: coarse)').matches;
+    const ratio = Math.min(view.devicePixelRatio || 1, touch ? 2 : Infinity);
     const scale = Math.min(2.65, (this.p / P) * Math.max(1.5, ratio));
-    for (const ctx of [this.map, this.ground, this.aim, this.fg]) setCanvas(ctx, scale);
+    for (const ctx of this.layers) setCanvas(ctx, scale);
     boardArt(this.map, this.game);
     this.preview(this.range);
     this.draw(0);
   }
   destroy() {
+    for (const { canvas } of this.layers) canvas.removeEventListener?.('contextrestored', this.restoreLayers);
     this._stopArtReady?.();
     this._stopArtReady = null;
     if (this._mapFrame != null) this.board.ownerDocument.defaultView.cancelAnimationFrame(this._mapFrame);
@@ -749,7 +759,7 @@ class Scene {
       if (!boss && p.source === '白起' && p.cut) this.calligraphy(pt, '杀', vermilion);
       this.add('remains', pt, 0.28, { m: p.m, cut });
       this.bursts(pt, boss ? 18 : 6, cut ? vermilion : black, 'ink');
-      if (p.elite) this.bursts(pt, 8, gold, 'ink');
+      if (p.m.elite) this.bursts(pt, 8, gold, 'ink');
       if (boss) {
         this.bursts(pt, 6, black, 'mist');
         this.inscription(pt, '斩将', '捷', '#612416');

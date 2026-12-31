@@ -13,9 +13,7 @@ const ART_ICONS = Object.freeze({
 });
 const icon = (id, extra = '') => {
   if (id === 'peach') return '<img class="symbol peach" src="assets/art/ui-peach.webp" alt="桃">';
-  return `<svg class="symbol${extra ? ' ' + extra : ''}"${
-    ART_ICONS[id] ? ` data-art="${id}" style="--icon-art:url('${ART_ICONS[id]}')"` : ''
-  } aria-hidden="true"><use href="#i-${id}"/></svg>`;
+  return `<svg class="symbol${extra ? ' ' + extra : ''}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 };
 // 地标和路段统一用两字短名，完整说明仍由阵位详情提供。
 function landmark(kind, opened = false) {
@@ -23,7 +21,8 @@ function landmark(kind, opened = false) {
   if (!title) return '';
   const plate = `<b class="site-name" aria-hidden="true">${title}</b>`;
   if (opened) return plate;
-  return `<span class="landmark" aria-hidden="true">${icon(kind === 'camp' ? 'ruins' : kind)}${plate}</span>`;
+  const src = ART_ICONS[kind === 'camp' ? 'ruins' : kind];
+  return `<span class="landmark" aria-hidden="true"><img src="${src}" alt="" draggable="false">${plate}</span>`;
 }
 // 名牌、点按与详情共用同一处判定。埋在普通路格上的伏兵也能点开说明。
 export function roadLabel(game, i) {

@@ -120,7 +120,38 @@ test('破波前开始拖牌，跨波松手后只等 1.5 秒', async () => {
   assert.equal((await archive(p)).state.phase, 'fight');
 });
 
-test('两拍切换棋盘与兵营不动，常规军情、冷却和兵种可见', async () => {
+test('触屏战中续档显示全部阵位和王城，画布恢复时重绘校尉', async () => {
+  const fixture = setup(4, 0, 3336);
+  const { game, state } = fixture;
+  assert.ok(game.start());
+  const arrival = game.wave.events.find((e) => e.elite).at;
+  for (let frame = 0; frame < (arrival + 0.3) / C.STEP; frame++) game.tick();
+  const elite = state.mobs.find((m) => m.elite);
+  assert.ok(elite);
+  const p = await open(fixture, 393, 698, { quietFX: false });
+  await p.clock.runFor(80);
+  const slots = p.locator('#land .piece:visible, #land .pad:visible');
+  assert.equal(await slots.count(), state.open.filter(Boolean).length);
+  const board = await box(p, '#board');
+  const gate = await box(p, '#capital');
+  const end = C.point(state.path.at(-1));
+  assert.ok(Math.abs(gate.x + gate.width / 2 - board.x - (board.width * end.x) / C.COLS) < 1);
+  assert.ok(Math.abs(gate.y + gate.height / 2 - board.y - (board.height * end.y) / C.ROWS) < 1);
+  const visible = await p.locator('#battle').evaluate(
+    (canvas, { x, y, cols, rows }) => {
+      canvas.width = canvas.width;
+      canvas.dispatchEvent(new Event('contextrestored'));
+      const w = canvas.width / cols,
+        h = canvas.height / rows;
+      const pixels = canvas.getContext('2d').getImageData((x - 0.5) * w, (y - 0.5) * h, w, h).data;
+      return pixels.some((value, i) => i % 4 === 3 && value > 0);
+    },
+    { x: elite.x, y: elite.y, cols: C.COLS, rows: C.ROWS }
+  );
+  assert.ok(visible, '恢复后校尉所在格仍有战斗画面');
+});
+
+test('两拍切换布局稳定，普通波隐藏兵种，军情详情可查兵种', async () => {
   for (const [w, h] of [
     [320, 568],
     [390, 844],
@@ -132,11 +163,14 @@ test('两拍切换棋盘与兵营不动，常规军情、冷却和兵种可见',
     const layout = () => Promise.all(['#board', '#lineup', '#bench', '#speed'].map((sel) => box(p, sel)));
     const before = await layout();
     const expectedTroops = fixture.game.wave.kinds.filter((k) => k !== '将').map((k) => C.foes[k].name);
-    assert.deepEqual(await p.locator('#troops b').allTextContents(), expectedTroops);
+    const headline = await text(p, '#alarm');
+    for (const name of expectedTroops) assert.ok(!headline.includes(name));
     await tap(p, '#alarm');
     assert.equal((await archive(p)).state.phase, 'fight');
     await tap(p, '#alarm');
-    assert.ok((await text(p, '#sheet')).includes(fixture.game.wave.hint));
+    const details = await text(p, '#sheet');
+    assert.ok(details.includes(fixture.game.wave.hint));
+    for (const name of expectedTroops) assert.ok(details.includes(name));
     assert.equal(await p.locator('#sheet .boss-portrait').count(), 0);
     await tap(p, '#sheet .close');
     assert.deepEqual(await layout(), before);

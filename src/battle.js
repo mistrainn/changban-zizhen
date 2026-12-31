@@ -216,14 +216,11 @@ class Battle {
     if (m.inspire)
       for (const a of this.towers)
         if (!a.disabled && !a.def.support && inside(m, a, 2.6)) a.clock.rapid = Math.max(a.clock.rapid, 2);
-    const elite = m.elite && m.k !== '将';
-    const gain =
-      foes[m.k].drop +
-      (elite ? eliteTraits[m.k].drop : 0) +
-      (s.field === '官渡' && s.kills % 10 === 0 ? 2 : 0);
+    const elite = m.elite && !isBoss ? eliteTraits[m.k] : null;
+    const gain = foes[m.k].drop + (elite?.drop ?? 0) + (s.field === '官渡' && s.kills % 10 === 0 ? 2 : 0);
     s.food += gain;
-    const cut = elite ? eliteTraits[m.k].cut : 0;
-    if (cut) s.tactic = Math.max(0, s.tactic - cut);
+    const eliteCut = Math.min(s.tactic, elite?.cut ?? 0);
+    s.tactic -= eliteCut;
     const recover = isBoss && s.life < this.terms.life;
     if (isBoss) {
       s.defeated++;
@@ -235,7 +232,7 @@ class Battle {
       if (this.terms.cut) s.tactic = Math.max(0, s.tactic - this.terms.cut);
     }
     noteKill(s, m, key);
-    this.emit('kill', { m, gain, recover, cut: !!(crit || execute || elite), eliteCut: cut, source: key });
+    this.emit('kill', { m, gain, recover, cut: !!(crit || execute), eliteCut, source: key });
     // 先记本次击破，再逐个结算殉爆。被多团火覆盖的目标只死亡一次。
     if (m.flame) {
       if (this.detonations) this.detonations.push(m);

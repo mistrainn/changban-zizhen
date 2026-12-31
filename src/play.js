@@ -263,7 +263,9 @@ function notify(ev, p) {
     notice(`击退${bosses[p.m.boss].name}${fled} · 桃子 +${p.gain}${p.recover ? ' · 体力 +1' : ''}`);
   }
   if (ev === 'kill' && p.m.elite) {
-    notice(`击破校尉 · 桃子 +${p.gain} · 战法 −${p.eliteCut}秒`, 1800);
+    const seconds = Math.round(p.eliteCut * 10) / 10;
+    const cut = seconds > 0 ? ` · 战法 −${seconds}秒` : '';
+    notice(`击破校尉 · 桃子 +${p.gain}${cut}`, 1800);
   }
   if (ev === 'leak') {
     saveAfter = 1;
@@ -1061,12 +1063,18 @@ function bind() {
       staleSave();
     }
   });
+  function resumePage() {
+    sfx.setHidden(false);
+    if (started) scene.resize();
+  }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) onHide();
-    else sfx.setHidden(false);
+    else resumePage();
   });
   window.addEventListener('pagehide', onHide);
-  window.addEventListener('pageshow', () => sfx.setHidden(document.hidden));
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && !document.hidden) resumePage();
+  });
   window.addEventListener('blur', input.cancel);
   new ResizeObserver(() => {
     input.cancel();

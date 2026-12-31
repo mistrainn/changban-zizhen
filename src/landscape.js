@@ -133,6 +133,7 @@ function layer(c) {
   cv.width = c.canvas.width;
   cv.height = c.canvas.height;
   const x = cv.getContext('2d');
+  if (!x) return null;
   x.setTransform(c.getTransform());
   x.lineCap = 'round';
   x.lineJoin = 'round';
@@ -613,6 +614,36 @@ function embankment(x, r, cv, path, at, T, rnd) {
     x.drawImage(cv, 0, 0, W, H);
   }
 }
+function roadTextureLayer(c, path, at, T, rnd) {
+  // 内存紧张时允许略过路面纹理，保留道路、路标和战场。
+  const texture = layer(c);
+  if (!texture) return;
+  const { cv, x } = texture;
+  // 不再给整条路铺白色高光，避免在宣纸上出现一块冷灰纸板。
+  x.strokeStyle = 'rgba(255,246,220,.022)';
+  x.lineWidth = RW * 0.34;
+  trace(x, path, at, -1.5, -1.5);
+  x.stroke();
+  x.globalCompositeOperation = 'source-atop';
+  const roadTexture = getArt('road');
+  if (roadTexture) {
+    const pattern = x.createPattern(roadTexture, 'repeat');
+    if (pattern) {
+      x.save();
+      x.globalAlpha = 0.16;
+      x.strokeStyle = pattern;
+      x.lineWidth = RW * 0.9;
+      trace(x, path, at);
+      x.stroke();
+      x.restore();
+    }
+  }
+  PAT[T.key](x, path, at, rnd, T);
+  x.globalCompositeOperation = 'source-over';
+  c.drawImage(cv, 0, 0, W, H);
+  // 图层只用于这次合成，转屏或换图后不等 WebKit 回收整块临时画布。
+  cv.width = 0;
+}
 /* 道路与宣纸同层：外晕像踩松的土，主体像浅凹下去的行军痕，不再画成双边护栏。 */
 function road(c, path, at, T, rnd) {
   c.save();
@@ -652,30 +683,7 @@ function road(c, path, at, T, rnd) {
     c.stroke();
   }
   c.restore();
-  const L = layer(c),
-    x = L.x;
-  // 不再给整条路铺白色高光，避免在宣纸上出现一块冷灰纸板。
-  x.strokeStyle = 'rgba(255,246,220,.022)';
-  x.lineWidth = RW * 0.34;
-  trace(x, path, at, -1.5, -1.5);
-  x.stroke();
-  x.globalCompositeOperation = 'source-atop';
-  const roadTexture = getArt('road');
-  if (roadTexture) {
-    const pattern = x.createPattern(roadTexture, 'repeat');
-    if (pattern) {
-      x.save();
-      x.globalAlpha = 0.16;
-      x.strokeStyle = pattern;
-      x.lineWidth = RW * 0.9;
-      trace(x, path, at);
-      x.stroke();
-      x.restore();
-    }
-  }
-  PAT[T.key](x, path, at, rnd, T);
-  x.globalCompositeOperation = 'source-over';
-  c.drawImage(L.cv, 0, 0, W, H);
+  roadTextureLayer(c, path, at, T, rnd);
 
   // 路缘只留下断续的毛笔干笔，打散等宽矢量边缘，不形成连续护栏。
   c.save();

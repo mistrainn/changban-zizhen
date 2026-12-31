@@ -59,10 +59,6 @@ nav button svg{width:53%;height:53%}
   background:linear-gradient(110deg,#52463194,#292f24d1);border:1px solid #b39252a1;border-radius:4px;box-shadow:inset 0 1px #ffe7a424,0 2px 3px #02150d55}
 #alarm svg{height:1.32em;width:1.3em;color:#d6a957}
 #leader{font-weight:600}
-#troops{display:flex;gap:.26em}
-#troops b{display:grid;place-items:center;font:600 .78em/1 var(--body);min-width:2.35em;height:1.48em;padding:0 .22em;
-  color:#ffdf94;border-radius:.44em;border:1px solid #d4ae6d9e;background:#2b271c80}
-#alarm.forecast #troops{margin-left:auto}
 #alarm.forecast #trait{min-width:0}
 #alarm :is(#trait,#geoHint,#eta):empty{display:none}
 #trait,#geoHint{font-size:.88em;color:#dabf8c;overflow:hidden;text-overflow:ellipsis}
@@ -207,6 +203,14 @@ nav button svg{width:53%;height:53%}
 /* 倍速按钮向上下扩展热区，不占相邻档位。 */
 #speed button:after{content:"";position:absolute;inset:-6px 0}
 
+/* 触屏保持平面层叠，让底图、阵位和战斗层共用一套显示与点按坐标。 */
+@media (pointer:coarse){
+  #frame{--tilt:0deg;transform:none;transform-style:flat;will-change:auto}
+  #frame .tray-lip{display:none}
+  #board{z-index:0}
+  #board #map{z-index:-1}
+}
+
 /* 仅横握触屏时并排放置棋盘与军案，其余窗口共用竖版。 */
 @media(pointer:coarse) and (min-aspect-ratio:6/5){
   :root{--p:min(calc((var(--h) - 13px)/9.85),calc((var(--w) - 14px)/17.24));
@@ -228,7 +232,6 @@ nav button svg{width:53%;height:53%}
   #alarm.geography #leader{display:none}
   #alarm.geography #trait{display:none}
   #alarm.geography #geoHint{font-size:1em}
-  #alarm.geography #troops{margin-left:auto}
   #speed button{height:calc(11*var(--v))}
   #hint{font-size:.86em}
 }
@@ -340,7 +343,7 @@ nav button svg{width:53%;height:53%}
 /* 触屏竖版优先铺满宽度，短屏为兵营和倍速留出空间。 */
 @media (pointer:coarse) and (aspect-ratio < 6/5){
   :root{
-    --p:max(24px,min(calc((var(--w) - 8px)/10),calc((var(--h) - 12px)/18)));
+    --p:max(24px,min(calc((var(--w) - 8px)/10),calc((var(--h) - 12px)/17)));
     --rail:calc(10*var(--p) + 8px);
     --f:clamp(10px,calc(.36*var(--p)),22px);
     --depth:1720px;
@@ -359,9 +362,7 @@ nav button svg{width:53%;height:53%}
   #report{grid-template-rows:1fr;height:calc(8.7*var(--v));gap:0;padding:0 7px}
   #report .metrics{display:none}
   #alarm{height:100%;font-size:.84em;padding-inline:.55em}
-  #frame{width:var(--rail);padding:3px;margin:0;border-radius:3px;transform:none}
-  #board{width:calc(10*var(--p));height:calc(10*var(--p));}
-  .tray-lip{height:calc(.6*var(--p))}
+  #frame{width:var(--rail);padding:3px;margin:0;border-radius:3px}
   /* 战法、军情和选牌操作共用第二行，开战时不挪动兵营。 */
   #lineup{height:calc(15.5*var(--v));grid-template-rows:calc(6.5*var(--v)) minmax(0,1fr);
     gap:calc(.55*var(--u));padding-block:0 .2em;border-radius:4px}

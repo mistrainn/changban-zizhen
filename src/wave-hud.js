@@ -100,9 +100,6 @@ class WaveHUD {
     alarm.classList.toggle('live', !!boss);
     alarm.classList.toggle('warning', warning);
     alarm.classList.toggle('avoided', !!aimed && !locked.length);
-    // 顶部不剧透兵种。完整兵种列表仍可从军情详情中查看。
-    $('troops').hidden = true;
-    $('troops').replaceChildren();
     const signal = !boss && !forecast && prep ? waveSignal(w) : '';
     const fraction = boss ? boss.hp / boss.max : prep ? 1 : 1 - game.remaining / Math.max(1, w.events.length);
     alarm.style.setProperty('--hp', percent(fraction));
@@ -180,8 +177,6 @@ class WaveHUD {
     if (this.wave !== w) {
       this.wave = w;
       text('waveNo', '第 ' + w.n + ' 波');
-      $('troops').replaceChildren();
-      $('troops').hidden = true;
     }
     if ($('app').dataset.phase !== s.phase) {
       $('app').dataset.phase = s.phase;

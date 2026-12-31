@@ -128,11 +128,35 @@ test('军情不会重抽敌将，常规波无敌将，第三波只从首战池�
       assert.ok(plan.hint);
       assert.equal(!!plan.boss, n % 3 === 0);
       assert.equal(plan.events.filter((e) => e.k === '将').length, Number(!!plan.boss));
+      const elites = plan.events.filter((e) => e.elite);
+      if (plan.boss || n < 4) assert.equal(elites.length, 0);
+      else assert.ok(elites.length >= 1 && elites.length <= 2);
       if (n === 3) assert.ok(['吕布', '董卓', '曹操'].includes(plan.boss.name));
       assert.deepEqual(C.wavePlan(C.clone(s)), plan);
       assert.equal(s.enemyRng, rng);
     }
   }
+});
+
+test('击破校尉额外掉桃，战法只扣剩余冷却，普通击破不算斩杀', () => {
+  const g = atWave(4),
+    s = g.s;
+  assert.ok(g.start());
+  s.waveTime = g.wave.events.find((e) => e.elite).at;
+  s.time += s.waveTime;
+  g.release();
+  const elite = s.mobs.find((m) => m.elite);
+  const food = s.food;
+  s.tactic = 0.25;
+  let kill;
+  g.emit = (event, data) => {
+    if (event === 'kill') kill = data;
+  };
+  g.damageByLife(elite, 2 * elite.max);
+  assert.equal(s.food - food, C.foes[elite.k].drop + C.eliteTraits[elite.k].drop);
+  assert.equal(s.tactic, 0);
+  assert.equal(kill.eliteCut, 0.25);
+  assert.equal(kill.cut, false);
 });
 
 test('斩将收束未登场护卫，半队入场时读档不补兵，当前护卫与击破奖励独立结算', () => {
