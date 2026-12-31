@@ -1,12 +1,24 @@
 /* 波次界面只读导演已经排好的队列。军情预览、编队进度与实战共用同一份计划。 */
 import { atRisk, effectiveLevel, hexDefs } from './camps.js';
-import { foes } from './units.js';
 import { inProgress } from './progress.js';
 import { $, set as text } from './ui.js';
 
 export const alertLabels = { approach: '敌军逼城', interrupt: '打断敌将' };
 const percent = (n) => Math.min(1, Math.max(0, n)).toFixed(3);
 const mark = { blaze: '火', howl: '压', riot: '断', sima: '封' };
+
+// 顶部军情只报需要提前准备的异动。普通波隐藏兵种，让玩家从战场上的小兵贴图识别敌情。
+function waveSignal(wave) {
+  if (wave.boss) return '敌将亲临';
+  const events = wave.events?.filter((event) => event.k !== '将') || [];
+  if (!events.length) return '';
+  const fast = events.filter((event) => event.k === '疾').length;
+  const shields = events.filter((event) => event.k === '盾').length;
+  const threshold = Math.max(4, Math.ceil(events.length * 0.65));
+  if (fast >= threshold) return '铁骑叩关';
+  if (shields >= threshold) return '重甲压阵';
+  return '';
+}
 
 class WaveHUD {
   constructor() {
@@ -88,8 +100,10 @@ class WaveHUD {
     alarm.classList.toggle('live', !!boss);
     alarm.classList.toggle('warning', warning);
     alarm.classList.toggle('avoided', !!aimed && !locked.length);
-    // 迎敌中也保留兵种标签，玩家无需打开详情才能知道当前在打什么。
-    $('troops').hidden = false;
+    // 顶部不剧透兵种。完整兵种列表仍可从军情详情中查看。
+    $('troops').hidden = true;
+    $('troops').replaceChildren();
+    const signal = !boss && !forecast && prep ? waveSignal(w) : '';
     const fraction = boss ? boss.hp / boss.max : prep ? 1 : 1 - game.remaining / Math.max(1, w.events.length);
     alarm.style.setProperty('--hp', percent(fraction));
     if (boss)
@@ -107,10 +121,10 @@ class WaveHUD {
           : breath
             ? '下波将至'
             : prep
-              ? '下波 · ' + w.name
+              ? signal || '第 ' + w.n + ' 波'
               : def && !forecast
                 ? '清剿残军'
-                : w.name
+                : '迎敌'
     );
     text(
       'trait',
@@ -152,7 +166,7 @@ class WaveHUD {
       $('leader').textContent,
       $('trait').textContent,
       $('geoHint').textContent,
-      prep ? w.kinds.map((k) => foes[k].name).join('、') : '',
+      signal,
       $('eta').textContent,
       $('order').textContent,
     ]
@@ -167,13 +181,8 @@ class WaveHUD {
     if (this.wave !== w) {
       this.wave = w;
       text('waveNo', '第 ' + w.n + ' 波');
-      $('troops').innerHTML = w.kinds
-        .filter((k) => k !== '将')
-        .map((k) => {
-          const foe = foes[k];
-          return '<b title="' + foe.name + '" aria-label="' + foe.name + '">' + foe.name + '</b>';
-        })
-        .join('');
+      $('troops').replaceChildren();
+      $('troops').hidden = true;
     }
     if ($('app').dataset.phase !== s.phase) {
       $('app').dataset.phase = s.phase;
