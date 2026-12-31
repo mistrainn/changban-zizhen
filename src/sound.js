@@ -110,7 +110,7 @@ class Effects {
     const gain = this.bus.gain;
     gain.cancelScheduledValues(now);
     gain.setTargetAtTime(active ? this.volume : 0, now, 0.009);
-    this.music.set(this.scene, active && this.musicOn ? this.musicVolume : 0);
+    this.music.set(this.scene, !this.hidden && this.musicOn ? this.musicVolume : 0);
     if (active && this.volume && !this.loading) {
       this.loading = true;
       for (const key of Object.keys(levels)) this.decode(key);
@@ -148,7 +148,7 @@ class Effects {
     limiter.ratio.value = 6;
     limiter.attack.value = 0.003;
     limiter.release.value = 0.13;
-    master.gain.value = this.volume;
+    master.gain.value = this.on ? this.volume : 0;
     master.connect(limiter);
     limiter.connect(c.destination);
     const noise = c.createBuffer(1, Math.round(c.sampleRate * 0.5), c.sampleRate);
@@ -163,7 +163,7 @@ class Effects {
     this.sync();
   }
   unlock() {
-    if (!this.on || this.hidden || (!this.volume && !this.musicVolume)) return;
+    if (this.hidden || ((!this.on || !this.volume) && (!this.musicOn || !this.musicVolume))) return;
     try {
       if (!this.ctx || this.ctx.state === 'closed') {
         const Context = window.AudioContext || window.webkitAudioContext;
