@@ -1,5 +1,5 @@
 /* 单局战功及新存档字段。局内按兵种、武将姓名和战法归并，不改变军功与字谱规则。 */
-import { legacyGlyphs, basics, legacyNames, attackSlowTimers } from './units.js';
+import { bosses, legacyGlyphs, basics, legacyNames, attackSlowTimers } from './units.js';
 import { maxQuakes } from './bonds.js';
 import { FIELD, near, mapStats, pick, stepRandom, firstBattle, point } from './field.js';
 
@@ -142,7 +142,7 @@ function validCombat(s) {
         i >= FIELD ||
         u.lv < 2 ||
         !legacyGlyphs.includes(u.k) ||
-        s.ground[i] ||
+        (s.ground[i] && s.ground[i] !== 'jade') ||
         !mapStats(s.path).gold.includes(i)
       )
         return false;
@@ -153,6 +153,10 @@ function validCombat(s) {
       (a) =>
         obj(a) &&
         fields(a, clockNums) &&
+        (a.echoIn === undefined ||
+          (number(a.echoIn) && a.echoIn <= 0.32 && s.run?.ruler === 'wuhou' && s.run.policy?.[3] === 'R')) &&
+        (a.throneCrit === undefined ||
+          (a.throneCrit === true && s.run?.ruler === 'han' && s.run.policy?.[3] === 'R')) &&
         ['fury', 'dragon', 'prey', 'breaks', 'wine', 'toasts', 'refunds', 'crowd'].every(
           (k) => a[k] === undefined || count(a[k])
         ) &&
@@ -177,6 +181,12 @@ function validCombat(s) {
       (m) =>
         m &&
         fields(m, mobNums) &&
+        (m.armorCasts === undefined ||
+          (m.k === '将' && count(m.armorCasts) && m.armorCasts <= bosses[m.boss]?.armorCasts)) &&
+        (m.wires === undefined ||
+          (Array.isArray(m.wires) &&
+            m.wires.length <= FIELD * FIELD &&
+            m.wires.every((v) => count(v) && v < FIELD * FIELD))) &&
         (m.raider === undefined || (typeof m.raider === 'string' && /^\d+\.\d+$/.test(m.raider))) &&
         (m.outside === undefined || typeof m.outside === 'boolean') &&
         (m.bountyOwner === undefined ||

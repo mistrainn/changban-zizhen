@@ -1,3 +1,4 @@
+import { worksMenu, digMenu, pickSite, endPicking } from './works.js';
 /* 本地单机入口。操作只改变棋盘，武将联动由规则层重新判定。 */
 import * as tutorial from './tutorial.js';
 import * as rules from './rules.js';
@@ -216,7 +217,7 @@ function preferences() {
   if (!practice) store(optionsKey, pref);
 }
 function updateRest(elapsed = 0) {
-  const busy = input.selected >= 0 || input.pressed || !game.ready || !!currentTask();
+  const busy = !$('sites').hidden || input.selected >= 0 || input.pressed || !game.ready || !!currentTask();
   return breath.update(busy, elapsed);
 }
 function renderHUD() {
@@ -240,12 +241,13 @@ function notify(ev, p) {
     return;
   }
   if (ev === 'start') {
-    tierAtWaveStart = rules.barracksTier(game.s.defeated);
+    tierAtWaveStart = rules.barracksTier(game.s.defeated, game.terms);
     musicScene();
     changed = true;
     breath = null;
     undo = [];
     input.clearSelection();
+    $('works').hidden = true;
     drawMarks();
     $('notice').hidden = true;
     updateDiscoveries();
@@ -262,7 +264,7 @@ function notify(ev, p) {
     finishBoardIfDone();
     breath = practice ? null : restWindow(game.s);
     hud.waveCleared(p);
-    const tier = rules.barracksTier(game.s.defeated);
+    const tier = rules.barracksTier(game.s.defeated, game.terms);
     if (tier > tierAtWaveStart) showTierBanner(game.s.defeated);
     tierAtWaveStart = tier;
     sfx.play('waveClear', p);
@@ -274,6 +276,18 @@ function notify(ev, p) {
   }
   if (ev === 'warning') hud.warning(p.name);
   if (ev === 'perk') {
+    const rewards = {
+      goldShield: '仁政金盾 · 可挡一次漏敌',
+      shieldBlock: '金盾已挡下敌军',
+      orphan: '托孤死守 · 低星兵牌升星',
+      recast: '虎符重铸 · 卫队归阵',
+      lastStand: '常山血战 · 免疫干扰',
+      goldShovel: '天工开物 · 金铲 +1，整备时可营造',
+      shadowGift: p.queued ? '词牌重影 · 影牌已留存' : '词牌重影 · 获得影牌',
+      bless: p.t?.k + ' · 加封觉醒 8 秒',
+    };
+    if (rewards[p.key]) notice(rewards[p.key], 1750);
+    if (p.key === 'orphan' || p.key === 'shadowGift') drawGrid();
     if (p.key === 'hold') {
       const speed = game.terms.escort ? ' · 兵速 +' + (game.terms.life - game.s.life) * 25 + '%' : '';
       notice('缓兵 · 停步 3 秒' + speed, 2100);
@@ -287,6 +301,7 @@ function notify(ev, p) {
       const names = p.hits.map((u) => u.k);
       list.push('钦点命中 ' + (names.length > 2 ? names.length + ' 张' : names.join('·')));
     }
+    if (p.review) list.push('天子大阅');
     if (p.refund) list.push('返 ' + p.refund + ' 桃');
     if (p.trained.length) list.push('精练 ' + p.trained.length + ' 张');
     if (list.length) notice(list.join(' · '), 1800);
@@ -351,15 +366,42 @@ function notify(ev, p) {
     endReport();
   }
 }
-function move(a, b) {
+function changePrep(operation, message) {
+  if (game.s.phase !== 'prep') return;
+  const snapshot = clone(game.s);
+  if (!operation()) return;
+  undo.push(snapshot);
+  if (undo.length > 24) undo.shift();
+  changed = true;
+  if (overlay) closeModal();
+  endPicking(game);
+  input.clearSelection();
+  scene.reset(game);
+  drawGrid();
+  updateHUD();
+  save();
+  notice(message);
+}
+function buildAt(kind, i) {
+  changePrep(
+    () => rules.construct(game, kind, i),
+    (rules.terrain[kind] || rules.landforms[kind]).title + ' · 营造完成'
+  );
+}
+function move(a, b, terrain) {
   if (a === b || !game.s.slots[a]) return;
   const step = currentTask();
   if (step && (step.from !== a || step.to !== b)) {
     coach.nudge();
     return;
   }
+  if (!terrain && game.terms.buildTerrain && game.s.slots[a].k === rules.TOOL && game.checkMove(a, b).built) {
+    input.select(-1);
+    modal('detail', '择地造景', digMenu(game, a, b));
+    return;
+  }
   const snapshot = game.s.phase === 'prep' ? clone(game.s) : null;
-  const r = game.put(a, b);
+  const r = game.put(a, b, terrain);
   if (r.error) {
     notice(r.error, 1050);
     return;
@@ -381,17 +423,24 @@ function move(a, b) {
   if (r.type === 'dig') {
     if (r.extra) notice('残营 · 一铲开 ' + (1 + r.extra.length) + ' 格', 1300);
     else if (r.treasure) notice(`藏宝 · 桃子 +${r.treasure}，战法冷却 −8 秒`);
+    else if (r.quarry) notice('开山劈石 · 高台落成，桃子 +' + r.quarry);
+    else if (r.built && game.terms.buildTerrain)
+      notice(rules.terrain[terrain].title + '落成 · 还可造景 ' + game.buildsLeft + ' 次');
     else if (r.built)
       notice('筑台 · 新高台 ' + game.s.run.built + '/2' + (game.terms.join ? ' · 兼得聚灵' : ''), 1700);
     else if (game.s.ground[b]) notice(rules.terrain[game.s.ground[b]].title + ' 已开启', 900);
     return;
   }
+  if (r.favored !== undefined) notice('点墨入词 · ' + game.s.slots[r.favored].k + ' 升星');
   if (r.type === 'copy') {
     notice('影已化为「' + game.s.slots[a].k + '」', 1000);
     blink(slots[a], 'flash');
   }
   if (r.type === 'merge') {
-    notice(`${game.s.slots[b].k} · ${game.s.slots[b].lv} 星`, 820);
+    notice(
+      `${game.s.slots[b].k} · ${game.s.slots[b].lv} 星${r.grant ? ' · 返桃并赠抽' : r.bonusFood ? ' · 桃子 +' + r.bonusFood : ''}`,
+      1150
+    );
     if (!pref.quietFX) blink(slots[b], 'pressed');
   }
   if (r.formed.length) {
@@ -453,7 +502,7 @@ function drawCard() {
     modal(
       'replace',
       '替换兵营',
-      `<p class="copy">还剩 ${hand.length} 张，换牌后将全部舍弃，不返还桃子。花 <b>${game.cost}</b> 桃子换五张？</p>
+      `<p class="copy">还剩 ${hand.length} 张，换牌后将全部舍弃，不返还桃子。${game.cost ? '花 <b>' + game.cost + '</b> 桃子' : game.s.court.review ? '使用天子大阅' : '免费'}换五张？</p>
       <div class="dialog-actions">${button('back', '先布阵')}${button('buy', '换五张', 'green')}</div>`
     );
     return;
@@ -498,6 +547,7 @@ function sound() {
   notice(pref.sound ? '声音已开' : '已静音', 620);
 }
 function modal(type, title, content, wide = false) {
+  endPicking(game);
   input.cancel();
   $('notice').hidden = true;
   if (!overlay) lastFocus = document.activeElement;
@@ -520,8 +570,8 @@ function percent(n) {
   return +(n * 100).toFixed(1) + '%';
 }
 function barracksGuide() {
-  const current = rules.barracksTier(game.s.defeated),
-    rows = rules.barracksStages
+  const current = rules.barracksTier(game.s.defeated, game.terms),
+    rows = game.terms.stages
       .map((stage, i) => {
         const odds = stage.odds
           .map((n, j) => (n ? `★${j + 1} ${percent(n)}` : ''))
@@ -531,19 +581,23 @@ function barracksGuide() {
       })
       .join('');
   const next =
-    current < rules.barracksStages.length - 1
-      ? '再击退 1 位敌将升至' + rules.barracksStages[current + 1].seal
-      : '已达镇国，牌库进入终极阶位';
+    current < game.terms.stages.length - 1
+      ? '再击退 1 位敌将升至' + game.terms.stages[current + 1].seal
+      : '已达' + game.stage.name + '，牌库进入终极阶位';
   return `<p class="subtitle">已击退 ${game.s.defeated} 位敌将 · ${next}</p><div id="tierTable">${rows}</div><p class="small">铲子固定 1 星。影牌在牌库中固定 1 星，谋士与绊马索会随阶位加入牌池。</p>`;
 }
 function showTierBanner(defeated) {
-  const tier = rules.barracksTier(defeated);
+  const tier = rules.barracksTier(defeated, game.terms);
   if (!tier) return;
-  const stage = rules.barracksStages[tier],
+  const stage = game.terms.stages[tier],
     banner = $('tierBanner');
   banner.querySelector('b').textContent = '兵营晋升 · ' + stage.seal + stage.name;
   banner.querySelector('span').textContent =
-    '★2 ' + percent(stage.odds[1]) + ' · 谋/索 ' + percent(stage.support) + ' · 影 ' + percent(stage.shadow);
+    (stage.odds[4] ? '★5 ' + percent(stage.odds[4]) : '★2 ' + percent(stage.odds[1])) +
+    ' · 谋/索 ' +
+    percent(stage.support) +
+    ' · 影 ' +
+    percent(stage.shadow);
   banner.hidden = false;
   clearTimeout(tierBannerTimer);
   tierBannerTimer = setTimeout(() => (banner.hidden = true), 2250);
@@ -973,6 +1027,10 @@ function bind() {
     sound,
     recruit: drawCard,
     primary,
+    works: () => {
+      input.select(-1);
+      modal('detail', '天工营造', worksMenu(game));
+    },
     undo: revert,
     alarm: alarmClick,
   };
@@ -988,6 +1046,10 @@ function bind() {
       if (!tutorial.accepts(currentTask(), id)) {
         coach.nudge();
         return;
+      }
+      if (!$('sites').hidden) {
+        endPicking(game);
+        if (id === 'works' || id === 'undo') return;
       }
       if (!['sound', 'primary', 'recruit'].includes(id)) sfx.play('ui');
       fn();
@@ -1036,6 +1098,23 @@ function bind() {
       return;
     }
     switch (b.dataset.do) {
+      case 'terrain':
+        closeModal();
+        move(Number(b.dataset.from), Number(b.dataset.to), b.dataset.kind);
+        break;
+      case 'engineer':
+        closeModal();
+        if (!pickSite(game, b.dataset.kind, buildAt)) notice('暂无可营造的位置');
+        break;
+      case 'build':
+        buildAt(b.dataset.kind, Number(b.dataset.to));
+        break;
+      case 'deputy':
+        changePrep(
+          () => rules.chooseDeputy(game, b.dataset.id),
+          '副诏 · ' + rules.battlefields[b.dataset.id].name
+        );
+        break;
       case 'war-tab':
         switchWarTab(b);
         break;
@@ -1225,7 +1304,7 @@ function loop(now) {
 async function init() {
   input = bindBoardInput(slots, {
     session: () => ({ game, profile, scene }),
-    canPlay: () => started && !overlay,
+    canPlay: () => started && !overlay && $('sites').hidden,
     currentTask,
     onSelect: () => {
       drawMarks();
@@ -1248,7 +1327,7 @@ async function init() {
     : lesson === 'welcome'
       ? new rules.Game(tutorial.seed, notify, null, profile)
       : newRun();
-  tierAtWaveStart = rules.barracksTier(game.s.defeated);
+  tierAtWaveStart = rules.barracksTier(game.s.defeated, game.terms);
   lastBest = best();
   replayed = profile.history.includes(game.s.seed);
   seen.add(routeKey(game.s));

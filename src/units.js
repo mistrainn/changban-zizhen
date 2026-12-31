@@ -489,13 +489,14 @@ const bosses = [
   {
     name: '董卓',
     skill: 'dongzhuo',
+    armorCasts: 8,
     tag: '铁壁',
     cd: 8.2,
     wind: 1.45,
     hp: 1.06,
     speed: 0.89,
     armor: 65,
-    desc: '重甲护体，周期获得 21% 最大生命的护盾。护盾存在时加速 30%。',
+    desc: '每次补充最大生命 21% 的护盾，每波最多补盾 8 次。有盾时加速 30%。',
   },
   {
     name: '曹操',

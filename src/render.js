@@ -537,14 +537,20 @@ class Scene {
         this.bursts(xy(m), 6, gold);
         this.add('ring', xy(m), 0.27, { color: gold, span: 37 });
       }
-    } else if (ev === 'tactic') {
+    } else if (ev === 'volley') {
+      for (const m of p.targets.slice(0, 6))
+        this.add('arrow', xy(p.from), 0.3, { q: xy(m), color: gold, special: true });
+    } else if (ev === 'tactic' || ev === 'deputy') {
+      if (!p.targets.length) return;
       const focus = p.targets.find((m) => m.k === '将') || p.targets[0];
-      this.calligraphy(
-        xy(focus),
-        { 官渡: '焚', 八卦阵: '定', 虎牢关: '崩' }[p.field],
-        p.field === '八卦阵' ? blue : vermilion,
-        true
-      );
+      if (p.echo) this.add('skillTag', xy(focus), 1.1, { text: '御诏双发', color: gold });
+      if (ev !== 'deputy')
+        this.calligraphy(
+          xy(focus),
+          { 官渡: '焚', 八卦阵: '定', 虎牢关: '崩' }[p.field],
+          p.field === '八卦阵' ? blue : vermilion,
+          true
+        );
       if (p.field === '虎牢关') {
         const hit = [
           ...p.targets.filter((m) => m.k === '将'),
@@ -617,6 +623,7 @@ class Scene {
     } else if (ev === 'skill') {
       const { t, targets, skillName, skillStyle } = p;
       const src = this.source(t);
+      if (p.echo) this.add('skillTag', src, 0.72, { text: '回响', color: gold });
       const target = p.center || p.zone || p.target || targets[0] || t;
       if (glyphs[t.k]) {
         // 先让人看清十字斩、虎啸和莲阵，再盖「杀」「吼」「醉」大字。

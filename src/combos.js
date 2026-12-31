@@ -1,3 +1,4 @@
+import { bondPower } from './policies.js';
 /* 跨招式的联动。这里只做命中和接力，不重置搭档的出招计时，也不消耗诗韵或敕令。 */
 import { dist2, pathAt } from './field.js';
 import { bonds, partner, maxQuakes } from './bonds.js';
@@ -40,7 +41,7 @@ function execute(g, bai, m) {
   if (!wu) return;
   const behind = g.s.mobs.filter((v) => alive(v) && v.d <= m.d && m.d - v.d <= 2);
   for (const v of behind) {
-    v.chaos = Math.max(v.chaos || 0, 3);
+    v.chaos = Math.max(v.chaos || 0, g.terms.bondAmp ? 4.5 : 3);
     v.aura = '';
     v.haste = 0;
   }
@@ -73,7 +74,7 @@ function toast(g, du) {
   }
   c.wine = 5;
   c.versePower = Math.max(c.versePower, 1.15);
-  c.drunk = Math.max(c.drunk || 0, 2);
+  c.drunk = Math.max(c.drunk || 0, g.terms.bondAmp ? 3 : 2);
   signal(g, du, li, li, 'wine');
 }
 function shower(g, li, m) {
@@ -100,7 +101,7 @@ function winterRain(g, du) {
   if (!lu) return;
   const frozen = g.s.mobs.filter((m) => alive(m) && m.freeze && !m.rage);
   if (!frozen.length) return;
-  for (const m of frozen) encase(g, m, 1.8);
+  for (const m of frozen) encase(g, m, g.terms.bondAmp ? 2.7 : 1.8);
   signal(g, du, lu, frozen[0], 'frost', { targets: frozen.map(pos) });
 }
 function shatterIce(g, lu, targets) {
@@ -116,7 +117,7 @@ function shatterIce(g, lu, targets) {
   }
   if (!centers.length) return;
   // 一道冰河里相交的爆区只命中一次。
-  for (const m of chips) g.damageMob(m, lu.damage, lu, true, 1.85);
+  for (const m of chips) g.damageMob(m, lu.damage, lu, true, 1.85 * bondPower(g));
   signal(g, lu, du, centers[0], 'shards', { targets: centers });
 }
 
@@ -126,7 +127,7 @@ function crackShield(g, yun, targets) {
   const cracked = targets.filter((m) => alive(m) && m.fracture);
   for (const m of cracked) {
     m.fracture = 0;
-    g.damageByLife(m, m.max * 0.12, yun.k);
+    g.damageByLife(m, m.max * 0.12 * bondPower(g), yun.k);
   }
   if (cracked.length) signal(g, zhao, yun, cracked[0], 'fracture', { targets: cracked.map(pos) });
 }
@@ -139,7 +140,7 @@ function fatherHammer(g, yue, boss, dealt) {
     if (!alive(m)) continue;
     g.stun(m, 1.4);
     // 传递的是敌将实际损失的血盾，不再掷会心、重复乘易伤或计入过量伤害。
-    g.applyDamage(m, dealt * 0.45, yun);
+    g.applyDamage(m, dealt * 0.45 * bondPower(g), yun);
   }
   signal(g, yue, yun, boss, 'hammer');
 }
@@ -151,11 +152,11 @@ function dragonSpear(g, zhao) {
   if (!army.length) return;
   const m = army.reduce(lead);
   g.stun(m, 1.2);
-  g.damageMob(m, zhao.damage, zhao, true, 1.5);
+  g.damageMob(m, zhao.damage, zhao, true, 1.5 * bondPower(g));
   signal(g, zhao, ma, m, 'spear');
   // 寒枪定住马超射程内的敌军时，他能当场接一枪。此时龙胆已满，不会再触发寒枪。
   if (alive(m) && m.stun && dist2(ma, m) <= attackRange(ma) ** 2) {
-    g.damageMob(m, ma.damage, ma, !!ma.awake, 1.25);
+    g.damageMob(m, ma.damage, ma, !!ma.awake, 1.25 * bondPower(g));
     feat(g.s, ma);
     reinforce(g, ma, 1, m);
   }
@@ -196,7 +197,7 @@ function intercept(g, m) {
   m.dread += 1.8;
   for (const v of struck) {
     g.stun(v, 0.65);
-    g.damageMob(v, fei.damage, fei, false, 1.65);
+    g.damageMob(v, fei.damage, fei, false, 1.65 * bondPower(g));
   }
   signal(g, liao, fei, start, 'pull', { end: pos(m) });
 }
@@ -234,7 +235,7 @@ function pursue(g, z, targets) {
   if (!low.length) return;
   let at;
   for (const m of low) {
-    if (g.damageMob(m, li.damage, li, 0.5, 3.4)) at ??= m.d;
+    if (g.damageMob(m, li.damage, li, 0.5, 3.4 * bondPower(g))) at ??= m.d;
   }
   if (at != null) deployMine(g, han, at, true);
   feat(g.s, li, 1, true);
@@ -275,8 +276,9 @@ function throwArmy(g, xiang, targets) {
     const mine = nearestMine(mines, m, 4.5);
     if (mine && mine.lane < g.s.path.length - 1) {
       // 向前掷出的敌军落雷后仍按原本的击退里程回到来路。
-      const displaced = Math.max(0, m.d - 2.5 * (1 - m.tenacity * (xiang.awake ? 0.5 : 1)));
-      if (mine.lane > displaced) m.returnLane = Math.min(m.returnLane ?? Infinity, displaced);
+      const displaced = g.retreat(m.d, 2.5 * (1 - m.tenacity * (xiang.awake ? 0.5 : 1)));
+      const landing = Math.min(displaced, g.retreat(m.d, Math.max(0, m.d - mine.lane)));
+      if (mine.lane !== landing) m.returnLane = Math.min(m.returnLane ?? Infinity, landing);
       m.d = mine.lane;
       Object.assign(m, pathAt(g.s.path, m.d));
       g.stun(m, 1.2);

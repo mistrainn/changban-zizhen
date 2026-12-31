@@ -28,7 +28,7 @@ function landmark(kind, opened = false) {
 // 名牌、点按与详情共用同一处判定。埋在普通路格上的伏兵也能点开说明。
 export function roadLabel(game, i) {
   const { s } = game;
-  if (s.path[game.guardStart] === i) return '缓兵';
+  if (s.path[game.guardStart] === i) return game.terms.rollingLogs ? '城防' : '缓兵';
   if (s.landform?.[i]) return roadTitle(s, i);
   return s.zones.some((z) => z.style === 'mine' && s.path[z.lane] === i) ? '韩信伏兵' : '';
 }

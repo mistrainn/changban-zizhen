@@ -325,13 +325,6 @@ button.has-unlock:before,.hall-tabs .pending-find:before{content:"";position:abs
 }
 
 /* 国君专长始终可预览，解锁后加盖绿色等级签。 */
-.talent-list{margin:.66em 0 0;display:grid;gap:.5em;border-top:1px solid #b89b6545;padding-top:.68em}
-.talent{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.62em;align-items:start;
-  color:#65583f;font-size:.88em;line-height:1.53}
-.talent b{color:#7d5229;background:#efe0c1;border:1px solid #ceb27d66;font-weight:600;
-  border-radius:.29em;letter-spacing:.02em;white-space:nowrap;padding:.04em .42em}
-.talent.earned{color:#194c3b}
-.talent.earned b{background:#215848;color:#fff0c9;border-color:#1d4c42}
 .pages .entry{position:relative}
 #sheet .entry .seal-sign{position:absolute;right:.5em;top:.54em;font:normal .92em/1 var(--brush);padding:.17em;
   border:1.5px solid currentColor;border-radius:23%;color:#9c6218;background:#ffecb4;transform:rotate(8deg)}
@@ -341,7 +334,71 @@ button.has-unlock:before,.hall-tabs .pending-find:before{content:"";position:abs
 #sheet .pages .trace small{font-size:.85em;color:#73572f}
 #sheet .seal-guide{padding:.63em .74em;border-radius:.45em;color:#7f411d;background:#f2e3ce}
 @media(max-width:420px){
-  #sheet .rank-body .talent{display:block;line-height:1.66;font-size:.9em}
-  #sheet .talent b{display:inline-block;margin:0 .46em .12em 0;font-size:.94em;padding:.01em .38em}
   #sheet .entry .seal-sign{top:.32em;right:.27em;font-size:.81em}
+}
+
+/* 国君双策 */
+.hall-scroll[data-page=rulers]{background:linear-gradient(#fcf7e9bf,#f4eed6d4),url("assets/art/tex-paper.webp") center/320px}
+.hall-scroll[data-page=rulers] .hall-view{height:100%;padding:.65em clamp(10px,4vw,28px)}
+.policy-page{display:flex;flex-direction:column;gap:.58em;min-height:100%;padding-bottom:.3em}
+.sovereigns{display:grid;grid-template-columns:repeat(5,1fr);gap:.2em;padding:.19em;background:#d9ca9b4d;border:1px solid #b398644a;border-radius:.44em}
+.sovereigns button{position:relative;padding:0;min-height:2.76em;color:#655332;font-weight:600;border-radius:.32em}
+.sovereigns button[aria-pressed=true]{color:#ffefbd;background:#204c41;box-shadow:inset 0 0 0 1px #987442,0 2px 3px #22110026}
+.sovereigns .deployed:after{content:"";position:absolute;left:50%;bottom:.18em;width:.35em;height:.35em;transform:translateX(-50%) rotate(45deg);background:#b93722}
+.sovereigns .deployed[aria-pressed=true]:after{background:#ffe6a0}
+.policy-head,.decision-info{display:grid;align-items:center;grid-template-columns:auto 1fr auto;gap:.25em .65em;border:1px solid #ba9c63;border-radius:.46em;padding:.7em .8em}
+.policy-head{background:linear-gradient(95deg,#f8edcded,#f8eedb9c),var(--mountains) center/cover}
+.policy-head .crest-tile{grid-row:1 / 3;font-size:1.1em}
+#sheet .policy-page h3{font:normal 1.58em/1.22 var(--brush);margin:0;color:#224d42}
+#sheet .policy-page h3 small{font:normal .57em/1.3 var(--body,serif);color:#855a22;white-space:nowrap}
+#sheet .policy-page p{font-size:.97em;line-height:1.5;grid-column:2/-1;margin:0;color:#51462d}
+#sheet .policy-page :is(.choose,.purchase){min-width:0;min-height:2.7em;padding:.24em .72em;gap:.2em;white-space:nowrap;flex-direction:row}
+.policy-title,.decision-row{display:grid;grid-template-columns:1fr 3.5em 1fr;text-align:center;align-items:center}
+.policy-title{font-size:1.18em;color:#773e1b;font-weight:700;margin:.14em 0 -.2em}
+.policy-title small{font-weight:500;color:#896b3f;font-size:.75em}
+.policy-tree{flex:1;display:grid;grid-template-rows:repeat(4,minmax(54px,1fr));position:relative}
+#sheet .policy-tree .policy-line{position:absolute;inset:0;pointer-events:none;width:100%;height:100%;fill:none;stroke:#b57b2e;stroke-width:2.4;stroke-linejoin:round;filter:drop-shadow(0 0 2px #ffc447)}
+.decision-row{position:relative;padding:5px 0}
+.decision-row span{justify-self:center;color:#816b4d;font-size:.91em}
+.decision-row .learned{background:#235347;border:1px solid #ad8d4b;border-radius:3px;color:#fff2c1;padding:.22em .35em}
+#sheet .decision{position:relative;border:1px solid #b18a50;background:linear-gradient(#fffdf5e8,#f1e3c8e8),url("assets/art/tile-stele.webp") center/cover;border-radius:.16em;
+  box-shadow:inset 0 0 0 2px #fff4d366,0 2px 0 #9b7b4b96;color:#365449;font:normal 1.04em/1.15 var(--brush);letter-spacing:.035em;padding:0 .13em;white-space:nowrap;height:100%}
+#sheet .decision.waiting{background:#eae2cd;border-style:dashed;color:#766443;box-shadow:none}
+#sheet .decision.taken{color:#633515;background:linear-gradient(155deg,#fff0bfe8,#ffe29ae8 45%,#e8b95fe8),url("assets/art/tile-stele.webp") center/cover;border-color:#ad792f;
+  box-shadow:inset 0 0 0 2px #fff2bc,0 0 9px #dca34175,0 2px #b18c41}
+#sheet .decision.viewed{outline:2px solid #ae422b;outline-offset:1px}
+#sheet .decision svg{position:absolute;width:.92em;height:.92em;right:.15em;bottom:.12em;color:#923d20}
+.decision-info{grid-template-columns:1fr auto;min-height:7.8em;background:#fff9e9;border-left:4px solid #ad462d}
+#sheet .decision-info h3{color:#8b3622;font-size:1.4em}
+#sheet .decision-info p{grid-column:1/-1}
+#sheet .decision-info .choose{color:#fff0bf;background:#266151}
+.decision-info strong,.decision-info small{color:#745427;font-size:.92em;padding:.34em}
+#sheet .next-tier{display:flex;align-items:center;justify-content:center;gap:.42em;font-weight:600;color:#75411b;min-height:2.75em}
+.next-tier img{width:1.65em;height:1.65em}.next-tier svg{width:1em;height:1em}
+@media(max-height:730px),(max-width:365px){
+  .hall-scroll[data-page=rulers] .hall-view{padding:.43em .68em}
+  .policy-page{gap:.44em}.policy-head,.decision-info{padding:.46em .55em;gap:.16em .42em}
+  .policy-head .crest-tile{font-size:.83em}
+  #sheet .policy-page h3{font-size:1.3em}
+  #sheet .policy-page p{font-size:.9em;line-height:1.36}
+  .policy-tree{grid-template-rows:repeat(4,minmax(46px,1fr))}
+  .decision-info{min-height:6.15em}
+  #sheet .policy-page :is(.choose,.purchase){padding:.2em .48em;min-height:2.5em}
+  .policy-title{font-size:1.07em}
+}
+#sheet .policy-page h3 small{display:inline;vertical-align:middle;margin-left:.22em}
+@media(max-height:655px){
+  #sheet.hall-sheet:has([data-page=rulers]) .hall-head{padding:.35em .6em}
+  #sheet.hall-sheet:has([data-page=rulers]) .hall-tabs button{padding:.35em 0;min-height:35px}
+  #sheet.hall-sheet:has([data-page=rulers]) .hall-foot{padding:.26em .64em;gap:.25em}
+  #sheet.hall-sheet:has([data-page=rulers]) .hall-foot .btn{min-height:35px;padding:.18em .5em}
+  .sovereigns button{min-height:2.25em}
+  .policy-page{gap:.26em;padding-bottom:0}
+  .policy-tree{grid-template-rows:repeat(4,minmax(41px,1fr))}
+  .decision-row{padding:4px 0}
+  #sheet .policy-page h3{font-size:1.23em}
+  .policy-head .crest-tile{font-size:.69em}
+  .decision-info,.policy-head{padding:.34em .42em}
+  .decision-info{min-height:5.8em}
+  #sheet .next-tier{min-height:2em;font-size:.88em}
 }

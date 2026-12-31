@@ -1,3 +1,4 @@
+import { bondPower } from './policies.js';
 /* 武将只描述出招。伤害归属、持续效果和各自的计时器由战斗层统一处理。 */
 import { point, dist2, pathAt, near } from './field.js';
 import { feat, tally } from './war.js';
@@ -178,7 +179,7 @@ function splitArrows(g, t, first) {
     feat(g.s, mu, 6 - (m.wounds || 0));
     m.wounds = 6;
     m.wound = 3;
-    for (let i = 0; i < 3 && alive(m); i++) g.damageMob(m, t.damage, t, true, 1.1);
+    for (let i = 0; i < 3 && alive(m); i++) g.damageMob(m, t.damage, t, true, 1.1 * bondPower(g));
   }
 }
 const distance = (t, m) => 1 + 0.8 * Math.min(1, Math.sqrt(dist2(t, m)) / 4.1);
@@ -375,7 +376,7 @@ function torch(g, t, p) {
       end,
       ttl: 3,
       tick: 0,
-      dps: t.damage * 0.65 * p.power,
+      dps: t.damage * 0.65 * p.power * bondPower(g),
       owner: t.k,
     };
     g.addZone(wall);
@@ -397,7 +398,13 @@ function freeTorch(g, zhang, boss) {
   const wu = partner(g, zhang, '吴广');
   if (!wu) return;
   const sweep = { start: g.s.path.length - 1, end: 0 };
-  const p = { t: wu, power: 1, targets: g.s.mobs.filter(alive).sort(ahead), sweep, skillStyle: 'torch' };
+  const p = {
+    t: wu,
+    power: bondPower(g),
+    targets: g.s.mobs.filter(alive).sort(ahead),
+    sweep,
+    skillStyle: 'torch',
+  };
   signal(g, zhang, wu, boss, 'torch');
   torch(g, wu, p);
   g.emit('relay', p);
@@ -422,7 +429,7 @@ function teaRetort(g, tea, count) {
       if (!alive(m)) continue;
       freeze(g, lu, m);
       encase(g, m, 0.85);
-      g.damageMob(m, lu.damage, lu, true, 1.8, false, '', false, 3);
+      g.damageMob(m, lu.damage, lu, true, 1.8 * bondPower(g), false, '', false, 3);
     }
     signal(g, tea, lu, boss, 'counter');
     g.emit('relay', p);
@@ -513,6 +520,7 @@ const moves = {
         // 相邻的折返路段在里程上可能相差大半张地图。跨路拉到前面仅在
         // 眩晕期间生效，避免张飞替刚入场的敌人越过整道防线。
         if (Math.abs(dest - m.d) > 2 * r && m.d < g.s.path.length - 1) m.returnLane ??= m.d;
+        else if (dest < m.d && g.s.waveTime > 90) m.returnLane ??= g.retreat(m.d, m.d - dest);
         // 跨弯时沿里程插值会把有韧性的敌人送到弯道远端。聚拢统一落到
         // 同一格，韧性仍会缩短敌军被定身的时间。
         m.d = dest;
@@ -531,7 +539,7 @@ const moves = {
       const targets = around(g, p.center, guan.range + 0.45);
       if (targets.length) {
         signal(g, t, guan, p.center, 'crescent');
-        harvest(g, guan, targets, (m, n) => g.damageMob(m, guan.damage, guan, false, n));
+        harvest(g, guan, targets, (m, n) => g.damageMob(m, guan.damage, guan, false, n * bondPower(g)));
       }
     }
   },
@@ -560,7 +568,8 @@ const moves = {
     feat(g.s, t, allies.length);
     const ma = partner(g, t, '马良');
     if (ma) {
-      for (const a of allies) a.clock.inkDragon = Math.max(3, a.clock.inkDragon || 0);
+      for (const a of allies)
+        a.clock.inkDragon = Math.max(3 * (g.terms.bondAmp ? 1.5 : 1), a.clock.inkDragon || 0);
       feat(g.s, ma, allies.length);
       signal(g, t, ma, t, 'dragons', { targets: allies });
     }
@@ -599,7 +608,7 @@ const moves = {
       hit(m, 2.1 * (1 + 0.15 * i) * (count ? 0.8 ** count : 1), true);
       if (spark) {
         chain.extra = Math.min(t.awake ? 4 : 3, chain.extra + 1);
-        for (const v of around(g, m, 1.05)) hit(v, 0.62, true);
+        for (const v of around(g, m, 1.05)) hit(v, 0.62 * bondPower(g), true);
         signal(g, t, wu, m, 'spark');
       }
     }
@@ -750,11 +759,12 @@ const moves = {
     }
     for (const m of splashed) hit(m, 1.65);
     feat(g.s, t, splashed.size);
-    for (const z of mines) g.explodeMine(z);
+    for (const z of mines) g.explodeMine(z, true, true);
     if (echoes) {
       // 余震沿落点扩开。即使首击已经清掉近敌，也能震到跟进的后排。
       const targets = new Set([...p.targets, ...splashed, ...around(g, t, t.range + 1)]);
-      for (let wave = 0; wave < echoes; wave++) for (const m of targets) if (alive(m)) hit(m, 1.65);
+      for (let wave = 0; wave < echoes; wave++)
+        for (const m of targets) if (alive(m)) hit(m, 1.65 * bondPower(g));
       signal(g, guan, t, t, 'quakes', { echoes });
     }
   },
@@ -847,18 +857,21 @@ const moves = {
   },
 };
 
-function cast(g, t, list, targets = []) {
+function cast(g, t, list, targets = [], echo = false) {
   const c = t.clock,
     d = t.def,
-    ordered = !!c.order;
-  c.skill = ordered ? 0 : t.skillCd;
-  if (ordered) delete c.order;
-  const power = c.verse ? 1.25 : 1;
-  delete c.verse;
+    ordered = !echo && !!c.order;
+  const power = !echo && c.verse ? 1.25 : echo && g.terms.decreeEcho ? 1.2 : 1;
+  if (!echo) {
+    c.skill = ordered ? 0 : t.skillCd;
+    if (ordered) delete c.order;
+    delete c.verse;
+  }
   const p = {
     t,
     targets,
     ordered,
+    echo,
     power,
     skillName: t.awake?.[0] || d.skillName,
     skillStyle: d.skillStyle,

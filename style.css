@@ -414,3 +414,28 @@ body:not(.quiet) #bench .writ-mark{animation:stamp-in .35s ease-out both}
 #capital.peril .capital-art{animation:peril .78s ease-in-out infinite}
 @keyframes peril{50%{filter:drop-shadow(0 0 .15em #ff3216) brightness(1.24)}}
 .in-danger .piece{animation:danger-pulse .56s ease-in-out infinite alternate}@keyframes danger-pulse{to{filter:brightness(1.35) drop-shadow(0 0 .22em #ff5738)}}
+
+/* 策论在阵前的落点 */
+#sites:not([hidden]){position:absolute;inset:0;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(9,1fr);z-index:12;background:#10211b63}
+#sites button{margin:2px;border:2px solid #ffdf7c;background:#fbdd753b;box-shadow:0 0 5px #ffe28e,inset 0 0 6px #61441b94;border-radius:4px;touch-action:manipulation}
+#sites button:active{background:#fff1a476}
+#capital.shielded .capital-art{filter:drop-shadow(0 0 .06em #ffcd4e) drop-shadow(0 0 .14em #f6a520)}
+#capital.shielded #hearts{outline:.034em solid #fef09a;box-shadow:0 0 .11em #e1921b}
+.terrain-base.jade{filter:hue-rotate(36deg) saturate(1.4);box-shadow:inset 0 0 .19em #45755d}
+#tierOdds .star-5{color:#f2beff}
+#tierOdds.dense{gap:.26em}
+@media(max-width:400px){
+  .cap:has(#tierOdds.dense) h2{display:none}
+  .cap:has(#tierOdds.dense){gap:.38em}
+}
+#recruit.gift img{display:none}
+#recruit.gift #cost{color:#5f3518;font-size:.96em}
+#sheet .works-list{display:grid;gap:.52em;margin:.75em 0}
+#sheet .works-list button,#sheet .deputy-list button{display:flex;align-items:center;gap:.75em;padding:.78em;border-radius:.18em;background:linear-gradient(#fffdf3e8,#f1e3c7e8),url("assets/art/tex-paper.webp") center/320px;color:#4b4028;text-align:left;
+  border:1px solid #b89a61;line-height:1.5;min-height:44px}
+#sheet .works-list button{white-space:normal;justify-content:flex-start}
+#sheet .works-list b{flex:none;color:#275b50;font-size:1.15em}
+#sheet .works-list span{font-size:.94em}
+#sheet .deputy-list{display:grid;grid-template-columns:1fr 1fr;gap:.5em}
+#sheet .deputy-list button{justify-content:center;padding:.5em .18em}
+#sheet .deputy-list button[aria-pressed=true]{background:#25574d;color:#fff0bc;opacity:1}

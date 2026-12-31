@@ -5,9 +5,11 @@ import { $, icon } from './ui.js';
 const tabs = { home: '备战', book: '字谱', rulers: '国君', fields: '战场', picks: '点将', trials: '天命' };
 const fieldIcon = { 官渡: 'fire', 八卦阵: 'hold', 虎牢关: 'stone' };
 const seal = (rank) => (rank >= 5 ? '朱砂' : rank >= 3 ? '淡金' : '');
-const hasEdict = (p) =>
-  rules.talents({ ruler: p.plan.ruler, rank: p.rulers[p.plan.ruler], pure: p.plan.pure }).edict;
-const fieldDef = (p, id, lv) => rules.tacticFor(id, lv, hasEdict(p));
+function previewTerms(p, field = p.plan.field || '官渡', lv = p.fields[field] || 1) {
+  const run = { ...rules.planFor(p, field), fieldLevel: lv };
+  return rules.termsFor({ run, field, court: { ruler: run.ruler } });
+}
+const fieldDef = (p, id, lv) => previewTerms(p, id, lv).tactic;
 const sections = Object.keys(rules.volumes);
 const int = (n) => String(Math.floor(n)).padStart(2, '0');
 const time = (n) => int(n / 60) + ':' + int(n % 60);
@@ -66,13 +68,14 @@ function home(p) {
     : '解锁后可自选，路线仍然随机';
   const unlocked = p.earned >= rules.trialUnlock,
     lv = p.rulers[k];
-  const skills = [r.third, r.fifth].filter((_, i) => lv >= 3 + 2 * i);
-  const highlight = skills.length ? skills.map((x) => x[0]).join(' · ') + '　' + skills.at(-1)[1] : r.desc;
+  const selected = rules.chosenNodes(k, rules.pathFor(p, k)),
+    terms = previewTerms(p);
+  const highlight = selected.length ? selected.map(([name]) => name).join(' · ') : r.desc;
   return (
     modes(p) +
     `<button class="banner ${k}" data-h="tab" data-id="rulers">
-    ${crest(k)}<span><h3>${r.name} <small>${r.title} · ${p.rulers[k]} 级</small></h3>
-    <strong>${r.style}　体力 ${5 - Number(k === 'wei') - Number(a.trials.includes('frail'))}　开局 ${rules.startFood(lv)} 桃</strong><p>${highlight}</p></span>${icon('next')}</button>
+    ${crest(k)}<span><h3>${r.name} <small>${r.title} · ${rankName[lv]}</small></h3>
+    <strong>${r.style}　体力 ${terms.life - Number(!!terms.bloodSupply)}　开局 ${terms.openingFood} 桃</strong><p>${highlight}</p></span>${icon('next')}</button>
     <div class="path-list">
     ${link('fields', fieldIcon[a.field] || 'flag', '战场', a.field || '随机', field)}
     ${link('picks', 'seal', '点将', a.picks.join(' · ') || '未钦点', '换牌权重 ×' + rules.weight + ' · 命中亮印')}
@@ -92,35 +95,69 @@ function pickBtn(p, type, id) {
   const active = p.plan[type] === id;
   return `<button class="choose" data-h="equip" data-kind="${type}" data-id="${id}" aria-pressed="${active}">${active ? icon('check') + '已选' : type === 'field' ? '选用' : '出战'}</button>`;
 }
-function rulerPage(p) {
-  return (
-    gridTitle('择主出征', '2、4 级补给 · 3、5 级专长') +
-    `<div class="rank-list">${rules.lords
-      .map((id) => {
-        const r = rules.rulers[id],
-          lv = p.rulers[id];
-        const perks = [3, 5]
-          .map((n) => {
-            const [name, desc] = rules.promotion(id, n);
-            return `<div class="talent ${lv >= n ? 'earned' : ''}"><b>${n} 级 · ${name}</b><span>${desc}</span></div>`;
-          })
-          .join('');
-        return `<article class="rank-row ${p.plan.ruler === id ? 'chosen' : ''}">
-      ${crest(id)}
-      <div class="rank-body"><h3>${r.name} <small>${r.title} · ${r.style}</small></h3><p>${r.desc}</p>
-      <div class="rank-note">${stars(lv)} ${lv ? lv + ' 级 · 开局 ' + rules.startFood(lv) + ' 桃' + (lv >= 4 ? ' · 驰援 +2' : '') : '未解锁'}</div>
-      <div class="talent-list">${perks}</div></div>
-      <div class="rank-actions">${lv ? pickBtn(p, 'ruler', id) : ''}${buyBtn(p, 'rulers', id)}</div>
-    </article>`;
-      })
-      .join(
-        ''
-      )}</div><p class="muted-row">2 级开局 ${rules.startFood(2)} 桃，3 级 ${rules.startFood(3)} 桃。4 级开局 ${rules.startFood(4)} 桃，每点体力多获 2 桃驰援。所有国君均有一次虎符救驾。天命「背水」会禁用虎符。</p>`
-  );
+const rankName = ['未解锁', '一阶', '二阶', '三阶', '四阶', '五阶'];
+
+function rulerPage(p, view) {
+  const id = view.lord,
+    rank = p.rulers[id],
+    lord = rules.rulers[id];
+  const tree = rules.policyTrees[id],
+    path = rules.pathFor(p, id);
+  const tier = view.tier,
+    side = view.side;
+  const [name, desc] = tree.rows[tier - 2][side];
+  const selected = path[tier - 2] === (side ? 'R' : 'L');
+  const bar = rules.lords
+    .map((key) => {
+      const inUse = p.plan.ruler === key;
+      const result = rules.rulers[key].name;
+      return `<button data-h="lord" data-id="${key}" aria-pressed="${key === id}" class="${inUse ? 'deployed' : ''}" aria-label="${result}，${rankName[p.rulers[key]]}${inUse ? '，出战中' : ''}">${result}</button>`;
+    })
+    .join('');
+  const choices = tree.rows
+    .map((row, i) => {
+      const n = i + 2;
+      const node = (j) => {
+        const active = path[i] === (j ? 'R' : 'L');
+        const inspected = tier === n && j === side;
+        return `<button data-h="inspect" data-id="${n}" data-side="${j}" aria-pressed="${active}" aria-label="${rankName[n]}${row[j][0]}${rank < n ? '，未解锁' : ''}" class="decision${active ? ' taken' : ''}${inspected ? ' viewed' : ''}${rank < n ? ' waiting' : ''}">${row[j][0]}${active ? icon('check') : ''}</button>`;
+      };
+      return `<div class="decision-row">${node(0)}<span class="${rank >= n ? 'learned' : ''}">${rankName[n]}</span>${node(1)}</div>`;
+    })
+    .join('');
+  const route = Array.from(path, (s, i) => [s === 'L' ? 33 : 67, 50 + 100 * i]);
+  const line = route
+    .map(([x, y], i) => {
+      const [prev, top] = route[i - 1] || [50, 0];
+      return `M${prev},${top} V${y - 50} H${x} V${y}`;
+    })
+    .join(' ');
+  const action =
+    tier > rank
+      ? tier === rank + 1
+        ? buyBtn(p, 'rulers', id)
+        : `<small>${rankName[tier]}解锁</small>`
+      : selected
+        ? '<strong class="in-force">已选此策</strong>'
+        : `<button class="choose" data-h="equip" data-kind="policy" data-id="${id}:${tier}:${side ? 'right' : 'left'}">免费切换</button>`;
+  const select = rank ? pickBtn(p, 'ruler', id) : buyBtn(p, 'rulers', id);
+  return `<div class="policy-page">
+    <div class="sovereigns" role="group" aria-label="查看国君">${bar}</div>
+    <div class="policy-head">${crest(id)}<h3>${tree.core} <small>${rankName[rank]}</small></h3>
+    ${select}<p>${lord.desc}</p></div>
+    <div class="policy-title"><span>${tree.paths[0]}</span><small>双策</small><span>${tree.paths[1]}</span></div>
+    <div class="policy-tree">
+      <svg class="policy-line" viewBox="0 0 100 400" preserveAspectRatio="none" aria-hidden="true"><path d="${line}" vector-effect="non-scaling-stroke"/></svg>
+      ${choices}
+    </div>
+    <div class="decision-info" aria-live="polite"><h3>${name}</h3>${action}<p>${desc}</p></div>
+    ${rank && rank < 5 && tier !== rank + 1 ? `<button class="next-tier" data-h="inspect" data-id="${rank + 1}" data-side="${tree.default === 'RRRR' ? 1 : 0}">查看${rankName[rank + 1]}双策 ${price(rules.priceFor(p, 'rulers', id))}${icon('next')}</button>` : ''}
+  </div>`;
 }
+
 function fieldPage(p) {
   return (
-    gridTitle('古战场', hasEdict(p) ? '已计入急诏 · 冷却 −25%' : '每升 1 级，战法冷却 −1.5 秒') +
+    gridTitle('古战场', previewTerms(p).edictCut ? '已计入急诏 · 冷却 −20%' : '每升 1 级，战法冷却 −1.5 秒') +
     `<article class="rank-row random ${!p.plan.field ? 'chosen' : ''}">
     <span class="field-tile">${icon('shuffle')}</span><div class="rank-body"><h3>随机战场</h3>
     <p>三个战场均可能出现，保留已获得的等级。</p></div>${pickBtn(p, 'field', '')}</article>
@@ -192,7 +229,7 @@ function atlas(p, section, s) {
   const clues = {
     heroes: '见过的字会留下半名线索。按顺序横排或竖排成将，结算后入谱。',
     bonds: '找出另一位有渊源的名将，同时出战点亮羁绊。',
-    awake: '双七星或三星共享字可觉醒。五级李煜只需二星，墨池再降一星。',
+    awake: '双七星或三星共享字可觉醒。李煜选「浅斟叠韵」只需二星，墨池再降一星。',
     bosses: '击破敌将才能入谱，虎贲驱退不计击破。',
   };
   function trace(n, i) {
@@ -329,8 +366,10 @@ function nextPurchase(p, kind, id) {
   if (kind === 'slots') effect = '可同时钦点两个不同的字，互不叠加。';
   else if (!lv) effect = kind === 'fields' ? '可自选此战场，路线和地格仍然随机。' : rules.rulers[id].desc;
   else if (kind === 'rulers') {
-    const [name, desc] = rules.promotion(id, lv + 1);
-    effect = '<strong>' + name + '</strong>　' + desc;
+    const nodes = rules.policyTrees[id].rows[lv - 1];
+    effect =
+      nodes.map(([label, text]) => '<strong>' + label + '</strong>　' + text).join('</p><p>') +
+      '</p><p>两策一同解锁，每次择一，随时免费切换。';
   } else
     effect =
       rules.battlefields[id].name +
@@ -397,11 +436,19 @@ class Hall {
     this.api = api;
   }
   open(tab = 'home', section = 'heroes') {
+    this.inspectLord(this.api.profile().plan.ruler);
     this.tab = tab;
     this.section = section;
     this.dialog = null;
     this.message = '';
     this.draw(true);
+  }
+  inspectLord(id) {
+    const p = this.api.profile(),
+      rank = p.rulers[id];
+    const tier = Math.min(5, Math.max(2, rank + 1));
+    const route = rules.pathFor(p, id)[tier - 2] || rules.policyTrees[id].default?.[tier - 2] || 'L';
+    this.view = { lord: id, tier, side: Number(route === 'R') };
   }
   draw(top = false) {
     const sheet = $('sheet'),
@@ -412,7 +459,7 @@ class Hall {
     const views = {
       home,
       book: () => atlas(p, this.section, s),
-      rulers: rulerPage,
+      rulers: () => rulerPage(p, this.view),
       fields: fieldPage,
       picks: writPage,
       trials: trialPage,
@@ -451,8 +498,8 @@ class Hall {
       </div>`;
     // 首次进入仍给具体解锁按钮留定位标记，离开后不再重复提示这批价位。
     if (tabsWithUnlock.has(tab)) {
-      for (const b of sheet.querySelectorAll('.purchase')) {
-        if (!hints.some((u) => u.kind === b.dataset.kind && u.id === b.dataset.id)) continue;
+      for (const b of sheet.querySelectorAll('.purchase, [data-h=lord]')) {
+        if (!hints.some((u) => u.kind === (b.dataset.kind || 'rulers') && u.id === b.dataset.id)) continue;
         b.classList.add('has-unlock');
         b.setAttribute('aria-label', b.getAttribute('aria-label') + '，当前可解锁');
       }
@@ -495,6 +542,8 @@ class Hall {
       const order = this.dialog;
       this.dismiss();
       const err = rules.purchase(p, order.kind, order.id);
+      if (!err && order.kind === 'rulers' && this.view.tier === p.rulers[order.id])
+        rules.equip(p, 'policy', order.id + ':' + this.view.tier + ':' + (this.view.side ? 'right' : 'left'));
       if (!err && order.auto) rules.equip(p, order.kind === 'rulers' ? 'ruler' : 'field', order.id);
       this.message =
         err ||
@@ -502,7 +551,12 @@ class Hall {
           (order.auto ? '已解锁并选用' : order.kind === 'slots' ? '已解锁' : '已升阶');
       this.api.commit(!err);
     } else if (this.dialog) return;
-    else if (h === 'apply') {
+    else if (h === 'lord') {
+      this.inspectLord(id);
+    } else if (h === 'inspect') {
+      this.view.tier = Number(id);
+      this.view.side = Number(b.dataset.side);
+    } else if (h === 'apply') {
       this.api.apply();
       return;
     } else if (h === 'tab' || h === 'advance') {

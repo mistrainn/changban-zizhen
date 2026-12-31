@@ -76,8 +76,9 @@ export function createHUD({ slots, emblems, sfx, pref }) {
   }
   function render(game, input, breath, record) {
     const s = game.s;
-    if (s.life !== hpPrev) {
-      hpPrev = s.life;
+    const gateKey = s.life + (s.court.shield ? 10 : 0) + (s.court.used ? 100 : 0);
+    if (gateKey !== hpPrev) {
+      hpPrev = gateKey;
       renderCapital(game);
     }
     if (s.food !== foodPrev) {
@@ -88,27 +89,27 @@ export function createHUD({ slots, emblems, sfx, pref }) {
     set('record', record + ' 波');
     set('runInfo', '第' + game.wave.n + '波 · ' + strTime(s.time));
     set('kills', s.kills);
-    const tier = rules.barracksTier(s.defeated),
-      stage = rules.barracksStages[tier];
-    if (tier !== tierPrev) {
+    const stage = game.stage;
+    if (stage !== tierPrev) {
       set('tierBadge', stage.seal);
       $('tierBadge').setAttribute('aria-label', stage.seal + '·' + stage.name + '，查看牌面概率');
       $('tierBadge').dataset.stage = stage.name;
-      tierPrev = tier;
+      tierPrev = stage;
+      const percent = (n) => +(n * 100).toFixed(1) + '%';
+      $('tierOdds').innerHTML = stage.odds
+        .map((n, i) => (n ? `<span class="star-${i + 1}">★${i + 1} ${percent(n)}</span>` : ''))
+        .join('');
+      $('tierOdds').classList.toggle(
+        'dense',
+        stage.odds.filter(Boolean).length > 3 &&
+          stage.odds.some((n) => Math.abs(Math.round(n * 100) - n * 100) > 0.001)
+      );
     }
-    const percent = (n) => {
-      const v = +(n * 100).toFixed(1);
-      return v + '%';
-    };
-    $('tierOdds').innerHTML = stage.odds
-      .map((n, i) => (n ? `<span class="star-${i + 1}">★${i + 1} ${percent(n)}</span>` : ''))
-      .join('');
-
     checkDanger(game);
     waves.render(game, slots, tempo(game, input.aiming), breath, urgent, pref.speed, input.selected);
     const recruit = $('recruit'),
       poor = s.food < game.cost;
-    recruit.style.setProperty('--funds', Math.min(1, s.food / game.cost));
+    recruit.style.setProperty('--funds', game.cost ? Math.min(1, s.food / game.cost) : 1);
     if (!poor && recruit.classList.contains('dim') && s.phase === 'fight' && !pref.quietFX)
       blink(recruit, 'funded');
     recruit.classList.toggle('dim', poor);

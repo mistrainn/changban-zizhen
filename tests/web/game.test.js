@@ -269,8 +269,8 @@ test('军府按标签和条目标记，已读跨刷新保存，迎敌不报解�
   await tap(p, '#office');
   assert.equal(await p.locator('.hall-tabs .has-unlock').count(), 2);
   await tap(p, '.hall-tabs [data-id=rulers]');
-  assert.equal(await p.locator('.purchase.has-unlock').count(), C.lords.length - 1);
-  assert.equal(await p.locator('.purchase.has-unlock[data-id=han]').count(), 0);
+  assert.equal(await p.locator('[data-h=lord].has-unlock').count(), C.lords.length - 1);
+  assert.equal(await p.locator('[data-h=lord].has-unlock[data-id=han]').count(), 0);
   await tap(p, '.hall-tabs [data-id=book]');
   assert.equal(await p.locator('.pages .trace').count(), C.names.length);
   assert.doesNotMatch(await text(p, '.pages'), /undefined|赵云|李白/);

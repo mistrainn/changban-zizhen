@@ -42,13 +42,22 @@ export function renderCapital(game) {
   $('sovereign').textContent = game.ruler.name;
   const { life, court: c } = game.s;
   const state = !game.terms.guard ? '禁用' : c.line !== null ? '出击中' : c.used ? '已使用' : '待命';
+  gate.classList.toggle('shielded', !!c.shield);
   gate.classList.toggle('used', c.used || !game.terms.guard);
   gate.classList.toggle('long-name', game.ruler.name.length > 2);
   gate.classList.toggle('critical', life <= 2);
   gate.classList.toggle('marching', c.line !== null);
   gate.setAttribute(
     'aria-label',
-    game.ruler.name + '，体力 ' + life + ' / ' + game.terms.life + '，虎符' + state + '。查看守城规则'
+    game.ruler.name +
+      '，体力 ' +
+      life +
+      ' / ' +
+      game.terms.life +
+      (c.shield ? '，金盾一面' : '') +
+      '，虎符' +
+      state +
+      '。查看守城规则'
   );
   gate.title = game.ruler.name + '　' + life + ' / ' + game.terms.life + '　虎符' + state;
   $('hearts').innerHTML = Array.from(
@@ -91,7 +100,8 @@ class Emblems {
             t.clock.tea > 0 ||
             t.clock.drunk > 0 ||
             t.clock.rapidMax > 0 ||
-            t.royal === '护驾')
+            t.royal === '护驾' ||
+            t.critBonus > 0)
       );
       if (rapid !== v.rapid) {
         v.rapid = rapid;

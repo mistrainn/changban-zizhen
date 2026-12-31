@@ -1,5 +1,7 @@
+import { bossTribute, afterSkill } from './royal.js';
+import { bondPower } from './policies.js';
 /* 命中、击破、持续伤害和战斗时钟。所有战果只在这里结算一次，不依赖画面帧率。 */
-import { point, dist2, pathAt, stepRandom, LIFE } from './field.js';
+import { point, dist2, pathAt, stepRandom } from './field.js';
 import { tally, feat } from './war.js';
 import { foes, bosses, eliteTraits } from './units.js';
 import { attackRange, attackRate, furyBonus, landformAt, landforms } from './camps.js';
@@ -15,11 +17,16 @@ const falling = (c, k, dt) => {
   if (c[k]) c[k] = Math.max(0, c[k] - dt);
 };
 class Battle {
+  // 普通波次保留完整控制。久战后只降低击退位移，避免浅滩与医兵把两军永久留在入口。
+  retreat(d, distance) {
+    const fatigue = Math.min(1, Math.max(0, (this.s.waveTime - 90) / 45));
+    return Math.max(0, d - distance * (1 - 0.92 * fatigue));
+  }
   displace(m, amount, resist = 1) {
     if (m.rage) return;
     const push = amount * (1 - m.tenacity * resist);
-    if (m.returnLane !== undefined) m.returnLane = Math.max(0, m.returnLane - push);
-    m.d = Math.max(0, m.d - push);
+    if (m.returnLane !== undefined) m.returnLane = this.retreat(m.returnLane, push);
+    m.d = this.retreat(m.d, push);
     Object.assign(m, pathAt(this.s.path, m.d));
   }
   duration(m, seconds) {
@@ -32,9 +39,17 @@ class Battle {
     m.stun = Math.max(m.stun, this.duration(m, seconds) * (1 - m.tenacity));
     if (m.blocked) m.blocked = Math.max(m.blocked, m.stun + 3);
   }
-  rollCrit() {
-    const { rate } = this.terms.crit;
-    if (!rate || stepRandom(this.s.run, 'critRng') >= rate) return false;
+  rollCrit(t) {
+    const rate = this.terms.crit.rate + (t?.critBonus || 0);
+    if (!rate) return false;
+    const shared = t?.throne && t.clock.throneCrit;
+    if (shared) delete t.clock.throneCrit;
+    else {
+      if (stepRandom(this.s.run, 'critRng') >= rate) return false;
+      // 只有自然会心会传给近卫，避免近卫之间互相刷新。
+      if (t?.throne)
+        for (const ally of this.towers) if (ally !== t && ally.throne) ally.clock.throneCrit = true;
+    }
     this.s.run.crits++;
     return true;
   }
@@ -47,7 +62,7 @@ class Battle {
     // 刀兵流血与东风、官渡火攻分开保存，以免相互抢走击破。
     m.burn = Math.max(m.burn, seconds);
     if (dps >= m.burnDps) {
-      if (t && this.rollCrit()) {
+      if (t && this.rollCrit(t)) {
         dps *= this.terms.crit.mult;
         tally(this.s, t.k).crits++;
         this.emit('critical', { m, damage: 0 });
@@ -64,7 +79,7 @@ class Battle {
     if (prev && owner === '杜牧') prev.wind = true;
     // 只接续原火剩余的时间。同一团火在两个目标之间传播不会重置五秒寿命。
     if (prev && prev.dps >= dps && prev.left >= left - 1e-7) return false;
-    if (t && this.rollCrit()) {
+    if (t && this.rollCrit(t)) {
       dps *= this.terms.crit.mult;
       tally(this.s, t.k).crits++;
       this.emit('critical', { m, damage: 0 });
@@ -82,7 +97,12 @@ class Battle {
   }
   // 每跳以受击者的位置为准，离开火油段或传火时不继承上一格的加成。
   firePower(m) {
-    return landforms[landformAt(this.s, m)]?.fire || 1;
+    const mult = landforms[landformAt(this.s, m)]?.fire || 1;
+    return this.terms.terrainPower ? 1 + 2 * (mult - 1) : mult;
+  }
+  gatePower(m) {
+    const mult = landforms[landformAt(this.s, m)]?.damage || 1;
+    return this.terms.terrainPower ? 1 + 2 * (mult - 1) : mult;
   }
   spread(m, death = false) {
     const f = m.flame;
@@ -104,7 +124,7 @@ class Battle {
       for (const v of friends)
         this.damageMob(
           v,
-          f.dps * (f.trueFire ? 2 : 1),
+          f.dps * (f.trueFire ? 2 : 1) * (pair ? bondPower(this) : 1),
           null,
           f.trueFire,
           this.firePower(v),
@@ -146,16 +166,17 @@ class Battle {
   ) {
     if (!alive(m)) return false;
     const isBoss = m.k === '将';
-    const crit = !!(!execute && raw > 0 && (t || periodic) && this.rollCrit());
+    const crit = !!(!execute && raw > 0 && (t || periodic) && this.rollCrit(t));
     const baseDamage = raw * bonus;
     let amount = baseDamage;
     if (crit) amount *= this.terms.crit.mult;
     if (t) {
+      if (t.poetSeal) pierce = true;
       if (this.terms.hold && m.d >= this.guardStart) amount *= 1.45;
       if (isBoss) amount *= t.vsBoss;
       if (t.k === '白起') amount *= 1 + furyBonus(t);
       if (t.k === '项羽') {
-        amount *= 1 + 0.25 * (LIFE - this.s.life);
+        amount *= 1 + 0.25 * (this.terms.life - this.s.life);
         if (t.awake && m.d >= (this.s.path.length - 1) * 0.5) amount *= 1.4;
         if (m.d >= (this.s.path.length - 1) * 0.5 || this.s.mobs.some((v) => alive(v) && v.k === '将')) {
           amount *= 1.35;
@@ -176,7 +197,7 @@ class Battle {
     }
     if (pierce !== true && !m.armorBreak && !m.chaos)
       amount *= 100 / (100 + m.armor * (pierce === 0.5 ? 0.5 : 1));
-    if (m.weaken || m.chaos) amount *= 1.4;
+    if (m.weaken || m.chaos || (this.s.court.afterglow && this.s.field === '八卦阵')) amount *= 1.4;
     if (m.wounds) amount *= 1 + 0.06 * m.wounds;
     if (m.exposed) amount *= 1.3;
     if (m.aura === 'ward') amount *= 0.7;
@@ -185,7 +206,7 @@ class Battle {
     }
     // 兼容旧档中尚未结束的伏击区域。
     if (this.s.zones.some((z) => z.style === 'ambush' && inside(m, z, z.r))) amount *= 1.25;
-    amount *= landforms[landformAt(this.s, m)]?.damage || 1;
+    amount *= this.gatePower(m);
     if (shieldMult > 1 && m.shield)
       amount += Math.min(amount * (shieldMult - 1), m.shield * (1 - 1 / shieldMult));
     if (execute) amount = m.hp + m.shield;
@@ -197,7 +218,7 @@ class Battle {
     if (!alive(m)) return false;
     // 战法在持久战中逐渐衰减。名将的破敌与天罚按各自固定比例扣除。
     if (owner === '战法') amount *= (m.aura === 'ward' ? 0.7 : 1) * (1 - 0.5 * veteran(this.s.wave));
-    amount *= landforms[landformAt(this.s, m)]?.damage || 1;
+    amount *= this.gatePower(m);
     return this.applyDamage(m, amount, null, 1, owner);
   }
   applyDamage(m, amount, t = null, bonus = 1, owner = '', crit = false, execute = false) {
@@ -254,6 +275,10 @@ class Battle {
         if (!a.disabled && !a.def.support && inside(m, a, 2.6)) a.clock.rapid = Math.max(a.clock.rapid, 2);
     const elite = m.elite && !isBoss ? eliteTraits[m.k] : null;
     let gain = foes[m.k].drop + (elite?.drop ?? 0) + (s.field === '官渡' && s.kills % 10 === 0 ? 2 : 0);
+    if (this.terms.warProfit && !isBoss) {
+      s.court.troopKills = (s.court.troopKills || 0) + 1;
+      gain += Number(!!elite) + Number(s.court.troopKills % 7 === 0);
+    }
     if (m.bounty && m.bountyOwner) {
       gain++;
       tally(s, '关羽').feat++;
@@ -266,15 +291,18 @@ class Battle {
       delete m.bountyOwner;
     }
     s.food += gain;
-    const eliteCut = Math.min(s.tactic, elite?.cut ?? 0);
+    const eliteCut = elite
+      ? Math.min(s.tactic, elite.cut + (this.terms.edictCut ? this.terms.tactic.cd * 0.35 : 0))
+      : 0;
     s.tactic -= eliteCut;
     const recover = isBoss && s.life < this.terms.life;
     if (isBoss) {
       s.defeated++;
+      bossTribute(this, recover);
       this.disperseGuards(m);
       if (recover) {
         s.life++;
-        if (this.terms.escort) this.pendingRefresh = true;
+        if (this.terms.escort || this.terms.lifeDependent) this.pendingRefresh = true;
       }
       if (this.terms.cut) s.tactic = Math.max(0, s.tactic - this.terms.cut);
     }
@@ -341,18 +369,20 @@ class Battle {
       if (d.style === 'execute') m.mark = 2;
     }
   }
-  castSkill(t, list) {
+  castSkill(t, list, echo = false) {
     if (t.disabled || !t.hero) return;
+    let allies = [];
     if (t.k === '张良' || t.k === '陆羽' || t.k === '马良') {
-      const enemies = t.awake ? this.s.mobs.filter(alive) : list;
-      const allies = supportTargets(this, t, enemies);
-      if (allies.length) castHeroSkill(this, t, enemies, allies);
-      return;
-    }
-    if (t.k === '韩信') {
+      if (t.awake) list = this.s.mobs.filter(alive);
+      allies = supportTargets(this, t, list);
+      if (!allies.length) return;
+    } else if (t.k === '韩信') {
       if (!this.mineSpace(t)) return;
     } else if (!list.length && !(t.k === '杜甫' && this.s.hexes.some(Boolean))) return;
-    castHeroSkill(this, t, list);
+    castHeroSkill(this, t, list, allies, echo);
+    if (echo) return;
+    afterSkill(this, t);
+    if (this.s.court.echo) t.clock.echoIn = 0.32;
   }
   addZone(z) {
     const zones = this.s.zones;
@@ -406,7 +436,7 @@ class Battle {
         this.damageMob(m, z.dps * 0.5, t, true, 1, false, z.owner, true);
       }
   }
-  explodeMine(z, consume = true) {
+  explodeMine(z, consume = true, linked = false) {
     const s = this.s;
     const i = s.zones.indexOf(z);
     if (i < 0) return;
@@ -416,7 +446,16 @@ class Battle {
     this.emit('mine', { z });
     const targets = s.mobs.filter((m) => alive(m) && inside(m, z, z.r));
     for (const m of targets) {
-      this.damageMob(m, z.dps, null, false, 1, false, z.owner, true);
+      this.damageMob(
+        m,
+        z.dps,
+        null,
+        false,
+        linked || z.bonus || !consume ? bondPower(this) : 1,
+        false,
+        z.owner,
+        true
+      );
       if (!alive(m)) continue;
       m.exposed = this.duration(m, 3);
       if (z.awake) this.displace(m, 1);
@@ -506,19 +545,21 @@ class Battle {
       falling(c, 'inkDragon', dt);
       falling(c, 'wait', dt * rate);
       falling(c, 'skill', dt);
-      if (c.wait > 0 && (!t.hero || c.skill > 0)) continue;
+      const echo = c.echoIn && (c.echoIn -= dt) <= 1e-8;
+      if (echo) delete c.echoIn;
+      if (!echo && c.wait > 0 && (!t.hero || c.skill > 0)) continue;
       const cast = t.hero && !c.skill;
       const list = this.targets(t);
-      if (cast) {
+      if (cast || echo) {
         const global = t.k === '张辽' || t.k === '杜甫' || (t.awake && ['赵云', '李白'].includes(t.k));
         let scope = global ? s.mobs.filter(alive) : list;
         if (t.k === '张飞' && !list.length) {
           const radius = (t.range + 0.35) * (t.awake ? 1.5 : 1);
           scope = s.mobs.filter((m) => alive(m) && inside(m, t, radius));
         }
-        this.castSkill(t, scope);
+        this.castSkill(t, scope, !!echo);
       }
-      if (!c.wait) this.attack(t, cast ? this.targets(t) : list);
+      if (!c.wait) this.attack(t, cast || echo ? this.targets(t) : list);
     }
   }
 }

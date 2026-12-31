@@ -1,4 +1,5 @@
 /* 山河字谱、军功与备战。永久进度只在结算和军府操作时写入，战斗读一份开局快照。 */
+import { pathFor, validPath } from './policies.js';
 import { rulers } from './court.js';
 import { battlefields, bonds, legacyBonds } from './camps.js';
 import { names, legacyNames, bosses, glyphs, legacyGlyphs } from './units.js';
@@ -71,7 +72,7 @@ function newProfile() {
     rulers: Object.fromEntries(lords.map((id) => [id, Number(id === 'han')])),
     fields: Object.fromEntries(fields.map((id) => [id, 0])),
     slots: 1,
-    plan: { pure: false, ruler: 'han', field: '', picks: [], trials: [] },
+    plan: { pure: false, ruler: 'han', field: '', picks: [], trials: [], policies: {} },
     records: { ...emptyRecords(), waves: emptyRecords() },
   };
 }
@@ -137,6 +138,7 @@ function purchase(p, kind, id) {
   if (p.merit < price) return '还差 ' + (price - p.merit) + ' 军功';
   if (kind === 'slots') p.slots++;
   else p[kind][id]++;
+  if (kind === 'rulers' && p.plan.policies?.[id] !== undefined) p.plan.policies[id] = pathFor(p, id);
   p.merit -= price;
   return '';
 }
@@ -147,6 +149,16 @@ function equip(p, type, id) {
     return '';
   }
   if (plan.pure) return '请先切回养成无尽';
+  if (type === 'policy') {
+    const [ruler, tier, side, ...extra] = String(id).split(':');
+    if (!lords.includes(ruler) || !/^[2-5]$/.test(tier) || !['left', 'right'].includes(side) || extra.length)
+      return '策论不存在';
+    if (+tier > p.rulers[ruler]) return '请先升至' + tier + '阶';
+    const path = Array.from(pathFor(p, ruler));
+    path[+tier - 2] = side === 'left' ? 'L' : 'R';
+    (plan.policies ??= {})[ruler] = path.join('');
+    return '';
+  }
   if (type === 'ruler' && lords.includes(id) && p.rulers[id]) plan.ruler = id;
   else if (type === 'field' && (id === '' || (fields.includes(id) && p.fields[id]))) plan.field = id;
   else if (type === 'picks' && writs.includes(id)) {
@@ -225,6 +237,12 @@ function validProfile(p) {
     a.trials.some((id) => p.earned < trials[id].unlock)
   )
     return false;
+  if (
+    a.policies !== undefined &&
+    (!obj(a.policies) ||
+      !entries(a.policies).every(([id, path]) => lords.includes(id) && validPath(path, p.rulers[id])))
+  )
+    return false;
   const first = (n) => range(n, 1, p.history.length);
   for (const [section, allowed] of entries(archiveVolumes)) {
     const list = p.book[section];
@@ -258,7 +276,7 @@ function noteFormation(game) {
         log.heroes[t.k] = 0;
         found = true;
       }
-      if (t.awake && !log.awake[t.k]) {
+      if (t.awake && !t.temporary && !log.awake[t.k]) {
         log.awake[t.k] = 1;
         found = true;
       }

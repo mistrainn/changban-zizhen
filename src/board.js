@@ -20,7 +20,7 @@ function campHint(game) {
   if (run.picks.length)
     parts.push('钦点 ' + run.picks.join('·') + ' ×' + rules.weight, '命中 ' + (run.hits || 0));
   if (game.terms.rebate) parts.push(game.rebateDue ? '下批返半价' : 3 - (draws % 3) + ' 批返桃');
-  return parts.join('　') || '点选或拖动 · 长按查看';
+  return parts.join('　') || '选择牌面';
 }
 function updateHint(game, selected) {
   $('tierBar').hidden = selected >= 0;
@@ -41,7 +41,7 @@ function updateHint(game, selected) {
       ? '选择同星牌复制'
       : u?.k === TOOL
         ? game.buildsLeft
-          ? '普通地筑台 · 剩 ' + game.buildsLeft + ' 次'
+          ? (game.terms.buildTerrain ? '自选地形' : '普通地筑台') + ' · 剩 ' + game.buildsLeft + ' 次'
           : digHint
         : u?.k + ' · ' + u?.lv + ' 星';
   const hint = game.threatened(selected)
@@ -192,13 +192,13 @@ export function createBoardView(slots, emblems) {
           'beforeend',
           '<i class="writ-mark" aria-hidden="true">钦</i>'
         );
-      if (ground && s.open[i] && ['high', 'focus', 'inkwell'].includes(s.ground[i])) {
+      if (ground && s.open[i] && ['high', 'focus', 'inkwell', 'jade'].includes(s.ground[i])) {
         b.insertAdjacentHTML(
           'afterbegin',
-          `<span aria-hidden="true" class="terrain-base ${s.ground[i]}"></span>`
+          `<span aria-hidden="true" class="terrain-base ${s.ground[i] === 'jade' ? 'focus jade' : s.ground[i]}"></span>`
         );
         if (!u) b.insertAdjacentHTML('beforeend', landmark(s.ground[i], true));
-        if (u && s.ground[i] === 'inkwell')
+        if (u && ['inkwell', 'jade'].includes(s.ground[i]))
           b.querySelector('.piece').insertAdjacentHTML(
             'beforeend',
             '<i class="ink-mark" aria-hidden="true">墨</i>'
@@ -260,8 +260,14 @@ export function createBoardView(slots, emblems) {
       `当前阵势，${$('stat').textContent}，觉醒 ${awake} 将，点击查看出战阵容和战功榜`
     );
     $('tacticIcon').setAttribute('href', '#i-' + { 官渡: 'fire', 八卦阵: 'hold', 虎牢关: 'stone' }[s.field]);
-    set('cost', game.cost);
-    $('recruit').setAttribute('aria-label', `花 ${game.cost} 桃子换五张，替换余牌`);
+    const cost = game.cost || (s.court.review ? '大阅' : '免费');
+    set('cost', cost);
+    $('recruit').classList.toggle('gift', !game.cost);
+    $('recruit').setAttribute('aria-label', (game.cost ? '花 ' + cost + ' 桃子' : cost) + '换五张，替换余牌');
+    const works = $('works');
+    const remaining = (s.court.gold || 0) + (s.court.works || 0);
+    works.hidden = s.phase !== 'prep' || !remaining;
+    if (!works.hidden) set('works', '营造 · ' + remaining);
   }
   function mark(game, scene, { selected, dragging }, step, canUndo) {
     const s = game.s,

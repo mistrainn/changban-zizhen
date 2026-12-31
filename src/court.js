@@ -1,9 +1,11 @@
+import { policyFlags } from './policies.js';
 /* 字镇山河 · 国君、虎符与战法提示。所有距离都沿路线计，不按直线距离判断危机。 */
-import { has, dist2 } from './field.js';
-import { foes, bosses, attackSlowSources } from './units.js';
+import { has, dist2, FIELD, MAX_STAR } from './field.js';
+import { foes, bosses, attackSlowSources, soldiers } from './units.js';
 import { atRisk, landforms, landformAt } from './camps.js';
 
-const weiSupply = { batches: 10, price: 20, step: 4 };
+export const oldSupply = { batches: 10, price: 20, step: 4 };
+const weiSupply = { batches: 4, price: 20, step: 6 };
 // 五个内部键沿用旧档的购买、出战与价格记录。显示名称和能力以此处为准。
 const rulers = {
   han: {
@@ -13,7 +15,7 @@ const rulers = {
     price: 0,
     style: '守城',
     icon: 'guard',
-    desc: '每失去 1 点体力，获得换牌价三分之一的桃子。其他国君为四分之一。',
+    desc: '濒危时常山卫队清敌，失去体力会得到更多桃子驰援。',
     third: ['缓兵', '靠近王城的青色路段，兵将直接伤害 +45%。受伤存活时，余敌停步 3 秒。'],
     fifth: ['护驾', '每缺 1 点体力，刀、枪、弓、骑攻速提高 25%。体力恢复时同步回落。'],
   },
@@ -24,7 +26,7 @@ const rulers = {
     price: 90,
     style: '连营',
     icon: 'knot',
-    desc: '开局留牌位有一张「影」，能复制同星兵牌或将字。',
+    desc: '开局留牌位赠一张「影」，擅长连营与双将羁绊。',
     third: ['对句', '连营武将攻速 +25%，射程 +0.4 格。断开即失效。'],
     fifth: ['叠韵', '两位不同武将共用一个 2 星字，就能一起觉醒。'],
   },
@@ -35,7 +37,7 @@ const rulers = {
     price: 130,
     style: '征兵',
     icon: 'camp',
-    desc: `基础体力 4 点。前 ${weiSupply.batches} 批固定 ${weiSupply.price} 桃，之后每批涨 ${weiSupply.step} 桃，直至常价。`,
+    desc: `基础体力 4 点，前 ${weiSupply.batches} 批换牌价格平稳，之后逐步恢复常价。`,
     third: ['轻徭', '每换 3 批，返还当批一半桃子，向下取整。'],
     fifth: ['精练', '返桃时最多两张牌额外升 1 星。优先钦点牌，跳过铲与影。'],
   },
@@ -46,7 +48,7 @@ const rulers = {
     price: 150,
     style: '营造',
     icon: 'shovel',
-    desc: '开局留牌位有一把铲。道路旁多一处高台或聚灵格。',
+    desc: '开局留牌位赠一把铲，道路旁额外出现一处营造格。',
     third: ['筑台', '亲手挖开的前两块普通地变成高台。特殊地形不占次数。'],
     fifth: ['榫卯', '高台和聚灵格同时提供两种增益。同一武将的同类效果不叠加。'],
   },
@@ -57,7 +59,7 @@ const rulers = {
     price: 180,
     style: '战法',
     icon: 'fan',
-    desc: '开战即可施法。每击退一名敌将，当前战法冷却减 15 秒。',
+    desc: '开战战法即满能，击退敌将会缩短当前战法冷却。',
     third: ['急诏', '战法冷却再缩短 25%。施法后场上余敌受到的兵将伤害提高 40%，持续 6 秒。'],
     fifth: ['敕令', '施法后，出战武将技能立刻就绪，下次出招免冷却。每将最多存一道令。'],
   },
@@ -77,6 +79,8 @@ function promotion(id, level) {
 }
 // 只依据这局锁定的国君与等级。纯净局和无军府的旧战局无高阶效果，改编成不会即时换能力。
 function talents(run) {
+  // 没有路线的在途旧局只执行当时的固定天赋。新局按本局唯一的路线还原。
+  if (run?.policy !== undefined) return policyFlags(run);
   const level = run && !run.pure ? run.rank : 1,
     id = run?.ruler;
   const third = level >= 3,
@@ -130,14 +134,29 @@ function defend(game, dt) {
     if (m.d < last) return true;
     if (!s.life) return false;
     const harm = Math.min(s.life, foes[m.k].harm);
+    if (c.shield) {
+      c.shield = 0;
+      game.emit('perk', { key: 'shieldBlock', m });
+      return false;
+    }
     if (harm === s.life && !c.used && game.terms.guard) {
       c.used = true;
       c.line = last;
       routed.push(m);
+      if (game.terms.orphan) {
+        c.guardWave = s.wave;
+        const units = s.slots
+          .slice(0, FIELD)
+          .filter((u) => u && has(soldiers, u.k) && u.lv < MAX_STAR)
+          .sort((a, b) => a.lv - b.lv || a.id - b.id)
+          .slice(0, 2);
+        for (const u of units) u.lv++;
+        if (units.length) game.emit('perk', { key: 'orphan', units });
+      }
       game.emit('guard', {});
       return false;
     }
-    const aid = harm * reliefPerLife(game.cost, c.ruler, s.run?.rank);
+    const aid = harm * reliefPerLife(game.price, c.ruler, s.run?.policy === undefined ? s.run?.rank : 1);
     s.life -= harm;
     s.food += aid;
     c.aid += aid;
@@ -150,6 +169,12 @@ function defend(game, dt) {
     if (game.terms.escort) game.refreshField();
     game.emit('perk', { key: 'hold' });
   }
+  if (s.life && s.life < before && game.terms.lastStand && s.life === 1) {
+    s.hexes.fill(null);
+    game.emit('perk', { key: 'lastStand' });
+  }
+  if ((s.life && s.life < before && game.terms.lifeDependent) || (c.line === last && game.terms.orphan))
+    game.refreshField();
   if (routed.length) {
     c.routed += routed.length;
     game.emit('rout', { targets: routed });
@@ -189,10 +214,17 @@ function controlEffects(s, m) {
 }
 
 // 预估到城时间与实际行军使用同一套移速，包括绊马索、伏兵和敌将加速。
+function roadSpeed(s, kind) {
+  if (kind === 'shoal' && s.run?.ruler === 'wu' && s.run.policy?.[1] === 'R') return 0.4;
+  return landforms[kind]?.speed || 1;
+}
 function marchSpeed(s, m, road = true) {
   const skill = bosses[m.boss]?.skill;
   let speed = m.speed;
-  if (road) speed *= landforms[landformAt(s, m)]?.speed || 1;
+  if (road) speed *= roadSpeed(s, landformAt(s, m));
+  if (s.run?.ruler === 'han' && s.run.policy?.[1] === 'R' && m.d >= Math.ceil((s.path.length - 1) * 0.75))
+    speed *= 0.75;
+  if (s.court?.afterglow > 0 && s.field === '虎牢关') speed *= 0.65;
   if (!m.blocked && skill === 'lubu' && m.hp <= m.max * 0.5) speed *= 1.35;
   if (!m.blocked && skill === 'dongzhuo' && m.shield) speed *= 1.3;
   if (m.haste && !m.blocked && !m.chaos) speed *= m.k === '疾' ? 1.45 : 1.4;
@@ -205,7 +237,7 @@ function remainingRoad(s, start) {
   let left = Math.max(0, last - start);
   if (s.landform)
     for (let k = Math.round(start); k < last; k++) {
-      const speed = landforms[s.landform[s.path[k]]]?.speed;
+      const speed = roadSpeed(s, s.landform[s.path[k]]);
       if (speed) left += (k + 0.5 - Math.max(start, k - 0.5)) * (1 / speed - 1);
     }
   return left;

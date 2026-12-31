@@ -341,6 +341,8 @@ test('国君、战场与钦点位的消费守恒，未解锁、军功不足和�
 test('刘恒前期锁价，随后逐步追平常价，击破敌将不能把体力加到五点', () => {
   const p = funded();
   buy(p, 'rulers', 'wei', 5);
+  // 单看连续付费的标价，关掉六批赠抽。
+  assert.equal(C.equip(p, 'policy', 'wei:5:right'), '');
   const g = new Game(543, () => {}, null, p),
     s = g.s;
   assert.equal(s.life, 4);
