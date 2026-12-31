@@ -23,6 +23,8 @@ function campHint(game) {
   return parts.join('　') || '点选或拖动 · 长按查看';
 }
 function updateHint(game, selected) {
+  $('tierBar').hidden = selected >= 0;
+  $('hint').hidden = selected < 0;
   const u = game.s.slots[selected];
   const info = statusLine(game.byCell[selected] || []);
   const hub = game.byCell[selected]?.some((t) => t.hubs.includes(selected));

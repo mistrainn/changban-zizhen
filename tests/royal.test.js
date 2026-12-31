@@ -147,9 +147,10 @@ test('刘恒每三批按实付返桃，精练优先钦点且不升级铲、影�
     assert.equal(games[0].s.drawRng, games[2].s.drawRng);
     const allowed = cards[0].filter((u) => !['铲', '影'].includes(u.k));
     const order = [...allowed.filter((u) => u.writ), ...allowed.filter((u) => !u.writ)];
+    const baseLevels = new Map(cards[0].map((u) => [u.id, u.lv]));
     for (const u of cards[2]) {
       const improved = batch % 3 === 0 && order.slice(0, 2).some((x) => x.id === u.id);
-      assert.equal(u.lv, improved ? 2 : 1);
+      assert.equal(u.lv, improved ? baseLevels.get(u.id) + 1 : baseLevels.get(u.id));
       if (improved && u.writ) found = true;
     }
   }

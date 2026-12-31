@@ -184,6 +184,24 @@ function planChanged(s, p) {
   );
 }
 const weight = 3;
+const barracksStages = [
+  { seal: '一阶', name: '募勇', support: 0, shadow: 0, odds: [0.94, 0.055, 0.005, 0] },
+  { seal: '二阶', name: '练锐', support: 0.12, shadow: 0.01, odds: [0.7, 0.26, 0.038, 0.002] },
+  { seal: '三阶', name: '精兵', support: 0.17, shadow: 0.025, odds: [0.42, 0.42, 0.14, 0.02] },
+  { seal: '四阶', name: '虎贲', support: 0.17, shadow: 0.04, odds: [0.18, 0.42, 0.31, 0.09] },
+  { seal: '五阶', name: '镇国', support: 0.17, shadow: 0.055, odds: [0.05, 0.28, 0.45, 0.22] },
+];
+const barracksTier = (defeated = 0) => Math.min(barracksStages.length - 1, Math.max(0, Math.floor(defeated)));
+const barracksStage = (defeated = 0) => barracksStages[barracksTier(defeated)];
+function drawLevel(tier, random) {
+  let roll = random();
+  const odds = barracksStages[barracksTier(tier)].odds;
+  for (let i = 0; i < odds.length; i++) {
+    roll -= odds[i];
+    if (roll < 0) return i + 1;
+  }
+  return 1;
+}
 function pickLetter(pool, picks, random) {
   if (!picks?.length) return pick(pool, random);
   let total = 0;
@@ -192,25 +210,47 @@ function pickLetter(pool, picks, random) {
   for (const k of pool) if ((roll -= picks.includes(k) ? weight : 1) < 0) return k;
   return pool.at(-1);
 }
-function drawSoldier(picks, random) {
-  if (!picks?.includes('谋') && !picks?.includes('索'))
-    return pick(random() < 0.17 ? ['谋', '索'] : frontline, random);
-  const a = picks.includes('谋') ? weight : 1,
-    b = picks.includes('索') ? weight : 1;
-  const support = 0.085 * (a + b);
-  if (random() < support / (0.83 + support)) return random() < a / (a + b) ? '谋' : '索';
+function drawSoldier(picks, random, tier = 0) {
+  const selected = picks || [],
+    stage = barracksStage(tier),
+    pickedAdvisor = selected.includes('谋'),
+    pickedRope = selected.includes('索');
+  if (!pickedAdvisor && !pickedRope && !stage.support) return pick(frontline, random);
+  const base = stage.support || (pickedAdvisor || pickedRope ? 0.12 : 0);
+  const a = pickedAdvisor ? weight : 1,
+    b = pickedRope ? weight : 1;
+  // 一阶默认不出谋/索，但军府钦点仍保留明显的定向收益，兼容旧局的点将手感。
+  const legacyPick = stage.support === 0 && (pickedAdvisor || pickedRope),
+    support = legacyPick ? 0.085 * (a + b) : (base * (a + b)) / 2,
+    denominator = 1 - (legacyPick ? 0.17 : base) + support;
+  if (random() < support / denominator) return random() < a / (a + b) ? '谋' : '索';
   return pick(frontline, random);
 }
-const shadowChance = (picks) => (picks?.includes('影') ? (0.013 * weight) / (0.987 + 0.013 * weight) : 0.013);
+function shadowChance(tier = 0, picks) {
+  let legacyCall = false;
+  if (Array.isArray(tier)) {
+    picks = tier;
+    tier = 0;
+    legacyCall = true;
+  }
+  const selected = picks?.includes('影'),
+    base = barracksStage(tier).shadow || (selected || legacyCall ? 0.013 : 0),
+    boosted = selected ? base * weight : base;
+  return boosted / (1 - base + boosted);
+}
 
 export {
   planFor,
   planChanged,
   tacticFor,
+  barracksStages,
+  barracksTier,
+  barracksStage,
   termsFor,
   embark,
   validRun,
   pickLetter,
+  drawLevel,
   drawSoldier,
   shadowChance,
   weight,

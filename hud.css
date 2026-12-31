@@ -134,8 +134,12 @@ nav button svg{width:53%;height:53%}
 #quickPlace{font-size:.92em;font-variant-numeric:tabular-nums}
 
 /* 下区兵牌架。第六格独占一列，铜条在独立的空列中，不参与落点判定。 */
-#barracks{grid-row:4;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:10fr 21fr 17fr;
+#barracks{grid-row:4;position:relative;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:10fr 21fr 17fr;
   padding:calc(2*var(--v)) 0 calc(4*var(--v));gap:calc(2.15*var(--v))}
+#tierBanner{position:absolute;z-index:12;left:calc(1.2*var(--u));right:calc(1.2*var(--u));top:-3.05em;display:flex;align-items:center;gap:.65em;padding:.42em .72em;border:1px solid #d4a34f;border-radius:4px;background:linear-gradient(105deg,#182c25f5,#382719f5 68%,#6f291df2);box-shadow:inset 0 0 0 1px #f4d48b55,0 3px 7px #130d0999;color:#f9e8b9;pointer-events:none;animation:tier-rise 2.2s ease-out both}
+#tierBanner b{font:normal 1.2em/1 var(--brush);color:#ffdb79;white-space:nowrap}
+#tierBanner span{font-size:.76em;color:#f3e4c6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes tier-rise{0%{opacity:0;translate:0 .8em;filter:brightness(1.7)}12%,76%{opacity:1;translate:0 0;filter:none}100%{opacity:0;translate:0 -.35em}}
 .cap{gap:.55em}
 .cap h2{font:normal 1.46em/1 var(--brush);color:var(--silk)}
 #hint{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.87em;line-height:1.25;color:var(--quiet)}

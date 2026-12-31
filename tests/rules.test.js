@@ -139,7 +139,7 @@ test('以实际整批购买统计普通字牌比例。铲子不重复开地也�
       if (['soldier', 'glyph'].includes(C.kind(u.k))) normal++;
     }
   }
-  assert.ok(letters / normal > 0.15 && letters / normal < 0.22);
+  assert.ok(letters / normal > 0.18 && letters / normal < 0.25);
   const locked = s.open.findIndex((v, i) => !v && g.onLand(i));
   s.slots[FIELD] = token(TOOL, ++s.id);
   const original = g.locked;
@@ -577,13 +577,15 @@ test('敌军按波次增长，整备、缓时或持久战不抬高同波血量�
   }
   assert.ok(C.levelCost(30) - C.levelCost(20) < C.levelCost(10) - C.levelCost(0));
 });
-test('中后期只提高字牌品质，保持初期单星和兵牌、铲子供给，读档复现同一批牌', () => {
+test('兵营阶位按敌将击破提升星级概率，读档复现同一批牌', () => {
   for (const wave of [3, 16]) {
     const { g, s } = arena('李白');
     for (let n = 2; n <= wave; n++) C.prepareWave(s, n);
     const h = new Game(1, () => {}, clone(s));
     h.s.time = 1500;
+    h.s.defeated = s.defeated = wave === 3 ? 0 : 2;
     let glyphs = 0,
+      eligible = 0,
       stars = 0,
       tools = 0;
     for (let n = 0; n < 380; n++) {
@@ -593,19 +595,19 @@ test('中后期只提高字牌品质，保持初期单星和兵牌、铲子供�
       const batch = s.slots.slice(FIELD, FIELD + PACK);
       assert.deepEqual(batch, h.s.slots.slice(FIELD, FIELD + PACK));
       for (const u of batch) {
-        if (C.kind(u.k) === 'glyph') {
-          glyphs++;
+        if (u.k === C.TOOL) {
+          tools++;
+        } else if (u.k !== C.SHADOW) {
+          eligible++;
           if (u.lv === 2) stars++;
-        } else {
-          assert.equal(u.lv, 1);
-          if (u.k === TOOL) tools++;
+          if (C.kind(u.k) === 'glyph') glyphs++;
         }
       }
     }
     assert.ok(tools >= 190 && tools <= 360);
     assert.ok(glyphs >= 230 && glyphs <= 390);
-    if (wave === 3) assert.equal(stars, 0);
-    else assert.ok(stars / glyphs > 0.19 && stars / glyphs < 0.36);
+    if (wave === 3) assert.ok(stars / eligible > 0.045 && stars / eligible < 0.07);
+    else assert.ok(stars / eligible > 0.38 && stars / eligible < 0.46);
   }
 });
 test('三星共享字只觉醒不同的同时在场武将，拆开、降星和封格即时撤销', () => {

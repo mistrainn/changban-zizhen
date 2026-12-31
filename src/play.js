@@ -122,7 +122,9 @@ let undo = [],
 const seen = new Set();
 let breath = null;
 const hud = createHUD({ slots, emblems, sfx, pref });
-let hintTimer;
+let hintTimer,
+  tierBannerTimer,
+  tierAtWaveStart = 0;
 const hintSeen = new Set();
 const randomSeed = () => ((Date.now() >>> 0) ^ Math.floor(Math.random() * 4294967296)) >>> 0 || 11;
 const routeKey = (s) => s.path.join('.');
@@ -235,6 +237,7 @@ function notify(ev, p) {
     return;
   }
   if (ev === 'start') {
+    tierAtWaveStart = rules.barracksTier(game.s.defeated);
     musicScene();
     changed = true;
     breath = null;
@@ -256,6 +259,9 @@ function notify(ev, p) {
     finishBoardIfDone();
     breath = practice ? null : restWindow(game.s);
     hud.waveCleared(p);
+    const tier = rules.barracksTier(game.s.defeated);
+    if (tier > tierAtWaveStart) showTierBanner(game.s.defeated);
+    tierAtWaveStart = tier;
     sfx.play('waveClear', p);
     drawGrid();
     updateHUD();
@@ -506,6 +512,39 @@ function modal(type, title, content, wide = false) {
   ($('sheet').querySelector('[data-focus]') || $('sheet').querySelector('button'))?.focus({
     preventScroll: true,
   });
+}
+function percent(n) {
+  return +(n * 100).toFixed(1) + '%';
+}
+function barracksGuide() {
+  const current = rules.barracksTier(game.s.defeated),
+    rows = rules.barracksStages
+      .map((stage, i) => {
+        const odds = stage.odds
+          .map((n, j) => (n ? `★${j + 1} ${percent(n)}` : ''))
+          .filter(Boolean)
+          .join('　');
+        return `<div class="${i === current ? 'current' : ''}"><b>${stage.seal} · ${stage.name}</b><span>${odds}　谋/索 ${percent(stage.support)}　影 ${percent(stage.shadow)}</span></div>`;
+      })
+      .join('');
+  const next =
+    current < rules.barracksStages.length - 1
+      ? '再击退 1 位敌将升至' + rules.barracksStages[current + 1].seal
+      : '已达镇国，牌库进入终极阶位';
+  return `<p class="subtitle">已击退 ${game.s.defeated} 位敌将 · ${next}</p><div id="tierTable">${rows}</div><p class="small">铲子固定 1 星。影牌在牌库中固定 1 星，谋士与绊马索会随阶位加入牌池。</p>`;
+}
+function showTierBanner(defeated) {
+  const tier = rules.barracksTier(defeated);
+  if (!tier) return;
+  const stage = rules.barracksStages[tier],
+    banner = $('tierBanner');
+  banner.querySelector('b').textContent = '兵营晋升 · ' + stage.seal + stage.name;
+  banner.querySelector('span').textContent =
+    '★2 ' + percent(stage.odds[1]) + ' · 谋/索 ' + percent(stage.support) + ' · 影 ' + percent(stage.shadow);
+  banner.hidden = false;
+  clearTimeout(tierBannerTimer);
+  tierBannerTimer = setTimeout(() => (banner.hidden = true), 2250);
+  sfx.play('formation');
 }
 function closeModal() {
   overlay = '';
@@ -961,6 +1000,11 @@ function bind() {
       next = rates[(rates.indexOf(pref.speed) + 1) % rates.length];
     changeSpeed(next);
   });
+  $('tierBadge').addEventListener('click', () => {
+    if (!started || overlay || input.pressed) return;
+    sfx.play('ui');
+    modal('detail', '兵营阶位', barracksGuide());
+  });
   // 移动端长按会先打开详情，抬手产生的点击有时落在新弹窗的按钮上。
   $('modal').addEventListener('pointerdown', (e) => {
     pressedInDialog = e.isPrimary;
@@ -1201,6 +1245,7 @@ async function init() {
     : lesson === 'welcome'
       ? new rules.Game(tutorial.seed, notify, null, profile)
       : newRun();
+  tierAtWaveStart = rules.barracksTier(game.s.defeated);
   lastBest = best();
   replayed = profile.history.includes(game.s.seed);
   seen.add(routeKey(game.s));

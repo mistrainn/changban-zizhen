@@ -51,7 +51,16 @@ import {
 } from './camps.js';
 import { Battle } from './battle.js';
 import { defend, marchSpeed, newCourt, rulers, startFood, talents, validCourt, weiSupply } from './court.js';
-import { drawSoldier, embark, pickLetter, shadowChance, termsFor, validRun } from './expedition.js';
+import {
+  barracksTier,
+  drawLevel,
+  drawSoldier,
+  embark,
+  pickLetter,
+  shadowChance,
+  termsFor,
+  validRun,
+} from './expedition.js';
 import { noteCards, noteFormation } from './progress.js';
 import { placeStele, validCombat, validZone } from './war.js';
 import { prepareWave, resumeWaves, validWave, veteran, wavePlan, waveScale } from './waves.js';
@@ -576,14 +585,15 @@ class Game extends Battle {
   }
   drawType(tools = 0) {
     const s = this.s;
+    const tier = barracksTier(s.defeated);
     if (this.locked > tools && (s.dry >= 11 || this.random() < 0.115)) {
       s.dry = 0;
       return TOOL;
     }
     s.dry++;
     const picks = s.run?.picks;
-    if (this.random() < shadowChance(picks)) return SHADOW;
-    if (this.random() >= 0.215) return drawSoldier(picks, () => this.random());
+    if (this.random() < shadowChance(tier, picks)) return SHADOW;
+    if (this.random() >= 0.215) return drawSoldier(picks, () => this.random(), tier);
     // 先抽中一张字牌才有机会偏向已出战的组合。不会补出第一个武将。
     const phase = ramp(s.wave, 2, 11);
     if (phase > 0 && this.random() < 0.32 * phase) {
@@ -630,15 +640,17 @@ class Game extends Battle {
     if (s.food < this.cost) return '桃子不足，击破敌军可获得补给';
     const price = this.cost;
     let tools = Number(s.slots[STASH]?.k === TOOL);
-    const cards = [],
-      twoStar = 0.3 * ramp(s.wave, 5, 15);
+    const cards = [];
     const scripted = s.seed === firstBattle.seed && s.draws === 0 && firstBattle.tutorialDraw;
     for (let i = 0; i < PACK; i++) {
       const k = scripted ? firstBattle.tutorialDraw[i] : this.drawType(tools);
       if (k === TOOL) tools++;
-      const lv = !scripted && twoStar > 0 && has(partners, k) && this.random() < twoStar ? 2 : 1;
-      cards.push(token(k, ++s.id, lv));
+      cards.push(token(k, ++s.id, 1));
     }
+    // 先完成整批牌型抽取，再抽星级，避免升星系统改变同一批的字牌随机序列。
+    if (!scripted)
+      for (const u of cards)
+        if (u.k !== TOOL && u.k !== SHADOW) u.lv = drawLevel(s.defeated, () => this.random());
     const due = this.rebateDue,
       refund = due ? Math.floor(price / 2) : 0;
     const chosen = (u) => s.run?.picks.includes(u.k);

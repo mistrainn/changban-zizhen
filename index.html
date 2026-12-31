@@ -181,7 +181,8 @@
       <button id="undo" disabled><svg><use href="#i-back"/></svg>撤销</button>
     </section>
     <section id="barracks" aria-label="征兵">
-      <div class="cap"><h2>兵营</h2><div id="signal"><span id="hint">长按查看</span><span id="notice" role="status" hidden></span></div><div id="speed" role="group" aria-label="战斗倍速"><span id="tempo">倍速</span><button id="speedToggle" data-rate="1">1×</button></div><span class="supplies" title="桃子"><img class="symbol peach" src="assets/art/ui-peach.webp" alt="桃"><b id="food"></b></span></div>
+      <div id="tierBanner" hidden><b></b><span></span></div>
+      <div class="cap"><h2>兵营</h2><div id="signal"><div id="tierBar"><button id="tierBadge" type="button" aria-label="查看兵营阶位与牌面概率">一阶</button><span id="tierOdds"></span></div><span id="hint" hidden>长按查看</span><span id="notice" role="status" hidden></span></div><div id="speed" role="group" aria-label="战斗倍速"><span id="tempo">倍速</span><button id="speedToggle" data-rate="1">1×</button></div><span class="supplies" title="桃子"><img class="symbol peach" src="assets/art/ui-peach.webp" alt="桃"><b id="food"></b></span></div>
       <div id="bench"></div>
       <div class="actions">
         <button id="recruit" class="btn gold"><span>换五张</span><small><img class="symbol peach" src="assets/art/ui-peach.webp" alt="桃"><b id="cost"></b></small><i></i></button>
