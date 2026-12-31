@@ -535,7 +535,25 @@ function dress(c, m, q) {
     c.stroke();
     c.restore();
   }
-  if (attackSlowCount(m) || m.dread || m.chill || m.freeze) veil(c, r, id, !!(m.dread || m.freeze), rx);
+  if (m.statue) {
+    c.save();
+    c.beginPath();
+    c.moveTo(0, -r * 1.27);
+    c.lineTo(rx * 1.13, -r * 0.65);
+    c.lineTo(rx, r * 0.76);
+    c.lineTo(-rx * 0.92, r * 0.84);
+    c.lineTo(-rx * 1.12, -r * 0.58);
+    c.closePath();
+    c.fillStyle = '#79d5ec75';
+    c.fill();
+    c.strokeStyle = '#d5ffff';
+    c.lineWidth = 3.5;
+    c.stroke();
+    ink.stamp(c, 'frost', 0, -r * 0.1, rx * 2.45, '#e7feff', 0.95);
+    c.restore();
+  } else if (attackSlowCount(m) || m.dread || m.chill || m.freeze)
+    veil(c, r, id, !!(m.dread || m.freeze), rx);
+  if (m.fracture) ink.stamp(c, 'crack', 0, 0, rx * 2.1, '#ffbd45', 0.96);
   if (m.burn > 0 || m.fireLeft > 0 || m.flame)
     sparks(c, r, id, t, still, !!(m.flame && m.flame.trueFire), rx);
   if (m.snare > 0) cord(c, r, rx);
@@ -620,7 +638,14 @@ function plate(c, m, q, top) {
               : m.armorBreak > 0
                 ? '破'
                 : '';
-  const status = q.boss && m.prep && m.skillShield ? '盾' : ch || (m.bounty ? '赏' : m.freeze ? '霜' : '');
+  const status =
+    q.boss && m.prep && m.skillShield
+      ? '盾'
+      : m.statue
+        ? '冻'
+        : m.fracture
+          ? '裂'
+          : ch || (m.bounty ? '赏' : m.freeze ? '霜' : '');
   if (status) seal(c, status, boss ? -wide / 2 : 0, top + (boss ? 19 : -13), 20, (hash(id) - 0.5) * 0.3);
 }
 
@@ -778,7 +803,7 @@ function drawEnemy(c, m, scene, air) {
   q.flash = u < 1 ? 1 - u : 0;
   const prep = boss && m.prep > 0 ? clamp(1 - m.prep / info.wind, 0, 1) : 0;
   const rage = m.rage > 0 || (boss && info.skill === 'lubu' && m.hp <= m.max * 0.5);
-  const moving = !air && !still && !(m.stun > 0);
+  const moving = !air && !still && !m.stun && !m.statue;
   if (moving) {
     // 各队列略错开半个身位，沿路线走出横向呼吸，不再像车轮压着单一中线。
     const sway = Math.sin(m.d * 1.72 + id * 1.91) * (boss ? 2.1 : kind === '疾' ? 4.2 : 3.1),
@@ -792,7 +817,7 @@ function drawEnemy(c, m, scene, air) {
   const tilt = moving
     ? Math.sin(m.d * Math.PI * 2) * (kind === '疾' ? 0.1 : kind === '盾' ? 0.025 : boss ? 0.03 : 0.055)
     : 0;
-  const amp = prep > 0 && !still ? 1.5 * (0.35 + prep) : 0;
+  const amp = prep > 0 && !still && !m.statue ? 1.5 * (0.35 + prep) : 0;
   // 边路给血条和燕尾匾留边。只移动绘制原点，不动寻敌和碰撞坐标。
   if (boss) {
     x = clamp(x, 70, COLS * P - 70);

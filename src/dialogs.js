@@ -67,6 +67,10 @@ function spec(game, profile, t, selectedCell) {
       '王城缺 ' + (rules.LIFE - game.s.life) + ' 点体力 · 伤害 +' + (rules.LIFE - game.s.life) * 25 + '%'
     );
   if (t.k === '赵云') notes.push('龙胆 ' + (c.dragon || 0) + ' / 10 层');
+  if (c.quakes && t.bonds.some((b) => b.name === '霸王武圣'))
+    notes.push('赏桃蓄震 · 下次掀飞追加 ' + c.quakes + ' 次余震');
+  if (t.k === '李白' && t.bonds.some((b) => b.name === '诗酒知交'))
+    notes.push('醉剑击破 ' + (c.rainKills || 0) + ' / 3 · 满三人落雨');
   if (t.k === '李白')
     notes.push(c.drunk ? '醉剑还剩 ' + c.drunk.toFixed(1) + ' 秒' : '酒意 ' + (c.wine || 0) + ' / 5 层');
   if (t.k === '岳飞' && c.breaks && game.s.mobs.some((m) => m.id === c.prey))
@@ -97,7 +101,7 @@ function spec(game, profile, t, selectedCell) {
     if (g !== 'inkwell' && (!t.def.support || g === 'high')) sources.push(['land', rules.terrain[g].title]);
   for (const bond of t.bonds) {
     sources.push(['kin', bond.name]);
-    notes.push(bond.a + '与' + bond.b + ' · ' + bond.desc);
+    notes.push(bond.desc);
   }
   if (t.awake) sources.push(['awake', '觉醒 · ' + t.awake[0]]);
   const chips = sources.map(([type, label]) => `<span class="${type}">${label}</span>`).join('');
@@ -156,6 +160,8 @@ function statusNotes(s, m) {
   if (slow) tags.push(`控制减速 ${+(slow * 100).toFixed(1)}% · 已计韧性，地形另算`);
   add(m.rage, '狂暴 · 免疫控制减速');
   add(m.stun, '眩晕');
+  add(m.statue, '冰封 · 无法行军和施法');
+  add(m.fracture, '裂甲 · 岳云金锤可引爆');
   add(m.snare, '绊马索');
   for (const { name, timer, strength } of rules.attackSlowSources) {
     const action = name === '骑' ? '骑兵拦截' : name + '牵制';
@@ -178,11 +184,14 @@ function statusNotes(s, m) {
   add(m.freeze, '极寒 · 减速 50%，减疗 65%');
   add(m.bounty, '斩将悬赏 · 击破多得 1 桃，关羽冷却减少 1.2 秒');
   if (m.prep && m.skillShield) add(m.prep, '魔威护盾 ' + shorten(m.skillShield) + ' · 集火打断');
-  for (const zone of s.zones)
+  for (const zone of s.zones) {
+    if (zone.style === 'fireWall' && m.d >= zone.end - 0.35 && m.d <= zone.start + 0.35)
+      add(zone.ttl, '火墙 · 持续灼烧并吹退');
+    if (zone.style === 'rubble' && rules.dist2(m, zone) <= zone.r ** 2) add(zone.ttl, '碎石困阵 · 减速 60%');
     if (zone.style === 'inkShoal' && rules.dist2(m, zone) <= zone.r ** 2) {
       add(zone.ttl, '水墨浅滩 · 减速 40%，易伤 20%');
-      break;
     }
+  }
   add(m.mark, '标记 · 兵将直接伤害 +15%');
   return tags.length
     ? `<div class="spec">${tags.map((n) => '<p class="bonus">' + n + '</p>').join('')}</div>`
@@ -375,7 +384,7 @@ function rosterInfo(game) {
     })
     .join('');
   const bonds = game.buffs
-    .map(({ bond: b }) => `<p class="pair"><b>${icon('knot')} ${b.name}</b> ${b.a}、${b.b} · ${b.desc}</p>`)
+    .map(({ bond: b }) => `<p class="pair"><b>${icon('knot')} ${b.name}</b> ${b.desc}</p>`)
     .join('');
   const info = groups.length
     ? list
@@ -386,7 +395,7 @@ function rosterInfo(game) {
   <div class="roster report-details" data-report="overview" id="formation-info" tabindex="0" role="region" aria-label="出战阵容">
     <p class="subtitle">${s.open.filter((v, i) => v && !s.slots[i]).length} 空位　${game.buffs.length} 羁绊　${awake} 将觉醒</p>
     ${info}${bonds}
-    <p class="small">${icon('knot')} 红结表示羁绊，点牌查看相连武将。牌底金焰表示攻速强化。字环上的「诗」代表诗韵，「醉」代表醉剑。长按牌面查看层数。</p>
+    <p class="small">${icon('knot')} 红结标出羁绊，金线亮起时双将接招。牌底金焰表示攻速强化。字环上的「诗」代表诗韵，「醉」代表醉剑。长按牌面查看层数。</p>
     <p class="copy"><b>共享字觉醒</b>两位不同武将共用一张 ${game.terms.hubStar} 星或更高的字牌，即可一起觉醒。墨池少需 1 星，差 1 星时星标微亮。断开后重新判定。双 7 星的武将也能独立觉醒。</p>
   </div>${warPanel(game)}`,
     { roster: true }
@@ -415,7 +424,7 @@ function guideContent(game) {
     <p class="copy"><b>成将</b>兵牌单独出战。将字须在战场横向从左到右或纵向从上到下紧邻成名，才能出战。同一字可以参与多个姓名。字阵完成后会直接按规则出战，不提前揭示姓名。「将」字环显示技能充能。</p>
     <p class="copy"><b>整批征兵</b>每次用桃子换五张，剩下的牌会被替换。价格逐批上涨，刘恒前 ${rules.weiSupply.batches} 批不涨价。钦点牌在对应牌池权重 ×${rules.weight}，命中显示「钦」印。击破主将后未入场的护卫撤退。破波时领取整笔军粮，击破和守城仍有额外补给。铲子随机出现，挖残营能额外开相邻两格。</p>
     <p class="copy"><b>留牌与影</b>最右的「留」格不会刷新。「影」能在原位复制同星的兵牌或将字。</p>
-    <p class="copy"><b>连营与羁绊</b>共享字相连的武将每多一位，整支连营伤害再乘 1.28。断开后按剩余连通情况重算。大多数羁绊同场即可触发，关羽和项羽要在同一支连营中才能触发霸王武圣。羁绊以红色绳结标出。点牌看连线，牌底金焰表示攻速强化，长按看实际加成。</p>
+    <p class="copy"><b>连营与羁绊</b>共享字相连的武将每多一位，整支连营伤害再乘 1.28。断开后按剩余连通情况重算。双将同场便能结缘，只有关羽和项羽须同营。点牌看红结，长按看接招条件。金线亮起、朱印落下，就是两位名将出手配合了。</p>
     <p class="copy"><b>觉醒</b>两字都达到 7 星，或一个 ${game.terms.hubStar} 星及以上的共享字同时连出不同武将时，技能冷却缩短 20% 并解锁专属能力。差 1 星时星标微亮，墨池少需 1 星，达标后整营伤害再提高 8%。</p>
     <p class="copy"><b>中后期</b>第 3 波起，已出战武将的相关字更易抽到。第 6 波起有机会直接抽到 2 星字牌。第 24 至 43 波，敌军逐渐抵抗控制和按生命上限计算的战法伤害。第 47 波起，控制抗性进一步提高。</p>
     <p class="copy"><b>战场</b>随机或在军府自选，整备时点战法查看详情，迎敌时点主按钮释放。危急时战法会亮起红金色提示。高台加射程，聚灵加速，山石无法开挖，藏宝格可取补给。</p>

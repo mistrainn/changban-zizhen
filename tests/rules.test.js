@@ -416,12 +416,13 @@ test('四将共字连成一营，羁绊独立生效，掐断中间枢纽后两�
   assert.ok(team.towers.every((t) => t.awake && t.camp === 4 && t.mult === 1.28 ** 3));
   const zhao = team.towers.find((t) => t.k === '赵云');
   assert.equal(zhao.awake[2], 'path');
-  assert.equal(zhao.cd, C.heroes.赵云.cd / (1 + 0.053 * 1.5) / 1.25);
+  assert.equal(zhao.cd, C.heroes.赵云.cd / (1 + 0.053 * 1.5));
+  assert.deepEqual(new Set(team.buffs.map(({ bond }) => bond.name)), new Set(['龙胆碎盾', '岳家父子']));
   const halves = rowOf(...pieces.filter((p) => p[0] !== 11));
   assert.equal(halves.longest, 1);
   assert.equal(halves.towers.length, 2);
   assert.ok(halves.towers.every((t) => t.mult === 1 && !t.awake));
-  assert.equal(halves.buffs[0].bond.name, '蜀汉双雄');
+  assert.equal(halves.buffs.length, 0);
   assert.equal(halves.towers.find((t) => t.k === '赵云').damage * 1.28 ** 3, zhao.damage);
 });
 test('谋士光环取最高星，绊马索在穿越道路时减速，撤去对岸的兵立即断索', () => {
@@ -1002,12 +1003,14 @@ test('属性标记按同星基础值显示连营、羁绊、聚灵和临时攻�
   g.rebuild();
   const hero = () => g.towers.find((t) => t.k === '李白');
   const attrs = () => Object.fromEntries(C.bonuses(hero()).map((x) => [x.label, x.value]));
-  assert.deepEqual(attrs(), { 攻击: '+28%', 攻速: '+100%', 技能冷却: '−17%', 无视护甲: '' });
+  assert.deepEqual(attrs(), { 攻击: '+28%', 攻速: '+100%', 技能冷却: '−17%' });
+  assert.equal(hero().bonds[0].name, '诗剑杀神');
   hero().clock.drunk = 1;
   assert.equal(attrs().攻速, '+300%');
   hero().clock.drunk = 0;
   s.hexes[k] = { skill: 'sima', left: 2 };
   g.rebuild();
+  assert.equal(hero().bonds.length, 0);
   assert.deepEqual(attrs(), { 攻速: '+100%', 技能冷却: '−17%' });
   assert.deepEqual(C.bonuses(g.byCell[k][0]), []);
   s.hexes[k] = null;

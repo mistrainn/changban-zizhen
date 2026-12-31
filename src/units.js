@@ -18,7 +18,16 @@ export function attackSlowCount(m) {
   return count;
 }
 export function isControlled(m) {
-  return !!(m.stun || m.snare || m.exposed || m.dread || m.chill || m.freeze || attackSlowCount(m));
+  return !!(
+    m.stun ||
+    m.statue ||
+    m.snare ||
+    m.exposed ||
+    m.dread ||
+    m.chill ||
+    m.freeze ||
+    attackSlowCount(m)
+  );
 }
 
 const soldiers = {
@@ -184,7 +193,7 @@ const heroes = {
     'poem',
     '#237b83',
     '攒酒意再醉剑爆发',
-    '横扫攒酒意，最多 5 层。青莲剑歌进入醉剑 3.5 秒，攻速翻倍。每次普攻附带 50% 穿甲剑气，凑成诗剑双绝后改为全穿甲，基础 65% 攻击，每层酒意再加 10%，施放时耗尽酒意。'
+    '横扫攒酒意，最多 5 层。青莲剑歌进入醉剑 3.5 秒，攻速翻倍。每次普攻附带 50% 穿甲剑气，基础 65% 攻击，每层酒意再加 10%，施放时耗尽酒意。'
   ),
   白起: hero(
     'hunt',

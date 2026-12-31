@@ -166,7 +166,9 @@ const unimpeded = { slow: 0, repeatPush: 1 };
 function controlEffects(s, m) {
   if (m.rage) return unimpeded;
   const rope = m.ropeSlow || 0;
-  const trap = s.zones.some((z) => z.style === 'ambush' && dist2(m, z) <= z.r * z.r) ? 0.6 : 0;
+  const trap = s.zones.some((z) => (z.style === 'ambush' || z.style === 'rubble') && dist2(m, z) <= z.r * z.r)
+    ? 0.6
+    : 0;
   const mine = m.exposed ? 0.65 : 0;
   const chill = m.chill ? 0.2 : 0;
   const freeze = m.freeze ? 0.5 : 0;
@@ -224,7 +226,7 @@ function tacticHint(game, approaching = false) {
     if (last - lane > seconds * m.speed * 2.5 + 3.3) continue;
     const jump = skill === 'lubu' && m.prep && !m.blocked ? 3.3 : 0;
     const left = remainingRoad(s, lane + jump),
-      wait = m.stun + m.prep;
+      wait = Math.max(m.stun, m.statue || 0) + m.prep;
     const speed = marchSpeed(s, m, false);
     // 加速只能持续到增益结束。避免把转瞬即逝的冲刺当作全程疾走。
     const base = m.haste && !m.blocked && !m.chaos ? speed / (m.k === '疾' ? 1.45 : 1.4) : speed;

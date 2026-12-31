@@ -89,8 +89,9 @@ test('首局教学按新牌序完成成将、开格和连营，恢复后仍能�
     ]
   );
   assert.equal(heroes[0].right, heroes[1].left);
-  assert.ok(heroes.every((t) => t.coverage.length > 0 && t.camp === 2 && t.piercing));
-  assert.equal(game.buffs[0].bond.name, '诗剑双绝');
+  assert.ok(heroes.every((t) => t.coverage.length > 0 && t.camp === 2));
+  assert.equal(game.buffs[0].bond.name, '诗剑杀神');
+  assert.equal(game.bondLinks.get(heroes[0]).白起, heroes[1]);
   assert.equal(T.task(game.s), null);
   assert.deepEqual(C.firstFinds(profile, game.s.run.log).heroes, ['李白']);
   assert.deepEqual(C.firstFinds(profile, game.s.run.log).bonds, []);
@@ -143,7 +144,7 @@ test('军府重练的军功来自完整对局，试升国君和点将只改当�
     s = a.game.s;
   assert.ok(C.validate(s) && s.phase === 'ended' && s.time > C.retireAt);
   assert.ok(C.validProfile(a.profile));
-  assert.deepEqual(a.receipt.finds.bonds, ['诗剑双绝']);
+  assert.deepEqual(a.receipt.finds.bonds, ['诗剑杀神']);
   assert.equal(a.profile.earned, C.estimate(C.newProfile(), s).total);
   const before = C.clone(b.profile);
   assert.deepEqual(before, a.profile);

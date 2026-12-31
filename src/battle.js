@@ -1,9 +1,10 @@
 /* 命中、击破、持续伤害和战斗时钟。所有战果只在这里结算一次，不依赖画面帧率。 */
 import { point, dist2, pathAt, stepRandom, LIFE } from './field.js';
 import { tally, feat } from './war.js';
-import { foes, bosses, eliteTraits, isControlled } from './units.js';
+import { foes, bosses, eliteTraits } from './units.js';
 import { attackRange, attackRate, furyBonus, landformAt, landforms } from './camps.js';
-import { cast as castHeroSkill, heroStrike, supportTargets } from './generals.js';
+import { cast as castHeroSkill, heroStrike, supportTargets, freeTorch } from './generals.js';
+import { payBounty, pursue, shower, signal } from './combos.js';
 import { noteKill } from './progress.js';
 import { veteran } from './waves.js';
 import { controlEffects } from './court.js';
@@ -59,6 +60,8 @@ class Battle {
   ignite(m, left, dps, trueFire, t = null, owner = t?.k || '杜牧') {
     if (!alive(m) || left <= 1e-8) return false;
     const prev = m.flame;
+    // 东风与炬火共用一层燃烧伤害。即使东风较弱，命中记录也要保留到该团火熄灭。
+    if (prev && owner === '杜牧') prev.wind = true;
     // 只接续原火剩余的时间。同一团火在两个目标之间传播不会重置五秒寿命。
     if (prev && prev.dps >= dps && prev.left >= left - 1e-7) return false;
     if (t && this.rollCrit()) {
@@ -74,6 +77,7 @@ class Battle {
       trueFire: stronger ? trueFire : prev.trueFire,
       owner: stronger ? owner : prev.owner || '杜牧',
     };
+    if (prev && (!prev.owner || prev.owner === '杜牧' || prev.wind)) m.flame.wind = true;
     return !prev;
   }
   // 每跳以受击者的位置为准，离开火油段或传火时不继承上一格的加成。
@@ -83,14 +87,19 @@ class Battle {
   spread(m, death = false) {
     const f = m.flame;
     if (!f) return;
-    const friends = this.s.mobs.filter((v) => v !== m && alive(v) && inside(m, v, death ? 2 : 1.2));
+    const east = !f.owner || f.owner === '杜牧' || f.wind;
+    const pair = death && east && this.buffs.find(({ bond }) => bond.name === '星火燎原');
+    const radius = death ? (pair ? 4 : 2) : 1.2;
+    const friends = this.s.mobs.filter((v) => v !== m && alive(v) && inside(m, v, radius));
     const passed = [];
     for (const v of friends) {
-      if (v.flame) continue;
+      // 东风扩大的是殉爆范围，传火距离仍按原招式计算。
+      if (v.flame || (pair && !inside(m, v, 2))) continue;
       if (this.ignite(v, f.left, f.dps, f.trueFire, null, f.owner)) passed.push(v);
     }
     if (passed.length && (!f.owner || f.owner === '杜牧')) tally(this.s, '杜牧').feat += passed.length;
-    if (death || passed.length) this.emit('spread', { m, death, targets: passed });
+    if (pair) signal(this, pair.to, pair.from, m, 'fire');
+    if (death || passed.length) this.emit('spread', { m, death, targets: passed, radius });
     if (death)
       for (const v of friends)
         this.damageMob(
@@ -144,9 +153,6 @@ class Battle {
     if (t) {
       if (this.terms.hold && m.d >= this.guardStart) amount *= 1.45;
       if (isBoss) amount *= t.vsBoss;
-      if (t.hunter && isControlled(m)) amount *= 1.55;
-      if (t.controlBonus && isControlled(m)) amount *= t.controlBonus;
-      if (t.piercing) pierce = true;
       if (t.k === '白起') amount *= 1 + furyBonus(t);
       if (t.k === '项羽') {
         amount *= 1 + 0.25 * (LIFE - this.s.life);
@@ -158,12 +164,14 @@ class Battle {
       }
       if (m.mark) amount *= 1.15;
     }
+    let counter = false;
     if (isBoss && m.prep > 0 && bosses[m.boss]?.skill === 'howl' && m.skillShield > 0 && raw > 0) {
       // 魔威盾是独立的打断进度，计入招式倍率，忽略会心、对敌将增伤、护甲与易伤。
       m.skillShield = Math.max(0, m.skillShield - baseDamage);
       if (!m.skillShield) {
         this.interruptBoss(m);
         this.emit('bossInterrupt', { boss: m, source: t?.k || owner });
+        counter = t?.k === '张角';
       }
     }
     if (pierce !== true && !m.armorBreak && !m.chaos)
@@ -181,7 +189,9 @@ class Battle {
     if (shieldMult > 1 && m.shield)
       amount += Math.min(amount * (shieldMult - 1), m.shield * (1 - 1 / shieldMult));
     if (execute) amount = m.hp + m.shield;
-    return this.applyDamage(m, amount, t, bonus, t?.k || owner || '战法', crit, execute);
+    const killed = this.applyDamage(m, amount, t, bonus, t?.k || owner || '战法', crit, execute);
+    if (counter) freeTorch(this, t, m);
+    return killed;
   }
   damageByLife(m, amount, owner = '战法') {
     if (!alive(m)) return false;
@@ -228,6 +238,7 @@ class Battle {
       const c = t.clock;
       feat(s, t);
       c.toasts++;
+      shower(this, t, m);
       if (t.awake && c.toasts % 3 === 0 && c.extra <= 1.5) {
         c.extra += 0.5;
         c.drunk += 0.5;
@@ -247,7 +258,10 @@ class Battle {
       gain++;
       tally(s, '关羽').feat++;
       const ownerTower = this.towers.find((a) => a.k === '关羽' && a.key === m.bountyOwner);
-      if (ownerTower) ownerTower.clock.skill = Math.max(0, ownerTower.clock.skill - 1.2);
+      if (ownerTower) {
+        ownerTower.clock.skill = Math.max(0, ownerTower.clock.skill - 1.2);
+        payBounty(this, ownerTower, m);
+      }
       m.bounty = 0;
       delete m.bountyOwner;
     }
@@ -350,7 +364,7 @@ class Battle {
     zones.push(z);
   }
   mineSpace(t) {
-    const own = this.s.zones.filter((z) => z.style === 'mine' && z.ownerKey === t.key).length;
+    const own = this.s.zones.filter((z) => z.style === 'mine' && !z.bonus && z.ownerKey === t.key).length;
     return t.coverage.length && own < 4 && this.s.zones.filter((z) => z.style === 'mine').length < 24;
   }
   layMines(t, power) {
@@ -392,23 +406,36 @@ class Battle {
         this.damageMob(m, z.dps * 0.5, t, true, 1, false, z.owner, true);
       }
   }
+  explodeMine(z, consume = true) {
+    const s = this.s;
+    const i = s.zones.indexOf(z);
+    if (i < 0) return;
+    if (consume) s.zones.splice(i, 1);
+    else z.arm = 0.55;
+    tally(s, '韩信').feat++;
+    this.emit('mine', { z });
+    const targets = s.mobs.filter((m) => alive(m) && inside(m, z, z.r));
+    for (const m of targets) {
+      this.damageMob(m, z.dps, null, false, 1, false, z.owner, true);
+      if (!alive(m)) continue;
+      m.exposed = this.duration(m, 3);
+      if (z.awake) this.displace(m, 1);
+    }
+    if (consume) pursue(this, z, targets);
+  }
   zones(dt) {
     const s = this.s;
-    for (const z of s.zones) {
+    if (!s.zones.length) return;
+    // 踩雷会移除原阵、追击会新埋一阵。只结算本帧开始时就在场的阵。
+    for (const z of s.zones.slice()) {
       if (z.style === 'mine') {
+        falling(z, 'arm', dt);
+        if (z.arm) continue;
         if (!s.mobs.some((m) => alive(m) && Math.abs(m.d - z.lane) <= 0.55)) continue;
-        z.spent = true;
-        tally(s, '韩信').feat++;
-        this.emit('mine', { z });
-        for (const m of s.mobs)
-          if (alive(m) && inside(m, z, z.r)) {
-            this.damageMob(m, z.dps, null, false, 1, false, z.owner, true);
-            m.exposed = this.duration(m, 3);
-            if (z.awake) this.displace(m, 1);
-          }
+        this.explodeMine(z);
         continue;
       }
-      if (z.style === 'inkShoal') {
+      if (z.style === 'inkShoal' || z.style === 'rubble') {
         z.ttl = Math.max(0, z.ttl - dt);
         continue;
       }
@@ -417,13 +444,19 @@ class Battle {
       if (z.tick < 1e-8 && z.ttl > 1e-8) {
         z.tick = 0.5;
         if (z.style === 'rain') this.rain(z);
-        else
+        else if (z.style === 'fireWall') {
+          for (const m of s.mobs) {
+            if (!alive(m) || m.d < z.end - 0.35 || m.d > z.start + 0.35) continue;
+            this.damageMob(m, z.dps * 0.5, null, false, this.firePower(m), false, z.owner, true);
+            if (alive(m)) this.displace(m, 0.16);
+          }
+        } else
           for (const m of s.mobs)
             if (alive(m) && inside(m, z, z.r))
               this.damageMob(m, z.dps * 0.5, null, false, 1, false, z.owner, true);
       }
     }
-    s.zones = s.zones.filter((z) => (z.style === 'mine' ? !z.spent : z.ttl > 1e-8));
+    s.zones = s.zones.filter((z) => z.style === 'mine' || z.ttl > 1e-8);
   }
   wards() {
     const army = this.s.mobs;

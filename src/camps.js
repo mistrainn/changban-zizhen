@@ -13,7 +13,7 @@ import {
   has,
   interior,
 } from './field.js';
-import { names } from './units.js';
+import { bonds, legacyBonds, pairHeroes } from './bonds.js';
 
 const HUB_STAR = 3;
 const CAMP_FACTOR = 1.28;
@@ -70,64 +70,6 @@ const battlefields = {
     effect: '击溃最靠前的 7 名普通敌人，另对场上每位敌将造成 18% 最大生命的伤害。',
   },
 };
-const legacyBonds = [
-  ['蜀汉双雄', '赵云', '张飞', '两人攻速提高 25%', (t) => (t.cd /= 1.25)],
-  ['岳家父子', '岳飞', '岳云', '两人对敌将增伤 50%', (t) => (t.vsBoss *= 1.5)],
-  ['诗剑双绝', '李白', '白起', '两人攻击无视护甲', (t) => (t.piercing = true)],
-  ['诗酒知交', '李白', '杜甫', '两人技能冷却缩短 28%', (t) => (t.skillCd *= 0.72)],
-  ['桃园结义', '关羽', '张飞', '两人对受控敌人增伤 55%', (t) => (t.hunter = true)],
-  ['汉初谋断', '韩信', '张良', '两人射程增加 0.55 格', (t) => (t.range += 0.55)],
-  ['楚汉争雄', '项羽', '韩信', '两人攻击提高 32%', (t) => (t.damage *= 1.32)],
-  ['边关飞将', '李牧', '李广', '两人普攻射程增加 0.6 格', (t) => (t.range += 0.6)],
-  ['行军破袭', '李信', '李靖', '两人技能冷却缩短 25%', (t) => (t.skillCd *= 0.75)],
-  [
-    '战国兵圣',
-    '白起',
-    '吴起',
-    '两人技能冷却缩短 22%，破甲延长 2 秒',
-    (t) => {
-      t.skillCd *= 0.78;
-      t.breachBonus = 2;
-    },
-  ],
-  ['风雷并起', '杜牧', '张角', '两人攻击提高 30%', (t) => (t.damage *= 1.3)],
-  ['威震华夏', '关羽', '张辽', '两人攻击速度提高 22%', (t) => (t.cd /= 1.22)],
-  ['篝火东风', '杜牧', '吴广', '两人火焰与灼烧伤害提高 35%', (t) => (t.fireAmp = 1.35)],
-  ['西凉虎将', '马超', '赵云', '两人对受控敌军伤害提高 40%', (t) => (t.controlBonus = 1.4)],
-  [
-    '笔墨丹青',
-    '马良',
-    '张良',
-    '两人墨龙与号令时长提高 30%，射程增加 0.4 格',
-    (t) => {
-      t.range += 0.4;
-      t.inkDurationBonus = true;
-    },
-  ],
-  [
-    '铁马诗魂',
-    '陆游',
-    '杜甫',
-    '陆游的铁马冰河伤害提高 30%，极寒与杜甫的寒霜时长提高 25%',
-    (t) => {
-      if (t.k === '陆游') t.skillPower = 1.3;
-      t.chillBonus = 0.25;
-    },
-  ],
-  [
-    '霸王武圣',
-    '关羽',
-    '项羽',
-    '两人同营额外获得一层连营，攻击范围提高 20%',
-    (t) => {
-      t.range *= 1.2;
-      t.camp += 1;
-      t.mult *= CAMP_FACTOR;
-      t.damage *= CAMP_FACTOR;
-    },
-  ],
-].map(([name, a, b, desc, apply]) => ({ name, a, b, desc, apply }));
-const bonds = legacyBonds.filter(({ a, b }) => names.includes(a) && names.includes(b));
 const awakenings = {
   赵云: ['常胜将军', '沿全路往返贯穿七枪。龙胆保留至本将离阵。', 'path'],
   岳云: ['双锤镇岳', '同时破甲 5 秒，震碎的护甲值也计入震爆伤害。', 'shatter'],
@@ -406,9 +348,7 @@ function tethers(towers, byCell, path, ground, slots) {
 }
 function evaluate(towers, byCell, slots, path, state = {}, terms = {}) {
   const { ground = [], hexes = [], field } = state;
-  const live = new Set(),
-    buffs = [],
-    advisors = [];
+  const advisors = [];
   for (const t of towers) {
     const a = hexes[t.left]?.skill,
       b = hexes[t.right]?.skill;
@@ -431,25 +371,10 @@ function evaluate(towers, byCell, slots, path, state = {}, terms = {}) {
       t.skillCd /= 1.2;
     }
     if (t.disabled) continue;
-    if (t.hero && !t.isolated) live.add(t.k);
     if (t.def.style === 'advisor') advisors.push(t);
   }
   const camps = components(towers, byCell, slots, state, terms);
-  for (const bond of bonds) {
-    if (!live.has(bond.a) || !live.has(bond.b)) continue;
-    const groups = bond.name === '霸王武圣' ? camps.groups : [towers];
-    for (const group of groups) {
-      const half = group.filter((t) => !t.disabled && !t.isolated && (t.k === bond.a || t.k === bond.b));
-      const from = half.find((t) => t.k === bond.a);
-      const to = half.find((t) => t.k === bond.b);
-      if (!from || !to) continue;
-      buffs.push({ bond, from, to });
-      for (const t of half) {
-        t.bonds.push(bond);
-        bond.apply(t);
-      }
-    }
-  }
+  const pairs = pairHeroes(towers, camps.groups);
   for (const t of towers) {
     if (!t.disabled && !t.def.support) {
       if (terms.couplet && t.camp > 1) {
@@ -471,7 +396,7 @@ function evaluate(towers, byCell, slots, path, state = {}, terms = {}) {
     t.coverage = roadCoverage(path, t, t.range);
   }
   const ropes = tethers(towers, byCell, path, ground, slots);
-  return { towers, byCell, ...camps, buffs, ropes };
+  return { towers, byCell, ...camps, ...pairs, ropes };
 }
 function furyBonus(t) {
   return t.k === '白起' ? Math.min(20, Math.floor((t.clock?.fury || 0) / 10)) * (t.awake ? 0.075 : 0.06) : 0;
@@ -499,7 +424,7 @@ function attackRate(t) {
           : 1;
   return personal * (c.tea ? 1.3 : 1) * (c.rapid ? 1 / 0.65 : 1);
 }
-// 显示比较的是同星、无加成的数值。条件伤害与无视护甲单列，不混进普攻。
+// 只比较同星、无加成的面板数值。出招时结算的联动由羁绊说明展示。
 function bonuses(t) {
   if (t.disabled) return [];
   const b = t.base,
@@ -516,10 +441,6 @@ function bonuses(t) {
         label: '技能冷却',
         value: '−' + Math.round(100 * (1 - t.skillCd / b.skillCd)) + '%',
       });
-    if (t.piercing) items.push({ icon: 'sword', label: '无视护甲', value: '' });
-    if (t.hunter) items.push({ icon: 'sword', label: '对受控敌军', value: '+55%' });
-    gain('sword', '对受控敌军', t.controlBonus);
-    gain('power', '技能伤害', t.skillPower);
     gain('flag', '对敌将', t.vsBoss);
   }
   const range = attackRange(t);

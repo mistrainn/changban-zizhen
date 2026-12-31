@@ -1,5 +1,6 @@
 /* 单局战功及新存档字段。局内按兵种、武将姓名和战法归并，不改变军功与字谱规则。 */
 import { legacyGlyphs, basics, legacyNames, attackSlowTimers } from './units.js';
+import { maxQuakes } from './bonds.js';
 import { FIELD, near, mapStats, pick, stepRandom, firstBattle, point } from './field.js';
 
 const sources = [...legacyNames, ...basics, '战法'];
@@ -89,6 +90,8 @@ const clockNums = [
   'versePower',
   'tea',
   'inkDragon',
+  'quakes',
+  'rainKills',
 ];
 const mobNums = [
   ...attackSlowTimers,
@@ -104,6 +107,8 @@ const mobNums = [
   'returnLane',
   'freeze',
   'bounty',
+  'fracture',
+  'statue',
   'alert',
   'skillShield',
 ];
@@ -158,6 +163,10 @@ function validCombat(s) {
         (a.dragon ?? 0) <= 10 &&
         (a.breaks ?? 0) <= 10 &&
         (a.refunds ?? 0) <= 3 &&
+        count(a.quakes ?? 0) &&
+        (a.quakes ?? 0) <= maxQuakes &&
+        count(a.rainKills ?? 0) &&
+        (a.rainKills ?? 0) < 3 &&
         (a.wine ?? 0) <= 5 &&
         (a.verse === undefined || typeof a.verse === 'boolean')
     )
@@ -168,6 +177,8 @@ function validCombat(s) {
       (m) =>
         m &&
         fields(m, mobNums) &&
+        (m.raider === undefined || (typeof m.raider === 'string' && /^\d+\.\d+$/.test(m.raider))) &&
+        (m.outside === undefined || typeof m.outside === 'boolean') &&
         (m.bountyOwner === undefined ||
           (typeof m.bountyOwner === 'string' && /^\d+\.\d+$/.test(m.bountyOwner))) &&
         (m.returnLane === undefined || m.returnLane < s.path.length - 1) &&
@@ -178,6 +189,7 @@ function validCombat(s) {
           (obj(m.flame) &&
             ['left', 'tick', 'dps'].every((k) => number(m.flame[k])) &&
             typeof m.flame.trueFire === 'boolean' &&
+            (m.flame.wind === undefined || typeof m.flame.wind === 'boolean') &&
             (m.flame.owner === undefined || ['杜牧', '吴广'].includes(m.flame.owner)) &&
             m.flame.left <= 5 &&
             m.flame.tick <= 1 + 1e-8))
@@ -193,8 +205,27 @@ function validZone(z, path) {
     if (z.owner !== '韩信' || !count(z.lane) || z.lane >= path.length || typeof z.awake !== 'boolean')
       return false;
     const at = point(path[z.lane]);
-    return z.x === at.x && z.y === at.y && z.r > 0;
+    return (
+      z.x === at.x &&
+      z.y === at.y &&
+      z.r > 0 &&
+      fields(z, ['arm']) &&
+      (z.bonus === undefined || z.bonus === 'order' || z.bonus === 'pursuit')
+    );
   }
+  if (z.style === 'fireWall')
+    return (
+      z.owner === '吴广' &&
+      number(z.start) &&
+      number(z.end) &&
+      z.start >= z.end &&
+      z.start < path.length &&
+      number(z.ttl) &&
+      z.ttl <= 3 &&
+      number(z.tick) &&
+      z.tick <= 0.5
+    );
+  if (z.style === 'rubble') return z.owner === '项羽' && number(z.ttl) && z.ttl <= 2 && z.r > 0;
   return (
     ['rain', 'ambush', 'inkShoal'].includes(z.style) &&
     number(z.ttl) &&

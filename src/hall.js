@@ -282,6 +282,8 @@ function entryDetails(p, k, n, s) {
   } else if (k === 'bonds') {
     const b = rules.bonds.find((v) => v.name === n);
     body = `<div class="duo">${b.a} ${icon('knot')} ${b.b}</div><p>${b.desc}。</p>`;
+    const shared = [...b.a].find((glyph) => b.b.includes(glyph));
+    if (shared) body += `<p class="small">共用「${shared}」字，三格就能摆出这对连营。</p>`;
   } else if (k === 'awake') {
     const [title, text] = rules.awakening({ k: n, def: rules.heroes[n] });
     body = `<p><strong>${title}</strong>　${text}</p><p>觉醒时技能冷却额外缩短 20%。</p>`;

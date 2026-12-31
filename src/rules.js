@@ -1,3 +1,5 @@
+import { restoreBonds } from './bonds.js';
+import { intercept } from './combos.js';
 /* 规则层和渲染层通过事件连接。存档保存可重放的独立随机序列和每个组合的独立时钟。 */
 import {
   FIELD,
@@ -107,6 +109,8 @@ const mobTimers = [
   'inspire',
   'freeze',
   'bounty',
+  'fracture',
+  'statue',
   'alert',
 ];
 
@@ -222,7 +226,7 @@ function formation(slots, path, state = {}) {
       cd: def.cd / (1 + 0.053 * (avg - 1)),
       skillCd: hero ? def.skillCd / (1 + 0.052 * (Math.min(a.lv, b.lv) - 1)) : 0,
     };
-    // 升星后的原始数值。羁绊、地形、连营和支援的净增量据此显示。
+    // 升星后的原始数值。地形、连营和支援的净增量据此显示。
     t.base = { damage: t.damage, range: t.range, cd: t.cd, skillCd: t.skillCd };
     towers.push(t);
     byCell[i].push(t);
@@ -400,9 +404,16 @@ function validate(s) {
   );
 }
 
+function restoreLog(state) {
+  const log = state.run?.log;
+  const bonds = restoreBonds(log?.bonds);
+  if (bonds === log?.bonds) return state;
+  return { ...state, run: { ...state.run, log: { ...log, bonds } } };
+}
+
 // 旧版先补留牌位和地形，再接入两拍。升级只读旧对象，不消耗抽牌和敌军随机数。
 function loadSave(s) {
-  if (s?.ver === VERSION) return validate(s) ? s : null;
+  if (s?.ver === VERSION) return validate(s) ? restoreLog(s) : null;
   if (
     ![4, 5].includes(s?.ver) ||
     !['setup', 'fight', 'ended'].includes(s.phase) ||
@@ -449,7 +460,7 @@ function loadSave(s) {
       generate(next, () => stepRandom(rng, 'v'), next.field, true)
     );
   }
-  return next;
+  return restoreLog(next);
 }
 
 class Game extends Battle {
@@ -1082,6 +1093,7 @@ class Game extends Battle {
         }
       }
       if (!alive(m)) continue;
+      if (m.statue) continue;
       if (m.k === '将' && !m.stun && (!m.dread || m.prep)) this.triggerBossSkill(m, dt);
       if (m.k === '医' || m.k === '疾') {
         m.pulse = Math.max(0, m.pulse - dt);
@@ -1122,7 +1134,7 @@ class Game extends Battle {
           m.ropeSlow = Math.max(m.ropeSlow, rope.slow);
         }
       if (!m.snare) m.ropeSlow = 0;
-      if (!m.stun && !m.prep) m.d += dt * marchSpeed(s, m);
+      if (!m.stun && !m.prep && !m.statue) m.d += dt * marchSpeed(s, m);
       for (const k of mobTimers) if (m[k]) m[k] = m[k] <= dt + 1e-9 ? 0 : m[k] - dt;
       if (m.bountyOwner && !m.bounty) delete m.bountyOwner;
       if (!m.stun && m.returnLane !== undefined) {
@@ -1131,6 +1143,7 @@ class Game extends Battle {
       }
       if (!m.wound && m.wounds) m.wounds = 0;
       Object.assign(m, pathAt(s.path, m.d));
+      if (m.raider) intercept(this, m);
     }
     s.mobs.sort((a, b) => b.d - a.d);
   }

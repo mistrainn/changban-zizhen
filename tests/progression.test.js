@@ -146,8 +146,8 @@ test('全部名将、觉醒、羁绊及敌将都能通过战斗点亮，重复�
         row(g, '项', 12);
         const { from, to } = g.buffs.find(({ bond }) => bond === pair);
         assert.equal(from.right, to.right);
-        assert.equal(from.camp, 3);
-        assert.equal(from.mult, 1.28 ** 2);
+        assert.equal(from.camp, 2);
+        assert.equal(from.mult, 1.28);
         assert.equal(g.towers.find((t) => t.left === 31).mult, 1);
       }
       g.tick();
@@ -209,7 +209,7 @@ test('共享字觉醒在拆阵后仍存入字谱，军功按不同觉醒名将�
   assert.equal(b.parts.camp, 4);
   assert.equal(b.parts.awake, 16);
   assert.equal(b.first, 2 * 8 + 12 + 2 * 15);
-  assert.deepEqual(p.book.bonds, { 诗剑双绝: 1 });
+  assert.deepEqual(p.book.bonds, { 诗剑杀神: 1 });
   assert.deepEqual(p.book.awake, { 李白: 1, 白起: 1 });
   assert.equal(g.longest, 0);
 });
@@ -542,7 +542,7 @@ test('按破波结算基础军功，天命只加成战绩，刷新或导回战�
   C.equip(p, 'trials', 'rock');
   const g = grid(882, p, undefined, 5);
   row(g, '杜牧');
-  row(g, '张角', 31);
+  row(g, '吴广', 31);
   g.tick();
   const s = g.s;
   s.time = 120;

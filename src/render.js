@@ -7,6 +7,7 @@ import { attackRange, attackCoverage } from './camps.js';
 import { boardArt, drawWeather, usesMapArt } from './landscape.js';
 import { drawEnemy, drawRemains, drawWarnings, facesLeft } from './pieces.js';
 import { castArt, drawSkillArt, dragonAura } from './skill-art.js';
+import { bondArt, drawLink, drawBondZone } from './bond-art.js';
 
 const vermilion = '#b43322',
   blue = '#1e5f74',
@@ -48,7 +49,7 @@ const pigments = {
 };
 const pigment = (t) => pigments[t.k] || green;
 const glyphs = { 白起: '杀', 张飞: '吼', 李白: '醉', 韩信: '伏', 张角: '雷' };
-const messages = new Set(['skillTag', 'tag', 'damage', 'money', 'critical', 'inscription']);
+const messages = new Set(['skillTag', 'tag', 'damage', 'money', 'critical', 'inscription', 'bondLink']);
 const P = 96,
   W = COLS * P,
   H = ROWS * P,
@@ -465,7 +466,7 @@ class Scene {
       return;
     if (this.fx.length >= 80) this.fx.shift();
     const duration =
-      type === 'remains' || type === 'inscription'
+      type === 'remains' || type === 'inscription' || type === 'bondLink'
         ? d
         : message
           ? busy
@@ -475,6 +476,17 @@ class Scene {
     this.fx.push({ type, ...p, d: duration, t: -(props.lag || 0), ...props });
   }
   event(ev, p, numbers) {
+    if (ev === 'bond') return bondArt(this, p);
+    if (ev === 'relay') {
+      const source = this.source(p.t);
+      if (!this.reduced && !castArt(this, p, source)) {
+        const origin = xy(pathAt(this.game.s.path, p.sweep.start));
+        if (p.skillStyle === 'ice') this.add('freezeBolt', source, 0.45, { to: origin, lag: p.lag });
+        else
+          this.add('dashTrail', origin, 0.62, { pts: this.game.s.path.map(at).reverse(), color: vermilion });
+      }
+      return;
+    }
     if (ev === 'start' && p.wave?.boss) getArt(p.wave.boss.name);
     this.plaques = plaque.layout(this.game);
     if (ev === 'formation') {
@@ -564,7 +576,7 @@ class Scene {
         this.add('dashLine', spot, 0.32, { to: xy(m), color: vermilion });
       if (p.death) {
         this.stain(spot, 'scorch');
-        this.add('ring', spot, 0.37, { color: vermilion, span: 2 * P });
+        this.add('ring', spot, 0.37, { color: vermilion, span: (p.radius ?? 2) * P });
         this.bursts(spot, 12, vermilion);
       }
     } else if (ev === 'swordWave') {
@@ -837,6 +849,8 @@ class Scene {
         const shared = landform?.[path[z.lane]] || z.lane === this.game.guardStart || z.lane === 0;
         c.translate(x, y - (shared ? 23 : 11));
         if (shared) c.scale(0.74, 0.74);
+        const small = z.bonus === 'pursuit';
+        if (small) c.scale(0.75, 0.75);
         // 伏兵踩中才消失，没有其他区域的 ttl。
         const size = this.reduced ? 82 : 82 + Math.sin(this.t * 4.2) * 2;
         const seal = getArt('mine');
@@ -850,10 +864,14 @@ class Scene {
           text(c, 0, 0, '伏', 38, moon);
         }
         c.restore();
-        ink.nameplate(c, x, y + (shared ? 0 : 31), '伏兵', z.awake ? '#533664' : '#1e504b');
+        ink.nameplate(c, x, y + (shared ? 0 : 31), small ? '伏雷' : '伏兵', z.awake ? '#533664' : '#1e504b');
         continue;
       }
       const alpha = Math.min(1, z.ttl * 0.8);
+      if (z.style === 'fireWall' || z.style === 'rubble') {
+        drawBondZone(this, c, z, alpha);
+        continue;
+      }
       if (z.style === 'inkShoal') {
         c.save();
         c.globalAlpha = alpha;
@@ -1014,7 +1032,9 @@ class Scene {
   }
   drawFx(c, f, r) {
     const { x, y } = f;
-    if (f.type === 'skillArt') {
+    if (f.type === 'bondLink') {
+      drawLink(c, f, r, this.reduced);
+    } else if (f.type === 'skillArt') {
       drawSkillArt(c, f, r, this.game.s.path);
     } else if (f.type === 'remains') {
       drawRemains(c, { ...f, scene: this }, r);
@@ -1379,7 +1399,8 @@ class Scene {
     for (let pass = 0; pass < 2; pass++)
       for (const f of this.fx) {
         if (f.type === 'toss' || f.type === 'sigil') continue;
-        const label = f.type === 'skillTag' || f.type === 'glyph' || f.type === 'inscription';
+        const label =
+          f.type === 'skillTag' || f.type === 'glyph' || f.type === 'inscription' || f.type === 'bondLink';
         if (label !== (pass === 1)) continue;
         if (f.t < 0) {
           f.t += dt;
