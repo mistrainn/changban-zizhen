@@ -156,8 +156,17 @@ function drawMarks() {
   teach();
 }
 function musicScene() {
-  if (overlay === 'stale') sfx.setScene(null);
-  else sfx.setScene(game.s.phase === 'fight' && overlay !== 'hall' ? 'fight' : 'prep');
+  if (overlay === 'stale') {
+    sfx.setScene(null);
+    sfx.setMusicDucked(false);
+    return;
+  }
+  const activeRun = rules.inProgress(game.s);
+  const sceneName = game.s.phase === 'ended' || overlay === 'hall' || !activeRun ? 'prep' : 'fight';
+  const ordinaryDialog = overlay && !['end', 'hall', 'intro', 'stale'].includes(overlay);
+  const soften = sceneName === 'fight' && (game.s.phase === 'prep' || ordinaryDialog);
+  sfx.setScene(sceneName);
+  sfx.setMusicDucked(soften);
 }
 function preferences() {
   sfx.configure(pref.sound, pref.volume, pref.musicVolume, pref.music);

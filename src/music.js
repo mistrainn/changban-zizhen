@@ -1,4 +1,4 @@
-// 长曲交给媒体元素按需读取。两首曲子各保留自己的进度，波间切换时只交叠一小段。
+// 长曲交给媒体元素按需读取。整备与战斗各保留自己的进度，波间不切歌。
 const tracks = { prep: 'studio-stillness', fight: 'strategic-march' };
 
 export class Music {
@@ -6,7 +6,16 @@ export class Music {
     this.ctx = context;
     this.players = new Map();
     this.mix = context.createGain();
-    this.mix.connect(output);
+    this.filter = context.createBiquadFilter();
+    this.filter.type = 'lowpass';
+    this.filter.frequency.value = 20000;
+    this.filter.Q.value = 0.35;
+    this.duckGain = context.createGain();
+    this.duckGain.gain.value = 1;
+    this.mix.connect(this.filter);
+    this.filter.connect(this.duckGain);
+    this.duckGain.connect(output);
+    this.ducked = false;
   }
 
   player(scene) {
@@ -69,12 +78,26 @@ export class Music {
     }
   }
 
+  setDucked(ducked) {
+    ducked = !!ducked;
+    if (ducked === this.ducked) return;
+    this.ducked = ducked;
+    const now = this.ctx.currentTime;
+    const frequency = this.filter.frequency;
+    const gain = this.duckGain.gain;
+    frequency.cancelScheduledValues(now);
+    gain.cancelScheduledValues(now);
+    frequency.setTargetAtTime(ducked ? 1100 : 20000, now, ducked ? 0.12 : 0.17);
+    gain.setTargetAtTime(ducked ? 0.65 : 1, now, ducked ? 0.12 : 0.17);
+  }
+
   duck() {
     if (!this.current) return;
     const now = this.ctx.currentTime;
-    const gain = this.current.gain;
+    const gain = this.duckGain.gain;
+    const level = this.ducked ? 0.65 : 1;
     gain.cancelScheduledValues(now);
-    gain.setTargetAtTime(0.42, now, 0.04);
-    gain.setTargetAtTime(1, now + 0.38, 0.2);
+    gain.setTargetAtTime(level * 0.42, now, 0.04);
+    gain.setTargetAtTime(level, now + 0.38, 0.2);
   }
 }

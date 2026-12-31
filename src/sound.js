@@ -75,7 +75,9 @@ class Effects {
     this.on = true;
     this.volume = 0.68;
     this.musicVolume = 0.32;
+    this.musicOn = true;
     this.scene = null;
+    this.musicDucked = false;
     this.hidden = false;
     this.ctx = null;
     this.last = {};
@@ -96,6 +98,10 @@ class Effects {
     if (this.scene === scene) return;
     this.scene = scene;
     this.sync();
+  }
+  setMusicDucked(ducked) {
+    this.musicDucked = !!ducked;
+    this.music?.setDucked(this.musicDucked);
   }
   setHidden(hidden) {
     if (this.hidden === hidden) return;
@@ -158,6 +164,7 @@ class Effects {
     this.noise = noise;
     this.bus = master;
     this.music = new Music(c, limiter);
+    this.music.setDucked(this.musicDucked);
     this.last = {};
     this.hushUntil = 0;
     this.sync();
