@@ -65,7 +65,7 @@ test('只有首波等开战，战法在呼吸中和波内无敌时不亮可释�
 
 test('敌将波后续档恢复完整休整时间，最后一刻选牌再取消也留足 1.5 秒', async () => {
   const fixture = setup(4);
-  const p = await open(fixture, 320, 568, { speed: 3 });
+  const p = await open(fixture, 320, 568, { speed: 1 });
   await p.clock.runFor(C.breathSeconds(C.clearedWaves(fixture.state)) * 1000 - 200);
   assert.equal((await archive(p)).state.phase, 'prep');
   await tap(p, slot(91));
@@ -550,7 +550,8 @@ test('轻点与长按分开，拖动取消长按并缓时，旋转不会误落�
   assert.match(await text(p, '#dlgTitle'), /刀/);
   await tap(p, '#sheet .close');
   await tap(p, '#primary');
-  await tap(p, '[data-rate="3"]');
+  await tap(p, '#speedToggle');
+  await tap(p, '#speedToggle');
   const original = (await archive(p)).state.slots;
   await press(p, slot(93));
   const target = await box(p, slot(65));

@@ -13,7 +13,7 @@ const shorten = (n) => (n >= 10000 ? (n / 10000).toFixed(n < 100000 ? 1 : 0) + '
 function folio(image, name, role, values) {
   const rows = values.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
   return `<div class="folio-head">${image}<div class="folio-info">
-    <h3>${name}<span>${role}</span></h3><dl>${rows}</dl></div></div>`;
+    <h3><b>${name}</b><span>${role}</span></h3><dl>${rows}</dl></div></div>`;
 }
 function miniature(units, hero) {
   return (
@@ -111,8 +111,11 @@ function spec(game, profile, t, selectedCell) {
         .join('　')
     );
   if (t.awake) notes.push(`觉醒 · ${t.awake[0]}　${t.awake[1]}`);
-  if (t.def.style === 'rope')
-    notes.push(`已架索 ${game.ropes.filter((r) => r.start === t.left || r.end === t.left).length} 条`);
+  if (t.def.style === 'rope') {
+    const ropes = game.ropes.filter((r) => r.start === t.left || r.end === t.left);
+    const maxSlow = ropes.length ? Math.max(...ropes.map((r) => r.slow)) : 0;
+    notes.push(`已架索 ${ropes.length} 条 · 当前减速 ${Math.round(maxSlow * 100)}%`);
+  }
   const skill = t.hero
     ? `<small>${d.skillName} · 每 ${+t.skillCd.toFixed(2)} 秒　${t.clock.skill ? '还需 ' + t.clock.skill.toFixed(1) + ' 秒' : '已就绪'}</small>
     <div class="meter"><i style="width:${100 * Math.max(0, 1 - t.clock.skill / t.skillCd)}%"></i></div>`

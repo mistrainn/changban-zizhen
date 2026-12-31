@@ -1,7 +1,7 @@
 import * as rules from './rules.js';
 import { renderCapital } from './emblems.js';
 import { WaveHUD } from './wave-hud.js';
-import { $, set, blink } from './ui.js';
+import { $, set, blink, strTime } from './ui.js';
 
 // 旧档没有 breathWave。首波整备不限时，已破波的旧档仍恢复完整休整时间。
 export function restWindow(state) {
@@ -84,6 +84,7 @@ export function createHUD({ slots, emblems, sfx, pref }) {
       foodPrev = s.food;
     }
     set('record', record + ' 波');
+    set('runInfo', '第' + game.wave.n + '波 · ' + strTime(s.time));
     set('kills', s.kills);
 
     checkDanger(game);

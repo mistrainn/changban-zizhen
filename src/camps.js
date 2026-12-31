@@ -395,7 +395,7 @@ function tethers(towers, byCell, path, ground, slots) {
         const anchor = byCell[end].find((v) => !v.hero && !v.disabled);
         if (crossing.length && anchor) {
           const key = [Math.min(start, end), Math.max(start, end)].join('.');
-          const slow = 0.55 + 0.04 * (slots[start].lv - 1);
+          const slow = Math.min(0.8, 0.55 + 0.05 * (slots[start].lv - 1));
           if (!edges.has(key) || edges.get(key).slow < slow) edges.set(key, { start, end, crossing, slow });
         }
         break;

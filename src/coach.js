@@ -143,7 +143,7 @@ class Coach {
     } else if (t.button === 'speed' && this.speed > 1) {
       marks = '';
     } else {
-      const el = t.button === 'speed' ? document.querySelector('[data-rate="3"]') : $(t.button);
+      const el = t.button === 'speed' ? document.querySelector('#speed') : $(t.button);
       marks = ring(el, true, 2);
     }
     $('coachMarks').innerHTML = marks;

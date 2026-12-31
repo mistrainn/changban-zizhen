@@ -121,7 +121,7 @@
   <svg class="noise" aria-hidden="true"><rect width="100%" height="100%" filter="url(#grain)"/></svg>
   <main id="app">
     <header>
-      <div class="brand"><h1>字镇山河</h1><i id="modeTag">无尽</i></div>
+      <div class="brand"><h1>字镇山河</h1><i id="modeTag">无尽</i><small id="runInfo">第1波 · 00:00</small></div>
       <nav>
         <button id="office" title="军府 · 备战与山河字谱" aria-label="军府，备战与山河字谱"><svg><use href="#i-hall"/></svg><b>军府</b></button>
         <button id="sound" title="游戏声音" aria-label="游戏声音"><svg><use href="#i-speaker"/></svg></button>
@@ -181,7 +181,7 @@
       <button id="undo" disabled><svg><use href="#i-back"/></svg>撤销</button>
     </section>
     <section id="barracks" aria-label="征兵">
-      <div class="cap"><h2>兵营</h2><div id="signal"><span id="hint">长按查看</span><span id="notice" role="status" hidden></span></div><span class="supplies" title="桃子"><img class="symbol peach" src="assets/art/ui-peach.webp" alt="桃"><b id="food"></b></span></div>
+      <div class="cap"><h2>兵营</h2><div id="signal"><span id="hint">长按查看</span><span id="notice" role="status" hidden></span></div><span class="supplies" title="桃子"><img class="symbol peach" src="assets/art/ui-peach.webp" alt="桃"><b id="food"></b></span><div id="speed" role="group" aria-label="战斗倍速"><span id="tempo">倍速</span><button id="speedToggle" data-rate="1">1×</button></div></div>
       <div id="bench"></div>
       <div class="actions">
         <button id="recruit" class="btn gold"><span>换五张</span><small><img class="symbol peach" src="assets/art/ui-peach.webp" alt="桃"><b id="cost"></b></small><i></i></button>
@@ -189,11 +189,6 @@
           <i aria-hidden="true"></i>
           <svg><use id="commandIcon" href="#i-play"/></svg><span id="command">开战</span><small id="commandHint"></small>
         </button>
-      </div>
-      <div id="speed" role="group" aria-label="战斗倍速">
-        <span id="tempo">倍速</span>
-        <button data-rate="1">1×</button><button data-rate="2">2×</button>
-        <button data-rate="3">3×</button>
       </div>
     </section>
     <div id="hintBubble" role="status" aria-live="polite" hidden></div>

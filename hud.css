@@ -134,7 +134,7 @@ nav button svg{width:53%;height:53%}
 #quickPlace{font-size:.92em;font-variant-numeric:tabular-nums}
 
 /* 下区兵牌架。第六格独占一列，铜条在独立的空列中，不参与落点判定。 */
-#barracks{grid-row:4;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:10fr 21fr 17fr 12fr;
+#barracks{grid-row:4;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:10fr 21fr 17fr;
   padding:calc(2*var(--v)) 0 calc(4*var(--v));gap:calc(2.15*var(--v))}
 .cap{gap:.55em}
 .cap h2{font:normal 1.46em/1 var(--brush);color:var(--silk)}
@@ -190,12 +190,12 @@ nav button svg{width:53%;height:53%}
   background:linear-gradient(150deg,#d74925,#982319);text-shadow:0 1px #5b190b;animation:edict .72s ease-in-out infinite}
 @keyframes edict{50%{box-shadow:inset 0 0 0 2px #ffd080,0 0 .66em #ff742d,0 3px #671509}}
 #commandHint{font:650 .55em/1.2 var(--body);font-variant-numeric:tabular-nums}
-#speed{align-self:center;display:grid;grid-template-columns:1.44fr repeat(3,1fr);align-items:center;position:relative;
-  color:var(--quiet);text-align:center;gap:.14em;padding-right:.17em}
-#speed:before{content:'';position:absolute;grid-column:2/-1;inset:-.12em -.14em;border:1px solid #96744282;border-radius:2em;
+#speed{align-self:center;display:flex;align-items:center;position:relative;
+  color:var(--quiet);text-align:center;gap:.18em;padding:.1em .22em}
+#speed:before{content:'';position:absolute;inset:-.12em -.14em;border:1px solid #96744282;border-radius:2em;
   background:linear-gradient(#091d17,#20372b);box-shadow:inset 0 2px 4px #03120da6,0 1px #fae6b11c}
-#speed span{justify-self:start;font-size:.86em;letter-spacing:.12em;white-space:nowrap}
-#speed button{position:relative;border:1px solid var(--line-color);border-radius:2em;color:#d7ceb0;font:600 1em/1 Georgia,serif}
+#speed span{display:none}
+#speed button{position:relative;border:1px solid var(--line-color);border-radius:2em;color:#d7ceb0;font:600 1em/1 Georgia,serif;padding:.18em .52em}
 #speed button.on{color:#352916;background:linear-gradient(#f7f0d6,#d6b574);box-shadow:inset 0 0 0 1px #d5b478,0 1px 3px #0e1811}
 #speed.caution span{color:#f7f0d6;background:#a63221;font-size:.79em;border-radius:3px;padding:.25em .38em;letter-spacing:0}
 #speed.caution button.on{background:none;color:#c5b798;box-shadow:none}
@@ -261,7 +261,7 @@ nav button svg{width:53%;height:53%}
   #tactic{gap:calc(3*var(--u))}
   #tactic b{font-size:1.6em}
   .totem{width:calc(8.8*var(--v))}
-  #barracks{margin-top:calc(-1.1*var(--u));grid-template-rows:calc(8.3*var(--v)) calc(21*var(--v)) calc(15.5*var(--v)) calc(10.2*var(--v));
+  #barracks{margin-top:calc(-1.1*var(--u));grid-template-rows:calc(8.3*var(--v)) calc(21*var(--v)) calc(15.5*var(--v));
     border-top:none;border-radius:0 0 5px 5px;padding-block:var(--u) calc(1.7*var(--u));gap:calc(1.5*var(--u))}
   #bench .slot{font-size:calc(13.7*var(--u))}
   .actions .btn{font-size:calc(6.55*var(--u))}
@@ -371,7 +371,7 @@ nav button svg{width:53%;height:53%}
   #tactic b{font-size:1.35em}
   .totem{width:calc(7.5*var(--v))}
   #barracks{margin-top:calc(-.45*var(--u));min-height:0;height:calc(.6*var(--w) + 95px);
-    grid-template-rows:1fr 2.5fr 2.1fr 1fr;gap:calc(1.2*var(--u));padding-block:calc(1.1*var(--u)) calc(1.25*var(--u));border-radius:4px}
+    grid-template-rows:1fr 2.5fr 2.1fr;gap:calc(1.2*var(--u));padding-block:calc(1.1*var(--u)) calc(1.25*var(--u));border-radius:4px}
   .cap h2{font-size:1.15em}
   #hint{font-size:.72em}
   #bench{padding-inline:calc(1.1*var(--u));gap:calc(.7*var(--u))}

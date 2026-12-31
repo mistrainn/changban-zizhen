@@ -162,12 +162,12 @@ export function drawSkillArt(c, f, r, path) {
     case 'tea':
     case 'order': {
       const tea = art === 'tea';
-      const tint = tea && awake ? '#4caf8c' : color;
+      const tint = tea ? (awake ? '#2e8a6b' : '#236b58') : color;
       const width = f.small ? 110 + 58 * rise : size * (0.6 + 1.6 * rise);
-      stamp(c, art, x, y, width, tint, f.small ? 0.68 : 0.88, r * 1.42);
+      stamp(c, art, x, y, width, tint, f.small ? 0.82 : 1, r * 1.42);
       if (f.small) break;
       if (!tea) stamp(c, art, x, y, width * 0.77, gold, 0.94, -r);
-      if (awake) stamp(c, art, x, y, width * (1 + rise), tint, 0.38, -r);
+      if (awake) stamp(c, art, x, y, width * (1 + rise), tint, 0.5, -r);
       break;
     }
     case 'lotus': {

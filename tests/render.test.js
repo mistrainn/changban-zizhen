@@ -289,7 +289,7 @@ test('从沙盘投影还原格点，倾斜和透视不改变触控命中', () =>
 
 test('同帧连营和觉醒只出一枚题字，倍速和精简模式不缩短半秒展示时间', () => {
   for (const quiet of [false, true])
-    for (const rate of [1, 2, 3]) {
+    for (const rate of [1, 2, 5]) {
       const game = new C.Game(9),
         s = game.s;
       s.slots.fill(null);

@@ -48,7 +48,7 @@ const options = read(optionsKey) || read('changban.options.4') || read('changban
 const audioLevel = (value, fallback) => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback);
 const pref = {
   best: Number.isFinite(options.best) ? Math.max(0, options.best) : 0,
-  speed: [1, 2, 3].includes(options.speed) ? options.speed : 1,
+  speed: [1, 2, 5].includes(options.speed) ? options.speed : 1,
   volume: audioLevel(options.volume, 0.68),
   musicVolume: audioLevel(options.musicVolume, Math.min(0.32, audioLevel(options.volume, 0.68) / 2)),
   music: options.music !== false,
@@ -200,11 +200,14 @@ function preferences() {
   $('sound').setAttribute('aria-pressed', String(pref.sound));
   $('coachSound').innerHTML = $('sound').innerHTML;
   $('coachSound').setAttribute('aria-pressed', String(pref.sound));
-  document.querySelectorAll('[data-rate]').forEach((btn) => {
-    const same = Number(btn.dataset.rate) === pref.speed;
-    btn.classList.toggle('on', same);
-    btn.setAttribute('aria-pressed', String(same));
-  });
+  const speedButton = $('speedToggle');
+  if (speedButton) {
+    speedButton.dataset.rate = String(pref.speed);
+    speedButton.textContent = pref.speed + '×';
+    speedButton.setAttribute('aria-label', '切换倍速，当前 ' + pref.speed + ' 倍');
+    speedButton.classList.add('on');
+    speedButton.setAttribute('aria-pressed', 'true');
+  }
   if (!practice) store(optionsKey, pref);
 }
 function updateRest(elapsed = 0) {
@@ -948,14 +951,15 @@ function bind() {
       fn();
     });
   $('recruit').addEventListener('animationend', () => $('recruit').classList.remove('funded'));
-  $('speed').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-rate]');
-    if (!b || overlay || input.pressed) return;
+  $('speed').addEventListener('click', () => {
+    if (overlay || input.pressed) return;
     if (!tutorial.accepts(currentTask(), 'speed')) {
       coach.nudge();
       return;
     }
-    changeSpeed(Number(b.dataset.rate));
+    const rates = [1, 2, 5],
+      next = rates[(rates.indexOf(pref.speed) + 1) % rates.length];
+    changeSpeed(next);
   });
   // 移动端长按会先打开详情，抬手产生的点击有时落在新弹窗的按钮上。
   $('modal').addEventListener('pointerdown', (e) => {

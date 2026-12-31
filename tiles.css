@@ -220,6 +220,10 @@
 }
 
 /* ---------- 深色字牌：月白字不被 .piece.word .letter 盖掉 ---------- */
+.piece.basic:where([data-lv="3"],[data-lv="4"],[data-lv="5"],[data-lv="6"],[data-lv="7"]) .letter{
+  color:var(--paint);
+  text-shadow:0 .04em .06em rgba(0,0,0,.72),0 0 .12em rgba(247,240,214,.2);
+}
 .piece.word:where([data-lv="3"]) .letter,
 .piece.word:where([data-lv="4"]) .letter,
 .piece.word:where([data-lv="5"]) .letter,
