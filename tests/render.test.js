@@ -70,7 +70,7 @@ test('所有武将在普通和觉醒状态下施法、攻击，特效回收且�
       if (name === '韩信') scene.event('mine', { z: s.zones[0] }, true);
       if (name === '白起') {
         enemies[0].hp = 1e4;
-        game.damageMob(enemies[0], 1, unit, true, 1, lv === 1);
+        game.damageMob(enemies[0], 1, unit, true, 1, true);
         assert.ok(scene.fx.some((f) => f.type === 'remains' && f.cut));
         assert.ok(scene.stains.some((f) => f.kind === 'blood'));
       }

@@ -32,6 +32,7 @@ const pigments = {
   李牧: green,
   李信: gold,
   吴起: blue,
+  李靖: blue,
   吴广: vermilion,
   陆羽: green,
   陆游: blue,

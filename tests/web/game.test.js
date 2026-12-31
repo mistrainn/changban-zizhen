@@ -287,13 +287,14 @@ test('场上与兵营都标合星，选中只圈匹配牌，受干扰目标恢�
   const f = setup(2),
     s = f.state;
   s.slots[92] = C.token('白', ++s.id);
+  s.slots[93] = C.token('刀', ++s.id);
   s.slots[15] = C.token('枪', ++s.id, 2);
   s.phase = 'fight';
   s.hexes[44] = { skill: 'blaze', left: 0.5 };
   const p = await open(f, 320, 568);
   const indices = (sel) => p.locator(sel).evaluateAll((els) => els.map((e) => +e.dataset.index));
   assert.ok((await indices('.field-pair')).includes(92));
-  assert.ok((await indices('.field-pair')).includes(93));
+  assert.ok((await indices('.field-pair')).includes(94));
   assert.deepEqual(await indices('.mergeable'), []);
   assert.ok(
     await p
@@ -307,9 +308,9 @@ test('场上与兵营都标合星，选中只圈匹配牌，受干扰目标恢�
   assert.deepEqual(await indices('.field-pair'), []);
   assert.deepEqual(await indices('.mergeable'), [44]);
   await tap(p, slot(91));
-  await tap(p, slot(92));
-  assert.deepEqual(await indices('.mergeable'), [94]);
-  await tap(p, slot(92));
+  await tap(p, slot(94));
+  assert.deepEqual(await indices('.mergeable'), [92]);
+  await tap(p, slot(94));
   await tap(p, slot(93));
   assert.deepEqual(await indices('.mergeable'), [52]);
 });
@@ -322,8 +323,7 @@ async function playLesson(page, cast) {
     assert.equal(start.game.put(step.from, step.to).error, undefined);
   }
   await tap(page, '#primary');
-  await tap(page, '[data-rate="3"]');
-  await page.clock.runFor(Math.ceil((start.state.tactic * 1000) / 3) + 100);
+  await page.clock.runFor(Math.ceil(start.state.tactic * 1000) + 100);
   assert.equal(await page.locator('#primary.cast').count(), 1);
   const writes = await page.evaluate(() => window.writes);
   if (cast) await tap(page, '#primary');
@@ -346,6 +346,8 @@ test('首战错过落石仍能破波，换牌后读档可继续竖排连营，�
   await p.reload();
   await p.waitForSelector('body.ready');
   assert.ok(await p.locator('#coach').isVisible());
+  await tap(p, slot(90));
+  await tap(p, slot(26));
   await tap(p, slot(93));
   await tap(p, slot(26));
   const done = await archive(p);
@@ -363,6 +365,8 @@ test('重练可放落石、完成连营并查看战报，退出后正式战局�
   await tap(p, '[data-do=practice-board]');
   const before = await archive(p);
   await playLesson(p, true);
+  await tap(p, slot(90));
+  await tap(p, slot(26));
   await tap(p, slot(93));
   await tap(p, slot(26));
   await tap(p, '[data-do=leave]');
@@ -393,10 +397,10 @@ test('快捷栏只在可升级时显示，自动操作只执行合星', async ()
     assert.ok(await p.locator('#quick').isHidden());
     await tap(p, '#undo');
     assert.deepEqual((await archive(p)).state, initial.state);
-    await tap(p, slot(92));
+    await tap(p, slot(93));
     assert.ok(await p.locator('#quick').isHidden());
     await tap(p, slot(C.STASH));
-    assert.deepEqual((await archive(p)).state.slots[C.STASH], initial.state.slots[92]);
+    assert.deepEqual((await archive(p)).state.slots[C.STASH], initial.state.slots[93]);
     await tap(p, '#undo');
     await tap(p, slot(90));
     assert.ok(await p.locator('#quick').isHidden());
@@ -506,7 +510,7 @@ test('点红圈有空位就闪避，满格可换位、合星、撤回，红圈�
       assert.equal(a.slots[dest].id, s.slots[dest].id);
       if (action === 'merge') assert.deepEqual(a.slots[91], s.slots[91]);
     } else assert.equal(a.slots[{ free: 81, swap: 52, stash: 95 }[action]].id, s.slots[44].id);
-    assert.equal(a.slots[44]?.k, action === 'swap' ? '枪' : undefined);
+    assert.equal(a.slots[44]?.k, action === 'swap' ? s.slots[52]?.k : undefined);
     assert.equal(await p.locator('.in-danger').count(), Number(action === 'swap'));
     assert.ok(await p.locator('#quick').isHidden());
     assert.deepEqual(await box(p, '#bench'), before);

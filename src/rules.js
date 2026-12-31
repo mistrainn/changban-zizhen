@@ -125,18 +125,20 @@ function fresh(seed, profile = null) {
     ['赵云', '岳飞', '张飞', '岳云', '关羽', '项羽', '李白', '白起', '韩信', '李牧'],
     random
   );
-  const which = random() < 0.5 ? 0 : 1;
-  give(starts[which], first[which]);
+  const which = training ? 0 : random() < 0.5 ? 0 : 1;
+  give(starts[which], training ? '李' : first[which]);
   give(starts[2], pick(['刀', '枪', '骑'], random));
   give(starts[3], '弓');
-  const hand = [
-    '弓',
-    pick(frontline, random),
-    pick(frontline, random),
-    random() < 0.36 ? first[1 - which] : pick(glyphs, random),
-    random() < 0.44 ? TOOL : pick(frontline, random),
-  ];
-  shuffle(hand, random).forEach((k, i) => give(FIELD + i, k));
+  const hand = training
+    ? ['铲', '弓', '刀', '枪', '白']
+    : [
+        '弓',
+        pick(frontline, random),
+        pick(frontline, random),
+        random() < 0.36 ? first[1 - which] : pick(glyphs, random),
+        random() < 0.44 ? TOOL : pick(frontline, random),
+      ];
+  (training ? hand : shuffle(hand, random)).forEach((k, i) => give(FIELD + i, k));
   const s = {
     ...battlefield,
     court: newCourt(),
@@ -600,7 +602,26 @@ class Game extends Battle {
     }
     const pool =
       this.random() < 0.22 + 0.1 * phase
-        ? ['张', '李', '岳', '飞', '云', '白', '羽', '信', '牧', '吴', '陆', '游', '马', '超', '杜', '起', '广', '良']
+        ? [
+            '张',
+            '李',
+            '岳',
+            '飞',
+            '云',
+            '白',
+            '羽',
+            '信',
+            '牧',
+            '吴',
+            '陆',
+            '游',
+            '马',
+            '超',
+            '杜',
+            '起',
+            '广',
+            '良',
+          ]
         : glyphs;
     return pickLetter(pool, picks, () => this.random());
   }
@@ -612,10 +633,11 @@ class Game extends Battle {
     let tools = Number(s.slots[STASH]?.k === TOOL);
     const cards = [],
       twoStar = 0.3 * ramp(s.wave, 5, 15);
+    const scripted = s.seed === firstBattle.seed && s.draws === 0 && firstBattle.tutorialDraw;
     for (let i = 0; i < PACK; i++) {
-      const k = this.drawType(tools);
+      const k = scripted ? firstBattle.tutorialDraw[i] : this.drawType(tools);
       if (k === TOOL) tools++;
-      const lv = twoStar > 0 && has(partners, k) && this.random() < twoStar ? 2 : 1;
+      const lv = !scripted && twoStar > 0 && has(partners, k) && this.random() < twoStar ? 2 : 1;
       cards.push(token(k, ++s.id, lv));
     }
     const due = this.rebateDue,
@@ -856,8 +878,7 @@ class Game extends Battle {
     delete s.breathWave;
     s.phase = 'fight';
     // 开波前最后一秒自动布下一阵伏兵，减少韩信的冷启动空窗。
-    for (const t of this.towers)
-      if (t.k === '韩信' && !t.disabled && this.mineSpace(t)) this.layMines(t, 1);
+    for (const t of this.towers) if (t.k === '韩信' && !t.disabled && this.mineSpace(t)) this.layMines(t, 1);
     this.release();
     this.emit('start', { wave: this.wave });
     return true;

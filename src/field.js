@@ -265,11 +265,12 @@ function route(random, field = pick(Object.keys(landscapes), random)) {
   return random() < 0.5 ? path.reverse() : path;
 }
 const forward = (i) => near[i].filter((j) => j > i);
-// 首战脚本以旧版种子的盘面和开牌前的随机数为起点，之后照常发牌、换牌。
+// 首战脚本固定给出李、弓和白，第一次换牌再给铲、起，方便新玩家先看到成将和连营。
 const firstBattle = {
   seed: 392508,
   field: '虎牢关',
   drawRng: 3133487841,
+  tutorialDraw: ['铲', '弓', '枪', '起', '弓'],
   starts: [15, 16, 52, 44, 81, 65],
   path: [
     69, 68, 58, 48, 49, 39, 29, 19, 9, 8, 7, 17, 27, 37, 36, 35, 45, 55, 54, 64, 63, 62, 72, 71, 70, 60, 50,

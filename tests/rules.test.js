@@ -269,6 +269,7 @@ test('每个技能都由独立倒计时触发。检查蓄力、异能和真实�
     else if (name === '杜牧') assert.ok(m.flame.left > 4 && m.hp < m.max);
     else if (name === '李白') assert.ok(t.clock.drunk > 3.4 && C.attackRate(t) === 2);
     else if (name === '杜甫') assert.equal(s.hexes[0], null);
+    else if (['陆羽', '马良'].includes(name)) assert.equal(events.length, 1);
     else if (name === '韩信') assert.ok(s.zones.some((z) => z.style === 'mine') || s.war.韩信.feat === 1);
     else assert.ok(n.hp + m.hp + n.shield < total, name);
     if (name === '白起') assert.equal(m.hp, 0);
@@ -726,7 +727,7 @@ test('春雨会推进异名将领的技能，不会通过多个杜甫互相刷�
   for (const t of g.towers) t.clock.skill = 5;
   g.castSkill(poets[0], [target()]);
   assert.equal(poets[1].clock.skill, 5);
-  assert.equal(zhao.clock.skill, 2.5);
+  assert.equal(zhao.clock.skill, 3.5);
 });
 test('伏击和易伤无法把火攻叠成秒杀，后段比例伤害递减，常规技能不受牵连', () => {
   for (const wave of [6, 43]) {

@@ -126,7 +126,7 @@ test('字谱只采集实战，预览、暂停时撤牌、封冻与同名复数�
   assert.equal(C.mastery(p).points, 1);
   assert.ok(C.validProfile(p));
 });
-test('18 位名将、18 项觉醒、11 对羁绊及 8 名敌将都能通过战斗点亮，重复发现不再领首获', () => {
+test('全部名将、觉醒、羁绊及敌将都能通过战斗点亮，重复发现不再领首获', () => {
   const p = C.newProfile();
   for (let j = 1; j <= 2; j++) {
     const g = grid(180 + j, p),
@@ -151,17 +151,21 @@ test('18 位名将、18 项觉醒、11 对羁绊及 8 名敌将都能通过战�
     }
     finish(g);
     const bill = C.settle(p, s);
-    assert.equal(bill.first, j === 1 ? 18 * 8 + 18 * 15 + 11 * 12 + 8 * 6 : 0);
-    assert.equal(bill.parts.awake, 18 * 8);
-    assert.equal(C.totalFinds(bill.finds), j === 1 ? 55 : 0);
-    assert.equal(s.defeated, 8);
+    const heroCount = C.names.length,
+      bondCount = C.bonds.length,
+      bossCount = C.bosses.length;
+    assert.equal(bill.first, j === 1 ? heroCount * 8 + heroCount * 15 + bondCount * 12 + bossCount * 6 : 0);
+    assert.equal(bill.parts.awake, heroCount * 8);
+    assert.equal(C.totalFinds(bill.finds), j === 1 ? heroCount * 2 + bondCount + bossCount : 0);
+    assert.equal(s.defeated, bossCount);
     assert.ok(C.validProfile(p));
   }
   assert.deepEqual(
     Object.keys(C.volumes).map((k) => Object.keys(p.book[k]).length),
-    [18, 11, 18, 8]
+    [C.names.length, C.bonds.length, C.names.length, C.bosses.length]
   );
-  assert.equal(C.mastery(p).points, 18 + 18 + 11 + 18);
+  const seals = Object.values(p.book.heroes).reduce((n, a) => n + C.rank(a), 0);
+  assert.equal(C.mastery(p).points, seals + C.names.length * 2 + C.bonds.length);
   assert.equal(p.book.heroes.杜牧.games, 2);
   assert.equal(p.book.awake.李靖, 1);
   for (const hero of Object.values(p.book.heroes)) hero.kills = 1500;
@@ -480,14 +484,15 @@ test('天命急鼓缩短初次、施放与中断后的敌将冷却，红圈反�
   assert.equal(m.prep, def.wind);
   s.tactic = 0;
   assert.equal(g.useTactic(), true);
-  assert.equal(m.bossCd, def.cd * 0.85);
+  assert.equal(m.bossCd, def.cd * 0.85 * 0.5);
   g.windUp(m, def);
   g.triggerBossSkill(m, def.wind);
   assert.equal(m.bossCd, def.cd * 0.85);
+  m.alert = 0;
   row(g, '张角');
   g.windUp(m, def);
   g.castSkill(g.towers[0], [m]);
-  assert.equal(m.bossCd, def.cd * 0.85);
+  assert.equal(m.bossCd, def.cd * 0.85 * 0.5);
   assert.equal(m.prep, 0);
 });
 test('背水彻底禁用虎符，孤城可与刘恒叠加，达标后获得各自印记与组合纪录', () => {

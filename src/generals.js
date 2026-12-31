@@ -125,6 +125,10 @@ function heroStrike(g, t, list) {
       targets = line(g, first, 4, 2.7);
       pierce = true;
       break;
+    case '李靖':
+      targets = line(g, first, 4, 2.7);
+      pierce = true;
+      break;
     case '吴广':
       targets = [first, ...around(g, first, 1.1).filter((m) => m !== first)].slice(0, 3);
       break;
@@ -153,6 +157,7 @@ function heroStrike(g, t, list) {
     if (t.clock.tea && strikePierce !== true) strikePierce = 0.5;
     if (d === 'pierce') m.armorBreak = Math.max(m.armorBreak, 2.4 + (t.breachBonus || 0));
     if (t.k === '吴起') m.noHeal = g.duration(m, 2);
+    if (t.k === '李靖') m.noHeal = g.duration(m, 2);
     if (t.k === '杜甫') m.chill = g.duration(m, 2);
     if (t.k === '张飞') g.stun(m, 0.16);
     if (['吴广', '陆羽', '马良'].includes(t.k)) {
@@ -182,8 +187,7 @@ function heroStrike(g, t, list) {
   if (t.k === '李白' && c.drunk) {
     const wave = t.awake ? s.mobs.filter(alive) : arc(t, first, around(g, t, t.range + 0.5), -0.1);
     g.emit('swordWave', { t, targets: wave, first });
-    for (const m of wave)
-      g.damageMob(m, t.damage, t, t.piercing ? true : 0.5, c.versePower || 0.65);
+    for (const m of wave) g.damageMob(m, t.damage, t, t.piercing ? true : 0.5, c.versePower || 0.65);
   }
 }
 
@@ -426,6 +430,26 @@ const moves = {
     g.wards();
     for (const m of p.targets) hit(m, 2.5);
   },
+  李靖({ g, t, list, p, hit }) {
+    const army = g.s.mobs.filter(alive);
+    p.targets = list.slice();
+    if (t.awake) {
+      const more = army.filter((m) => !list.includes(m)).sort((a, b) => dist2(t, a) - dist2(t, b));
+      p.targets.push(...more.slice(0, Math.max(0, Math.ceil(army.length / 2) - list.length)));
+    }
+    feat(g.s, t, p.targets.length);
+    for (const m of p.targets) {
+      g.shatter(m, t);
+      m.armorBreak = Math.max(5, m.armorBreak);
+      m.chaos = 5;
+      m.weaken = Math.max(5, m.weaken);
+      m.aura = '';
+      m.haste = 0;
+      if (t.awake) m.inspire = 5;
+    }
+    g.wards();
+    for (const m of p.targets) hit(m, 2.5);
+  },
   韩信({ g, t, p }) {
     p.zones = g.layMines(t, p.power);
     p.zone = p.zones[0];
@@ -450,7 +474,8 @@ const moves = {
     for (const ally of g.towers) {
       if (t.awake && !ally.def.support) ally.clock.rapid = Math.max(ally.clock.rapid, 3);
       if (!ally.hero || ally.k === t.k) continue;
-      if (ally.clock.skill > 0) ally.clock.skill = Math.max(0, ally.clock.skill - Math.max(1.2, ally.clock.skill * 0.3));
+      if (ally.clock.skill > 0)
+        ally.clock.skill = Math.max(0, ally.clock.skill - Math.max(1.2, ally.clock.skill * 0.3));
       if (t.awake || neighbors(t, ally)) {
         if (!ally.clock.verse) feat(s, t);
         ally.clock.verse = true;
@@ -502,7 +527,8 @@ const moves = {
     p.collisions = [...splashed];
   },
   吴广({ g, t, list, p, hit }) {
-    const first = front(list), end = Math.min(g.s.path.length - 1, first.d + 3.5);
+    const first = front(list),
+      end = Math.min(g.s.path.length - 1, first.d + 3.5);
     p.targets = g.s.mobs.filter((m) => alive(m) && m.d >= first.d - 0.15 && m.d <= end);
     p.points = p.targets.map((m) => ({ x: m.x, y: m.y }));
     const power = 1 + 0.2 * Math.max(0, t.camp - 1);
@@ -534,10 +560,11 @@ const moves = {
         affected.add(ally.right);
       }
     }
-    for (const i of affected) if (s.hexes[i]) {
-      s.hexes[i] = null;
-      feat(s, t);
-    }
+    for (const i of affected)
+      if (s.hexes[i]) {
+        s.hexes[i] = null;
+        feat(s, t);
+      }
     for (const ally of g.towers) {
       if (affected.has(ally.left) || (t.awake && ally.hero)) ally.clock.tea = 4;
       if (t.awake && affected.has(ally.left) && ally.clock.skill > 0)
@@ -547,11 +574,11 @@ const moves = {
     g.pendingRefresh = true;
   },
   陆游({ g, t, list, p, hit }) {
-    const first = front(list), last = g.s.path.length - 1;
+    const first = front(list),
+      last = g.s.path.length - 1;
     const poetBonus = t.awake
       ? 1 +
-        0.18 *
-          g.towers.filter((a) => a.hero && ['李白', '杜甫', '杜牧'].includes(a.k)).length +
+        0.18 * g.towers.filter((a) => a.hero && ['李白', '杜甫', '杜牧'].includes(a.k)).length +
         0.18 * (t.camp > 1 ? t.camp - 1 : 0)
       : 1;
     for (const [i, h] of g.s.hexes.entries())
@@ -570,13 +597,14 @@ const moves = {
       if (alive(m) && m.chill) g.stun(m, 0.18);
     }
     if (t.awake) {
-      for (const m of [...p.targets])
-        if (alive(m)) hit(m, 3.2 * (1 + 0.45 * (m.d / last)) * poetBonus, true);
+      for (const m of [...p.targets]) if (alive(m)) hit(m, 3.2 * (1 + 0.45 * (m.d / last)) * poetBonus, true);
       p.wave = 2;
     }
   },
   马良({ g, t, p }) {
-    const allies = g.towers.filter((a) => !a.disabled && !a.def.support && (t.awake || inside(t, a, t.range)));
+    const allies = g.towers.filter(
+      (a) => !a.disabled && !a.def.support && (t.awake || inside(t, a, t.range))
+    );
     const targets = allies.sort((a, b) => b.damage - a.damage || a.id - b.id).slice(0, t.awake ? 2 : 1);
     if (targets.length) {
       for (const target of targets) target.clock.inkDragon = 4 * (t.inkBonus ? 1.3 : 1);
@@ -585,7 +613,15 @@ const moves = {
       if (t.awake) {
         const cell = targets[0].coverage.find((i) => !g.road.has(i));
         if (cell !== undefined) {
-          const z = { style: 'inkShoal', x: point(cell).x, y: point(cell).y, r: 1.4, dps: 0, ttl: 5, tick: 0.5 };
+          const z = {
+            style: 'inkShoal',
+            x: point(cell).x,
+            y: point(cell).y,
+            r: 1.4,
+            dps: 0,
+            ttl: 5,
+            tick: 0.5,
+          };
           g.addZone(z);
           p.zone = z;
         }

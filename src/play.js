@@ -5,7 +5,7 @@ import { createBoardView } from './board.js';
 import { bindBoardInput } from './input.js';
 import { Scene } from './render.js';
 import { Effects } from './sound.js';
-import { FIELD, PACK, STEP, VERSION, clone } from './field.js';
+import { FIELD, PACK, STASH, STEP, VERSION, clone } from './field.js';
 import { bosses } from './units.js';
 import { Archive, archiveKey, encode, unpack } from './archive.js';
 import { Coach, lessons } from './coach.js';
@@ -122,6 +122,8 @@ let undo = [],
 const seen = new Set();
 let breath = null;
 const hud = createHUD({ slots, emblems, sfx, pref });
+let hintTimer;
+const hintSeen = new Set();
 const randomSeed = () => ((Date.now() >>> 0) ^ Math.floor(Math.random() * 4294967296)) >>> 0 || 11;
 const routeKey = (s) => s.path.join('.');
 function newRun() {
@@ -143,6 +145,27 @@ function notice(message, ms = 1600) {
   box.hidden = false;
   box.textContent = message;
   noticeTimer = setTimeout(() => (box.hidden = true), ms);
+}
+function hideHint() {
+  clearTimeout(hintTimer);
+  $('hintBubble').hidden = true;
+}
+function lightTip(key, message, anchor = '') {
+  if (hintSeen.has(key) || practice || lesson === 'board') return;
+  hintSeen.add(key);
+  const bubble = $('hintBubble');
+  bubble.textContent = message;
+  bubble.hidden = false;
+  const target = anchor && document.querySelector(anchor);
+  const a = target?.getBoundingClientRect();
+  const width = bubble.offsetWidth;
+  const left = a
+    ? Math.max(10, Math.min(innerWidth - width - 10, a.left + (a.width - width) / 2))
+    : (innerWidth - width) / 2;
+  const top = a ? Math.max(12, a.top - bubble.offsetHeight - 10) : 12;
+  bubble.style.left = left + 'px';
+  bubble.style.top = top + 'px';
+  hintTimer = setTimeout(hideHint, 3000);
 }
 
 function drawGrid(moveResult) {
@@ -216,7 +239,14 @@ function notify(ev, p) {
     drawMarks();
     $('notice').hidden = true;
     updateDiscoveries();
+    if (game.s.wave >= 2 && game.s.wave <= 3) lightTip('speed', '熟悉节奏后可点此加速', '#speed');
   }
+  if (ev === 'formation') {
+    if (game.towers.filter((t) => t.hero).length >= 2)
+      lightTip('details', '长按字牌可看绝技与羁绊', '#bench');
+  }
+  if (ev === 'boss' && (p.mob?.elite || game.s.wave >= 3))
+    lightTip('elite', '强敌压境，留战法集火', '#alarm');
   if (ev === 'waveClear') {
     musicScene();
     finishBoardIfDone();
@@ -272,6 +302,7 @@ function notify(ev, p) {
     notice(`击退${bosses[p.m.boss].name}${fled} · 桃子 +${p.gain}${p.recover ? ' · 体力 +1' : ''}`);
   }
   if (ev === 'kill' && p.m.elite) {
+    lightTip('elite', '强敌压境，留战法集火', '#alarm');
     const seconds = Math.round(p.eliteCut * 10) / 10;
     const cut = seconds > 0 ? ` · 战法 −${seconds}秒` : '';
     notice(`击破校尉 · 桃子 +${p.gain}${cut}`, 1800);
@@ -327,6 +358,8 @@ function move(a, b) {
   }
   if (r.type === 'merge' && !pref.quietFX) board.converge(a, b);
   finishBoardIfDone();
+  if (r.formed?.some((t) => t.hero) && game.towers.filter((t) => t.hero).length >= 2)
+    lightTip('details', '长按字牌可看绝技与羁绊', '#land');
   changed = true;
   input.clearSelection();
   drawGrid(r);
@@ -390,6 +423,8 @@ function buy() {
   drawGrid();
   updateHUD();
   save();
+  if (game.s.draws === 2 && game.s.slots.slice(FIELD, FIELD + PACK).some(Boolean))
+    lightTip('stash', '好牌拖进「留」，换牌不丢', `[data-index="${STASH}"]`);
   for (let i = FIELD; i < FIELD + PACK; i++) blink(slots[i], game.s.slots[i].writ ? 'flash' : 'bounce');
 }
 function drawCard() {
@@ -398,6 +433,10 @@ function drawCard() {
     return;
   }
   const hand = game.s.slots.slice(FIELD, FIELD + PACK).filter(Boolean);
+  if (currentTask()?.button === 'recruit') {
+    buy();
+    return;
+  }
   if (hand.length && (game.s.draws === 0 || hand.some((u) => u.lv > 1))) {
     modal(
       'replace',
@@ -601,7 +640,7 @@ const hall = new Hall({
   },
   tour: (tab) => (tutorial.hallPage(lesson) ? lessons.hallLesson(tab, profile, !!practice) : null),
   navigate: (tab) => {
-    if (tutorial.hallPage(lesson)) {
+    if (tutorial.hallPage(lesson) && tutorial.pages.includes(tab)) {
       lesson = tutorial.hallStep(tab);
       save();
     }
@@ -766,6 +805,7 @@ function activate() {
     inspectTactic();
     return;
   }
+  if (lesson === 'board' && game.s.wave === 1) game.s.run.tutorialCast = true;
   undo = [];
   input.clearSelection();
   drawGrid();
@@ -1050,6 +1090,7 @@ function bind() {
     'pointerdown',
     (e) => {
       sfx.unlock();
+      if (!$('hintBubble').hidden && !e.target.closest('#hintBubble')) hideHint();
       if (!overlay && !input.pressed && e.target === document.body) input.select(-1);
     },
     { capture: true }
@@ -1139,6 +1180,9 @@ async function init() {
       drawMarks();
       updateHUD();
     },
+    onDragStart: () => {
+      if (game.s.phase === 'fight') lightTip('drag', '拖牌自动缓时，放心调阵', '#board');
+    },
     move,
     details,
     notice,
@@ -1193,7 +1237,7 @@ async function init() {
   started = true;
   save();
   teach();
-  if (lesson === 'welcome') modal('intro', '初战守城', lessons.intro);
+  if (lesson === 'welcome') modal('intro', '拼字成将', lessons.intro);
   else if (tutorial.hallPage(lesson)) openHall();
   else if (!restore) notice('首波点「开战」，之后自动迎敌', 2700);
   if (archive.failure || !canSave) notice(archive.failure || '自动保存不可用，可在设置里导出存档', 3500);
