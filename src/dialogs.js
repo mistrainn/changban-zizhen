@@ -131,8 +131,13 @@ function troop(k) {
   const d = soldiers[k];
   return `<div class="spec"><h3 style="color:${d.color}">${d.title} · ${d.tag}</h3><small>${d.support ? '作用距离 ' + d.range + ' 格' : `基础攻击 ${d.atk}　间隔 ${d.cd} 秒　射程 ${d.range}`}</small><p>${d.desc}</p></div>`;
 }
-function enemy(k) {
+function enemy(k, mob) {
   const d = foes[k];
+  if (mob?.elite) {
+    const trait = rules.eliteTraits[k];
+    const desc = trait.shield ? `携带额外 ${trait.shield * 100}% 生命的护盾。` : d.desc;
+    return `<div class="spec"><h3>${d.name}校尉</h3><small>基础移速 ${mob.speed.toFixed(2)}　掉落 ${d.drop + trait.drop} 桃子</small><p>${desc}击破后战法冷却最多缩短 ${trait.cut} 秒。</p></div>`;
+  }
   return `<div class="spec"><h3>${d.name}</h3><small>基础生命 ${d.hp}　移速 ${d.speed}　护甲 ${d.armor}　掉落 ${d.drop} 桃子</small><p>${d.desc}</p></div>`;
 }
 function statusNotes(m) {
@@ -175,7 +180,7 @@ function waveInfo(game) {
     <p class="copy"><b>军情</b>${hint}</p>
     <p class="copy"><b>兵种</b>${troops.map((k) => rules.foes[k].name).join('、') || '混编'}</p>`;
   if (d) return bossInfo(game, m, d, note);
-  return detail('本波军情', note + troops.map(enemy).join(''));
+  return detail('本波军情', note + troops.map((k) => enemy(k)).join(''));
 }
 function bossInfo(game, m, d, note = '', title = '') {
   const id = bosses.indexOf(d);
@@ -222,7 +227,7 @@ function cellInfo(game, profile, i) {
     title = roadName || (m ? foes[m.k].name : '行军路线');
     html = m
       ? `<p class="subtitle">生命 ${Math.ceil(m.hp)} / ${m.max}　护盾 ${Math.ceil(m.shield)}　当前护甲 ${m.armorBreak ? 0 : m.armor}</p>` +
-        enemy(m.k) +
+        enemy(m.k, m) +
         statusNotes(m)
       : `<p class="copy">从「敌」进攻${game.ruler.name}的王城。此处是第 ${s.path.indexOf(i) + 1} / ${s.path.length} 格，道路不能开挖或布阵。</p>`;
     html = effect + html;

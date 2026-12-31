@@ -575,7 +575,7 @@ class Game extends Battle {
     const price = this.cost;
     let tools = Number(s.slots[STASH]?.k === TOOL);
     const cards = [],
-      twoStar = 0.27 * ramp(s.wave, 5, 16);
+      twoStar = 0.3 * ramp(s.wave, 5, 15);
     for (let i = 0; i < PACK; i++) {
       const k = this.drawType(tools);
       if (k === TOOL) tools++;
@@ -874,7 +874,7 @@ class Game extends Battle {
       (leader?.speed ?? 1) *
       (1 + 0.36 * (1 - Math.exp(-pace / 315))) *
       (s.path.length / 39) ** 0.41 *
-      (boss ? 0.88 : (trait?.speed ?? 1));
+      (trait?.speed ?? 1);
     const d = Math.max(0, Math.min(s.path.length - 1.5, atDist));
     // 极端长局只增加后段控制抗性，前 46 波逐帧保持旧规则，避免医兵和击退在高波形成无尽控制循环。
     const m = {
@@ -895,7 +895,7 @@ class Game extends Battle {
       ),
       slow: 0,
       stun: 0,
-      shield: k === '盾' ? Math.round(hp * (elite ? 0.28 : 0.2)) : 0,
+      shield: Math.round(hp * (trait?.shield ?? def.shield ?? 0)),
       elite: !!trait,
       armorBreak: 0,
       haste: 0,

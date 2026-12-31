@@ -70,7 +70,7 @@ const rank = (a) => ranks.filter((need) => xp(a) >= need).length;
 function critAt(points) {
   // 开篇的少量收集就能看见成长，后半程平滑收束，满谱使可会心伤害的均值提高 43.75%。
   const x = points / markTotal,
-    progress = 0.6 * Math.sqrt(x) + 0.4 * x;
+    progress = 0.7 * Math.sqrt(x) + 0.3 * x;
   return { points, rate: (5 + 20 * progress) / 100, mult: 1.5 + 1.25 * progress };
 }
 function mastery(p) {

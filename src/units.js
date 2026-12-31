@@ -26,7 +26,7 @@ const soldiers = {
     style: 'execute',
     tag: '远程收割',
     atk: 9,
-    cd: 0.64,
+    cd: 0.67,
     range: 3.25,
     color: '#14654d',
     desc: '优先射击离城门最近的敌人。对生命低于 35% 的目标造成 2.4 倍伤害。标记目标 2 秒，后续友军伤害提高 15%。',
@@ -35,7 +35,7 @@ const soldiers = {
     title: '骑兵',
     style: 'charge',
     tag: '拦截快马',
-    atk: 12,
+    atk: 13,
     cd: 1.18,
     range: 2.12,
     color: '#735584',
@@ -179,7 +179,7 @@ const heroes = {
   ),
   李广: hero(
     'arrow',
-    24,
+    23,
     0.86,
     4.1,
     '百步穿杨',
@@ -263,9 +263,9 @@ const heroes = {
   ),
   关羽: hero(
     'sweep',
-    36,
-    1.08,
-    2.03,
+    38,
+    1.02,
+    2.19,
     '过关斩将',
     8.4,
     'crescent',
@@ -275,9 +275,9 @@ const heroes = {
   ),
   项羽: hero(
     'smash',
-    50,
-    1.53,
-    1.96,
+    52,
+    1.44,
+    2.1,
     '力拔山兮',
     8.6,
     'quake',
@@ -319,13 +319,14 @@ const foes = {
   盾: {
     name: '盾兵',
     hp: 53,
+    shield: 0.25,
     speed: 0.64,
     armor: 65,
     tenacity: 0.35,
     drop: 2,
     harm: 1,
     color: '#5c5044',
-    desc: '携带额外 20% 生命的护盾，破甲可以让友军集火。',
+    desc: '携带额外 25% 生命的护盾，破甲可以让友军集火。',
   },
   医: {
     name: '军医',
@@ -340,7 +341,7 @@ const foes = {
   },
   将: {
     name: '敌将',
-    hp: 440,
+    hp: 380,
     speed: 0.76,
     armor: 22,
     tenacity: 0.6,
@@ -352,10 +353,10 @@ const foes = {
 };
 // 精英沿用基础兵种的攻击与技能行为，只改变体格、耐久和战场价值。
 const eliteTraits = {
-  卒: { scale: 1.25, hp: 1.42, speed: 0.88, armor: 12, tenacity: 0.08, drop: 2, cut: 2 },
-  疾: { scale: 1.24, hp: 1.34, speed: 0.9, armor: 8, tenacity: 0.08, drop: 2, cut: 2 },
-  盾: { scale: 1.28, hp: 1.42, speed: 0.88, armor: 14, tenacity: 0.08, drop: 3, cut: 2.5 },
-  医: { scale: 1.25, hp: 1.38, speed: 0.88, armor: 10, tenacity: 0.08, drop: 3, cut: 2 },
+  卒: { scale: 1.25, hp: 1.8, speed: 0.88, armor: 12, tenacity: 0.08, drop: 2, cut: 2 },
+  疾: { scale: 1.25, hp: 1.55, speed: 0.9, armor: 8, tenacity: 0.08, drop: 2, cut: 2 },
+  盾: { scale: 1.28, hp: 1.65, shield: 0.32, speed: 0.88, armor: 14, tenacity: 0.08, drop: 3, cut: 2.5 },
+  医: { scale: 1.25, hp: 1.55, speed: 0.88, armor: 10, tenacity: 0.08, drop: 3, cut: 2 },
 };
 const bosses = [
   {

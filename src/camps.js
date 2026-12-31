@@ -54,16 +54,16 @@ const battlefields = {
     name: '定军',
     hint: '墨池易觉醒，宜连营',
     terrain: '腹地留有整块阵地，双聚灵、墨池与迷雾浅滩利于连营。',
-    cd: 39,
+    cd: 36,
     passive: '聚灵格上的兵将攻速翻倍。',
-    effect: '解除封冻、打断所有敌将读条，并使全体敌人停步 3 秒。',
+    effect: '解除封冻、打断所有敌将读条，并使全体敌人停步 3.5 秒。',
   },
   虎牢关: {
     name: '落石',
     hint: '雄关易伤，宜高台集火',
     terrain: '山石夹道，借关前高台集火，在虎牢雄关斩将。',
     cd: 45,
-    passive: '兵将对敌将造成的伤害提高 25%。',
+    passive: '兵将对敌将造成的伤害提高 15%。',
     effect: '击溃最靠前的 7 名普通敌人，另对场上每位敌将造成 18% 最大生命的伤害。',
   },
 };
@@ -350,7 +350,7 @@ function evaluate(towers, byCell, slots, path, state = {}, terms = {}) {
     t.hubs = [];
     t.camp = 1;
     t.mult = 1;
-    t.vsBoss = field === '虎牢关' ? 1.25 : 1;
+    t.vsBoss = field === '虎牢关' ? 1.15 : 1;
     t.ground = [...new Set([ground[t.left], ground[t.right]].filter(Boolean))];
     if (terms.join && t.ground.some((k) => k === 'high' || k === 'focus')) {
       t.ground = [...new Set([...t.ground, 'high', 'focus'])];
@@ -516,7 +516,7 @@ function useTactic(game) {
         m.bossCd = game.bossDelay(game.bossDef(m));
       }
       m.rage = 0;
-      m.stun = Math.max(game.duration(m, 3), m.stun);
+      m.stun = Math.max(game.duration(m, 3.5), m.stun);
     }
     game.refreshField();
   } else {
