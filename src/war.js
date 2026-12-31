@@ -18,7 +18,12 @@ const featLabels = {
   张飞: '聚拢人次',
   张辽: '胆寒人次',
   张角: '打断蓄力',
-  李靖: '溃乱人次',
+  吴起: '溃乱人次',
+  吴广: '炬火引爆',
+  陆羽: '驱散干扰',
+  陆游: '极寒命中',
+  马良: '墨龙赋能',
+  马超: '枪挑追击',
   关羽: '额外获桃',
   杜甫: '诗韵授予',
   张良: '受令人次',
@@ -81,6 +86,8 @@ const clockNums = [
   'refunds',
   'crowd',
   'versePower',
+  'tea',
+  'inkDragon',
 ];
 const mobNums = [
   ...attackSlowTimers,
@@ -94,6 +101,10 @@ const mobNums = [
   'exposed',
   'inspire',
   'returnLane',
+  'freeze',
+  'bounty',
+  'alert',
+  'skillShield',
 ];
 function validCombat(s) {
   if (s.war !== undefined) {
@@ -181,7 +192,7 @@ function validZone(z, path) {
     return z.x === at.x && z.y === at.y && z.r > 0;
   }
   return (
-    ['rain', 'ambush'].includes(z.style) &&
+    ['rain', 'ambush', 'inkShoal'].includes(z.style) &&
     number(z.ttl) &&
     number(z.tick) &&
     (z.awake === undefined || typeof z.awake === 'boolean') &&

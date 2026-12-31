@@ -31,7 +31,12 @@ const pigments = {
   李广: gold,
   李牧: green,
   李信: gold,
-  李靖: blue,
+  吴起: blue,
+  吴广: vermilion,
+  陆羽: green,
+  陆游: blue,
+  马良: purple,
+  马超: gold,
   韩信: green,
   杜牧: vermilion,
   杜甫: blue,
@@ -677,6 +682,12 @@ class Scene {
         this.add('rain', ctr, 0.55, { r: p.zone.r * P });
         this.add('cloud', ctr, 0.58, { size: Math.min(170, p.zone.r * P * 1.15), color: green });
         this.bursts(ctr, 16, green);
+      } else if (['torch', 'tea', 'ice', 'inkDragon', 'charge'].includes(skillStyle)) {
+        const color = pigment(t);
+        this.add('ring', src, 0.56, { color, span: (t.range + 0.5) * P });
+        for (const m of targets.slice(0, 8)) this.bursts(xy(m), skillStyle === 'ice' ? 8 : 6, color);
+        if (skillStyle === 'ice') this.add('freezeBolt', src, 0.5, { to: xy(targets[0] || t) });
+        if (skillStyle === 'inkDragon') this.add('silk', src, 0.58, { to: xy(targets[0] || t), cool: true });
       }
     } else if (ev === 'heal') {
       this.add('ring', xy(p.m), 0.6, { color: green, span: P * 2 });
