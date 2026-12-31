@@ -230,6 +230,18 @@ function wavePlan(s) {
   const events = squads.flatMap(([at, line, gap], team) =>
     [...line].map((k, i) => ({ at: at + i * gap, k, team }))
   );
+  // 非 Boss 波从中段开始加入少量校尉。只标记既有兵种，不改变队列节奏或敌情摘要。
+  if (!boss && !s.carry && n >= 4 && events.length) {
+    const count = n >= 10 ? 2 : 1;
+    const indexes =
+      count === 1
+        ? [Math.floor(events.length * 0.58)]
+        : [Math.floor(events.length * 0.47), Math.floor(events.length * 0.79)];
+    for (const index of indexes) {
+      const event = events[index];
+      if (event) event.elite = true;
+    }
+  }
   const kinds = [...new Set(s.carry ? s.mobs.map((m) => m.k) : events.map((e) => e.k))];
   const reward = def.reward + Math.min(18, extra * 2);
   const hint = s.carry ? '清完路上的敌军后进入整备，本波不会再有援军。' : def.hint;

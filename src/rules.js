@@ -22,7 +22,7 @@ import {
   newMap,
   firstBattle,
 } from './field.js';
-import { soldiers, heroes, frontline, glyphs, partners, foes, bosses } from './units.js';
+import { soldiers, heroes, frontline, glyphs, partners, foes, bosses, eliteTraits } from './units.js';
 import {
   battlefields,
   atRisk,
@@ -346,6 +346,7 @@ function validate(s) {
         'fireRate',
       ]) &&
       m.tenacity <= 1 &&
+      (m.elite === undefined || typeof m.elite === 'boolean') &&
       m.hp > 0 &&
       m.hp <= m.max &&
       m.d < s.path.length - 1 &&
@@ -826,7 +827,7 @@ class Game extends Battle {
     const { s, wave } = this;
     while (this.cursor < wave.events.length && wave.events[this.cursor].at <= s.waveTime + 1e-8) {
       const e = wave.events[this.cursor++];
-      this.spawn(e.k === '将', e.k);
+      this.spawn(e.k === '将', e.k, 0, !!e.elite);
     }
   }
   disperseGuards(m) {
@@ -859,19 +860,21 @@ class Game extends Battle {
     this.rebuild();
     this.emit('waveClear', { wave, duration, reward: wave.reward, next: this.wave });
   }
-  spawn(boss = false, forced = null, atDist = 0) {
+  spawn(boss = false, forced = null, atDist = 0, elite = false) {
     const s = this.s,
       k = boss ? '将' : forced || '卒';
     const def = foes[k],
       idx = boss ? s.bossId : -1,
-      leader = bosses[idx];
-    const hp = Math.round(waveScale(s.wave, boss) * def.hp * (leader?.hp ?? 1));
+      leader = bosses[idx],
+      trait = elite && !boss ? eliteTraits[k] : null;
+    const hp = Math.round(waveScale(s.wave, boss) * def.hp * (leader?.hp ?? 1) * (trait?.hp ?? 1));
     const pace = (s.wave - 1) * 32;
     const speed =
       def.speed *
       (leader?.speed ?? 1) *
       (1 + 0.36 * (1 - Math.exp(-pace / 315))) *
-      (s.path.length / 39) ** 0.41;
+      (s.path.length / 39) ** 0.41 *
+      (boss ? 0.88 : (trait?.speed ?? 1));
     const d = Math.max(0, Math.min(s.path.length - 1.5, atDist));
     // 极端长局只增加后段控制抗性，前 46 波逐帧保持旧规则，避免医兵和击退在高波形成无尽控制循环。
     const m = {
@@ -882,14 +885,18 @@ class Game extends Battle {
       hp,
       max: hp,
       speed,
-      armor: leader?.armor ?? def.armor,
-      tenacity:
+      armor: (leader?.armor ?? def.armor) + (trait?.armor ?? 0),
+      tenacity: Math.min(
+        0.95,
         def.tenacity +
-        (1 - def.tenacity) * 0.4 * veteran(s.wave) +
-        (1 - def.tenacity) * 0.25 * ramp(s.wave, 46, 60),
+          (1 - def.tenacity) * 0.4 * veteran(s.wave) +
+          (1 - def.tenacity) * 0.25 * ramp(s.wave, 46, 60) +
+          (trait?.tenacity ?? 0)
+      ),
       slow: 0,
       stun: 0,
-      shield: k === '盾' ? Math.round(hp * 0.2) : 0,
+      shield: k === '盾' ? Math.round(hp * (elite ? 0.28 : 0.2)) : 0,
+      elite: !!trait,
       armorBreak: 0,
       haste: 0,
       rage: 0,

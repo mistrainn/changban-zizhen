@@ -749,6 +749,7 @@ class Scene {
       if (!boss && p.source === '白起' && p.cut) this.calligraphy(pt, '杀', vermilion);
       this.add('remains', pt, 0.28, { m: p.m, cut });
       this.bursts(pt, boss ? 18 : 6, cut ? vermilion : black, 'ink');
+      if (p.elite) this.bursts(pt, 8, gold, 'ink');
       if (boss) {
         this.bursts(pt, 6, black, 'mist');
         this.inscription(pt, '斩将', '捷', '#612416');

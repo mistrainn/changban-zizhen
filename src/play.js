@@ -262,6 +262,9 @@ function notify(ev, p) {
     const fled = game.s.dispersedAt !== undefined ? ' · 援军溃散' : '';
     notice(`击退${bosses[p.m.boss].name}${fled} · 桃子 +${p.gain}${p.recover ? ' · 体力 +1' : ''}`);
   }
+  if (ev === 'kill' && p.m.elite) {
+    notice(`击破校尉 · 桃子 +${p.gain} · 战法 −${p.eliteCut}秒`, 1800);
+  }
   if (ev === 'leak') {
     saveAfter = 1;
     blink($('vignette'), 'hurt');

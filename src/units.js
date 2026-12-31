@@ -297,7 +297,7 @@ const foes = {
   卒: {
     name: '步卒',
     hp: 38,
-    speed: 0.99,
+    speed: 1.0,
     armor: 0,
     tenacity: 0,
     drop: 1,
@@ -308,7 +308,7 @@ const foes = {
   疾: {
     name: '疾兵',
     hp: 26,
-    speed: 1.48,
+    speed: 1.62,
     armor: 0,
     tenacity: 0.1,
     drop: 1,
@@ -319,7 +319,7 @@ const foes = {
   盾: {
     name: '盾兵',
     hp: 53,
-    speed: 0.78,
+    speed: 0.64,
     armor: 65,
     tenacity: 0.35,
     drop: 2,
@@ -330,7 +330,7 @@ const foes = {
   医: {
     name: '军医',
     hp: 33,
-    speed: 0.9,
+    speed: 0.86,
     armor: 8,
     tenacity: 0,
     drop: 2,
@@ -341,7 +341,7 @@ const foes = {
   将: {
     name: '敌将',
     hp: 440,
-    speed: 0.86,
+    speed: 0.76,
     armor: 22,
     tenacity: 0.6,
     drop: 12,
@@ -349,6 +349,13 @@ const foes = {
     color: '#8f1f2e',
     desc: '击破后可为国君恢复 1 点体力。',
   },
+};
+// 精英沿用基础兵种的攻击与技能行为，只改变体格、耐久和战场价值。
+const eliteTraits = {
+  卒: { scale: 1.25, hp: 1.42, speed: 0.88, armor: 12, tenacity: 0.08, drop: 2, cut: 2 },
+  疾: { scale: 1.24, hp: 1.34, speed: 0.9, armor: 8, tenacity: 0.08, drop: 2, cut: 2 },
+  盾: { scale: 1.28, hp: 1.42, speed: 0.88, armor: 14, tenacity: 0.08, drop: 3, cut: 2.5 },
+  医: { scale: 1.25, hp: 1.38, speed: 0.88, armor: 10, tenacity: 0.08, drop: 3, cut: 2 },
 };
 const bosses = [
   {
@@ -441,4 +448,4 @@ const bosses = [
   },
 ];
 
-export { frontline, soldiers, heroes, basics, names, glyphs, partners, foes, bosses };
+export { frontline, soldiers, heroes, basics, names, glyphs, partners, foes, bosses, eliteTraits };

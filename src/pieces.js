@@ -2,7 +2,7 @@
 import { atRisk } from './camps.js';
 import * as ink from './ink.js';
 import { preloadArt } from './art.js';
-import { bosses, foes } from './units.js';
+import { bosses, foes, eliteTraits } from './units.js';
 import { col, pathAt, point, COLS, ROWS } from './field.js';
 
 const P = 96,
@@ -366,9 +366,32 @@ function piece(c, q, mob) {
   const troop = troops[kind];
   c.save();
   if (q.left) c.scale(-1, 1);
+  if (mob?.elite) {
+    const scale = eliteTraits[kind]?.scale || 1.24;
+    c.scale(scale, scale);
+  }
   const drawn = ink.drawArt(c, troop.art, 0, 0, r * troop.scale, 1 - q.flash * 0.25);
   if (!drawn) troop.draw(c, r, face, q.shield > 0.5);
   c.restore();
+  if (mob?.elite) {
+    // 小竖旗和金红甲饰是精英的无字识别点，保持正向，不随行军方向翻转。
+    c.save();
+    c.translate(-r * 0.7, -r * 0.98);
+    c.strokeStyle = INK;
+    c.lineWidth = 1.8;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(0, -r * 0.48);
+    c.stroke();
+    c.fillStyle = q.kind === '盾' ? ZHU : JIN;
+    c.beginPath();
+    c.moveTo(1, -r * 0.46);
+    c.lineTo(r * 0.3, -r * 0.38);
+    c.lineTo(1, -r * 0.2);
+    c.closePath();
+    c.fill();
+    c.restore();
+  }
   // 仅翻转兵身，兵种字和头顶状态始终正读。
   if (kind === '盾') txt(c, k, 0, r * 0.24, 20, SILK, INK, 2.4);
   if (kind === '医') txt(c, k, 0, r * 0.42, 20, YUE, INK, 2.4);
@@ -692,6 +715,7 @@ function setup(m, scene) {
     t: scene.t || 0,
     still: !!scene.reduced,
     face: faceOf(kind),
+    elite: !!m.elite,
     hd: heading(scene, m),
     left: facesLeft(scene.game?.s.path, m.d),
     flash: 0,
@@ -753,8 +777,8 @@ function drawEnemy(c, m, scene, air) {
   const amp = prep > 0 && !still ? 1.5 * (0.35 + prep) : 0;
   // 边路给血条和燕尾匾留边。只移动绘制原点，不动寻敌和碰撞坐标。
   if (boss) {
-    x = clamp(x, 54, COLS * P - 54);
-    y = clamp(y, 64, ROWS * P - 52);
+    x = clamp(x, 70, COLS * P - 70);
+    y = clamp(y, 78, ROWS * P - 66);
   }
 
   c.save();
@@ -768,6 +792,7 @@ function drawEnemy(c, m, scene, air) {
   c.save();
   c.translate(0, -hop);
   c.rotate(tilt + h * 0.005);
+  if (boss) c.scale(1.34, 1.34);
   c.scale(1 + 0.16 * kk, 1 - 0.14 * kk);
   // 暖白纸光托住浓墨脚影，灰石路和山影不会吞掉小兵轮廓。
   const halo = c.createRadialGradient(0, r * 0.2, 1, 0, r * 0.2, r * 1.1);
