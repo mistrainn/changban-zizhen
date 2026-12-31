@@ -554,7 +554,7 @@ function menu() {
       ${toggle('music', '背景音乐')}
       ${volumeControl('volume', '音效音量')}
       ${volumeControl('musicVolume', '音乐音量')}
-      ${toggle('numbers', '显示伤害数字')}${toggle('quietFX', '精简特效')}<p class="small">触屏拖牌自动进入 0.25 倍缓时，敌将读条时自动降速。</p>
+      ${toggle('numbers', '显示伤害数字')}${toggle('quietFX', '精简特效')}
     </div>
     ${lessons.entry}
     <p class="small">${canSave ? '军府和战局保存在当前浏览器。换设备前请导出全档。' : '自动保存不可用，请导出存档。'}</p>
@@ -1185,7 +1185,7 @@ async function init() {
       updateHUD();
     },
     onDragStart: () => {
-      if (game.s.phase === 'fight') lightTip('drag', '拖牌自动缓时，放心调阵', '#board');
+      if (game.s.phase === 'fight') lightTip('drag', '拖牌时可安心调阵', '#board');
     },
     move,
     details,

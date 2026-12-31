@@ -195,7 +195,7 @@ nav button svg{width:53%;height:53%}
 #speed:before{content:'';position:absolute;inset:-.12em -.14em;border:1px solid #96744282;border-radius:2em;
   background:linear-gradient(#091d17,#20372b);box-shadow:inset 0 2px 4px #03120da6,0 1px #fae6b11c}
 #speed span{display:none}
-#speed button{position:relative;border:1px solid var(--line-color);border-radius:2em;color:#d7ceb0;font:600 1em/1 Georgia,serif;padding:.18em .52em}
+#speed button{position:relative;min-width:2.35em;border:1px solid var(--line-color);border-radius:2em;color:#d7ceb0;font:600 1.12em/1 Georgia,serif;padding:.24em .54em}
 #speed button.on{color:#352916;background:linear-gradient(#f7f0d6,#d6b574);box-shadow:inset 0 0 0 1px #d5b478,0 1px 3px #0e1811}
 #speed.caution span{color:#f7f0d6;background:#a63221;font-size:.79em;border-radius:3px;padding:.25em .38em;letter-spacing:0}
 #speed.caution button.on{background:none;color:#c5b798;box-shadow:none}
@@ -380,9 +380,9 @@ nav button svg{width:53%;height:53%}
   .actions .btn{font-size:calc(5.8*var(--u))}
   /* 充能只留在按钮底缘，文字始终落在统一底色上。 */
   #primary.charging i{inset:auto 0 0;height:3px;transform-origin:left;border-right:0}
-  #speed{transform:none;justify-self:end;grid-template-columns:repeat(3,1fr);gap:.28em;width:calc(24*var(--u));align-self:center}
-  #speed:before{grid-column:1/-1;inset:-.16em - .2em;border-radius:50%;background:transparent;border:0;box-shadow:none}
+  #speed{transform:none;display:flex;justify-self:end;gap:.18em;width:auto;align-self:center}
+  #speed:before{inset:-.16em - .2em;border-radius:1.5em;background:transparent;border:0;box-shadow:none}
   #speed span{display:none}
-  #speed button{width:calc(7.4*var(--u));height:calc(7.4*var(--u));padding:0;border-radius:50%;font-size:.72em;background:linear-gradient(145deg,#17382f,#0b241f);box-shadow:inset 0 0 0 1px #8a744a,0 1px 2px #031511}
+  #speed button{min-width:calc(10*var(--u));height:calc(9.2*var(--u));padding:0 .42em;border-radius:1.35em;font-size:.9em;background:linear-gradient(145deg,#17382f,#0b241f);box-shadow:inset 0 0 0 1px #8a744a,0 1px 2px #031511}
   #speed button.on{background:radial-gradient(circle at 36% 25%,#fff1c8,#d3aa5f 70%,#8d5c28);box-shadow:inset 0 0 0 1px #f8e2a7,0 1px 3px #031511;color:#3b2818}
 }
