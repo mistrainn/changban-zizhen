@@ -187,6 +187,7 @@ function marchSpeed(s, m, road = true) {
   if (!m.blocked && skill === 'lubu' && m.hp <= m.max * 0.5) speed *= 1.35;
   if (!m.blocked && skill === 'dongzhuo' && m.shield) speed *= 1.3;
   if (m.haste && !m.blocked && !m.chaos) speed *= m.k === '疾' ? 1.45 : 1.4;
+  if (s.zones?.some((z) => z.style === 'inkShoal' && dist2(m, z) <= z.r * z.r)) speed *= 0.6;
   return speed * (1 - controlEffects(s, m).slow);
 }
 // 格界在两格中心的中点。只把尚未走过的水面、急坡折算为等效路程。

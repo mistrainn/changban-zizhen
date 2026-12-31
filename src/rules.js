@@ -95,6 +95,8 @@ const mobTimers = [
   'exposed',
   'chaos',
   'inspire',
+  'freeze',
+  'alert',
 ];
 
 function fresh(seed, profile = null) {
@@ -338,7 +340,7 @@ function validate(s) {
     !Array.isArray(s.zones) ||
     s.zones.length > 40 ||
     !s.zones.every((z) => validZone(z, s.path)) ||
-    s.zones.filter((z) => z.style === 'mine').length > 6
+    s.zones.filter((z) => z.style === 'mine').length > 24
   )
     return false;
   if (!Array.isArray(s.mobs) || s.mobs.length > 512 || !validWave(s) || !validCombat(s)) return false;
@@ -372,6 +374,10 @@ function validate(s) {
         'mark',
         'fireLeft',
         'fireRate',
+        'freeze',
+        'bounty',
+        'alert',
+        'skillShield',
       ]) &&
       m.tenacity <= 1 &&
       (m.elite === undefined || typeof m.elite === 'boolean') &&
@@ -577,9 +583,9 @@ class Game extends Battle {
     s.dry++;
     const picks = s.run?.picks;
     if (this.random() < shadowChance(picks)) return SHADOW;
-    if (this.random() >= 0.185) return drawSoldier(picks, () => this.random());
+    if (this.random() >= 0.215) return drawSoldier(picks, () => this.random());
     // 先抽中一张字牌才有机会偏向已出战的组合。不会补出第一个武将。
-    const phase = ramp(s.wave, 3, 12);
+    const phase = ramp(s.wave, 2, 11);
     if (phase > 0 && this.random() < 0.32 * phase) {
       const choices = [];
       for (const t of this.towers)
@@ -593,7 +599,9 @@ class Game extends Battle {
       if (choices.length) return pickLetter(choices, picks, () => this.random());
     }
     const pool =
-      this.random() < 0.22 + 0.1 * phase ? ['张', '李', '岳', '飞', '云', '白', '羽', '信', '牧'] : glyphs;
+      this.random() < 0.22 + 0.1 * phase
+        ? ['张', '李', '岳', '飞', '云', '白', '羽', '信', '牧', '吴', '陆', '游', '马', '超', '杜', '起', '广', '良']
+        : glyphs;
     return pickLetter(pool, picks, () => this.random());
   }
   recruit() {
@@ -847,6 +855,9 @@ class Game extends Battle {
     if (s.phase !== 'prep' || !this.ready) return false;
     delete s.breathWave;
     s.phase = 'fight';
+    // 开波前最后一秒自动布下一阵伏兵，减少韩信的冷启动空窗。
+    for (const t of this.towers)
+      if (t.k === '韩信' && !t.disabled && this.mineSpace(t)) this.layMines(t, 1);
     this.release();
     this.emit('start', { wave: this.wave });
     return true;
@@ -935,6 +946,10 @@ class Game extends Battle {
       fireRate: 0,
       weaken: 0,
       mark: 0,
+      freeze: 0,
+      bounty: 0,
+      alert: 0,
+      skillShield: 0,
       snare: 0,
       ropeSlow: 0,
       pulse: k === '医' ? 4 : k === '疾' ? 2.2 : 5,
@@ -950,6 +965,7 @@ class Game extends Battle {
   windUp(boss, def) {
     boss.prep = def.wind;
     boss.cells = targetCells(this, def.skill);
+    if (def.skill === 'howl') boss.skillShield = boss.max * 0.08;
     this.emit('warning', { boss, name: def.tag, cells: boss.cells });
   }
   triggerBossSkill(boss, dt) {

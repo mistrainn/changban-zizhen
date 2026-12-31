@@ -2,7 +2,7 @@
 import { point, dist2, pathAt, stepRandom, LIFE } from './field.js';
 import { tally, feat } from './war.js';
 import { foes, bosses, eliteTraits, attackSlowCount } from './units.js';
-import { attackRate, furyBonus, isFrost, landformAt, landforms } from './camps.js';
+import { attackRate, furyBonus, landformAt, landforms } from './camps.js';
 import { cast as castHeroSkill, heroStrike } from './generals.js';
 import { noteKill } from './progress.js';
 import { veteran } from './waves.js';
@@ -133,13 +133,29 @@ class Battle {
       if (isBoss) amount *= t.vsBoss;
       if (t.hunter && (m.stun || attackSlowCount(m) || m.snare || m.exposed || m.dread || m.chill))
         amount *= 1.55;
+      if (t.controlBonus && (m.stun || attackSlowCount(m) || m.snare || m.exposed || m.dread || m.chill))
+        amount *= t.controlBonus;
       if (t.piercing) pierce = true;
       if (t.k === '白起') amount *= 1 + furyBonus(t);
       if (t.k === '项羽') {
         amount *= 1 + 0.25 * (LIFE - this.s.life);
         if (t.awake && m.d >= (this.s.path.length - 1) * 0.5) amount *= 1.4;
+        if (m.d >= (this.s.path.length - 1) * 0.5 || this.s.mobs.some((v) => alive(v) && v.k === '将')) {
+          amount *= 1.35;
+          pierce = pierce === true ? true : 0.5;
+        }
       }
       if (m.mark) amount *= 1.15;
+    }
+    if (isBoss && m.prep > 0 && bosses[m.boss]?.skill === 'howl' && m.skillShield > 0 && raw > 0) {
+      m.skillShield = Math.max(0, m.skillShield - raw * bonus);
+      if (!m.skillShield) {
+        m.prep = 0;
+        m.cells = [];
+        m.bossCd = this.bossDelay(bosses[m.boss]) * 0.5;
+        m.alert = 4;
+        this.emit('bossInterrupt', { boss: m, source: t?.k || owner });
+      }
     }
     if (pierce !== true && !m.armorBreak && !m.chaos)
       amount *= 100 / (100 + m.armor * (pierce === 0.5 ? 0.5 : 1));
@@ -147,6 +163,9 @@ class Battle {
     if (m.wounds) amount *= 1 + 0.06 * m.wounds;
     if (m.exposed) amount *= 1.3;
     if (m.aura === 'ward') amount *= 0.7;
+    if (this.s.zones.some((z) => z.style === 'inkShoal' && inside(m, z, z.r))) {
+      amount *= 1.2;
+    }
     // 兼容旧档中尚未结束的伏击区域。
     if (this.s.zones.some((z) => z.style === 'ambush' && inside(m, z, z.r))) amount *= 1.25;
     amount *= landforms[landformAt(this.s, m)]?.damage || 1;
@@ -177,11 +196,6 @@ class Battle {
       const absorbed = Math.min(m.shield, amount);
       m.shield -= absorbed;
       m.hp = Math.max(0, m.hp - (amount - absorbed));
-    }
-    if (t?.k === '白起' && t.awake && m.hp / m.max <= (isBoss ? 0.2 : 0.4)) {
-      execute = execute || m.hp > 0;
-      m.hp = 0;
-      m.shield = 0;
     }
     // 护盾由有到无的瞬间只报一次，含直接碎盾、伤害打穿与斩杀，供画面播放碎盾。不参与任何结算。
     if (hadShield && m.shield === 0) this.emit('shieldBreak', { m });
@@ -234,6 +248,12 @@ class Battle {
       if (this.terms.cut) s.tactic = Math.max(0, s.tactic - this.terms.cut);
     }
     noteKill(s, m, key);
+    if (m.bounty && m.bountyOwner) {
+      const ownerTower = this.towers.find((a) => a.key === m.bountyOwner);
+      s.food += 1;
+      if (ownerTower) ownerTower.clock.skill = Math.max(0, ownerTower.clock.skill - 1.2);
+      m.bounty = 0;
+    }
     this.emit('kill', { m, gain, recover, cut: !!(crit || execute), eliteCut, source: key });
     // 先记本次击破，再逐个结算殉爆。被多团火覆盖的目标只死亡一次。
     if (m.flame) {
@@ -290,7 +310,9 @@ class Battle {
           tally(s, t.k).damage += broken;
         }
       }
-      this.damageMob(m, t.damage, t, d.style === 'pierce', mult);
+      const pierce = d.style === 'pierce' ? true : c.tea ? 0.5 : false;
+      this.damageMob(m, t.damage, t, pierce, mult);
+      if (c.inkDragon) this.damageMob(m, t.damage, t, true, 0.6);
       if (d.style === 'execute') m.mark = 2;
     }
   }
@@ -298,7 +320,12 @@ class Battle {
     if (t.disabled || !t.hero) return;
     if (t.k === '韩信') {
       if (!this.mineSpace(t)) return;
-    } else if (!list.length && !(t.k === '杜甫' && this.s.hexes.some(isFrost))) return;
+    } else if (
+      !list.length &&
+      !(t.k === '杜甫' && this.s.hexes.some(Boolean)) &&
+      !(t.k === '陆羽' && this.s.hexes.some(Boolean))
+    )
+      return;
     castHeroSkill(this, t, list);
   }
   addZone(z) {
@@ -311,7 +338,8 @@ class Battle {
     zones.push(z);
   }
   mineSpace(t) {
-    return t.coverage.length && this.s.zones.filter((z) => z.style === 'mine').length < (t.awake ? 6 : 4);
+    const own = this.s.zones.filter((z) => z.style === 'mine' && z.ownerKey === t.key).length;
+    return t.coverage.length && own < 4 && this.s.zones.filter((z) => z.style === 'mine').length < 24;
   }
   layMines(t, power) {
     const s = this.s,
@@ -332,6 +360,7 @@ class Battle {
         r: 1.55,
         dps: t.damage * 5 * power,
         owner: t.k,
+        ownerKey: t.key,
         awake: !!t.awake,
       };
       this.addZone(z);
@@ -367,6 +396,10 @@ class Battle {
           }
         continue;
       }
+      if (z.style === 'inkShoal') {
+        z.ttl = Math.max(0, z.ttl - dt);
+        continue;
+      }
       z.ttl = Math.max(0, z.ttl - dt);
       z.tick = Math.max(0, z.tick - dt);
       if (z.tick < 1e-8 && z.ttl > 1e-8) {
@@ -396,7 +429,8 @@ class Battle {
   targets(t) {
     const chase = t.k === '岳飞' && t.awake,
       poet = t.k === '李白' && t.awake && t.clock.drunk;
-    const list = this.s.mobs.filter((m) => alive(m) && (inside(t, m, t.range) || (chase && m.k === '将')));
+    const range = t.range + (t.clock.inkDragon ? 0.5 : 0);
+    const list = this.s.mobs.filter((m) => alive(m) && (inside(t, m, range) || (chase && m.k === '将')));
     if (!list.length && poet) {
       const first = this.s.mobs.find(alive);
       if (first) list.push(first);
@@ -423,6 +457,8 @@ class Battle {
       const rate = attackRate(t);
       falling(c, 'drunk', dt);
       falling(c, 'rapid', dt);
+      falling(c, 'tea', dt);
+      falling(c, 'inkDragon', dt);
       falling(c, 'wait', dt * rate);
       falling(c, 'skill', dt);
       if (c.wait > 0 && (!t.hero || c.skill > 0)) continue;
@@ -444,7 +480,12 @@ class Battle {
               if (scope.length) break;
             }
         }
-        if (scope.length || t.k === '韩信' || (t.k === '杜甫' && s.hexes.some(isFrost)))
+        if (
+          scope.length ||
+          t.k === '韩信' ||
+          (t.k === '杜甫' && s.hexes.some(Boolean)) ||
+          (t.k === '陆羽' && s.hexes.some(Boolean))
+        )
           this.castSkill(t, scope);
       }
       if (!c.wait) this.attack(t, cast ? this.targets(t) : list);
