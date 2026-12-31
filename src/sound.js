@@ -85,10 +85,11 @@ class Effects {
     this.note = 0;
     this.noteTime = -Infinity;
   }
-  configure(on, volume, musicVolume = this.musicVolume) {
+  configure(on, volume, musicVolume = this.musicVolume, musicOn = this.musicOn) {
     this.on = on;
     this.volume = volume;
     this.musicVolume = musicVolume;
+    this.musicOn = musicOn;
     this.sync();
   }
   setScene(scene) {
@@ -109,7 +110,7 @@ class Effects {
     const gain = this.bus.gain;
     gain.cancelScheduledValues(now);
     gain.setTargetAtTime(active ? this.volume : 0, now, 0.009);
-    this.music.set(this.scene, active ? this.musicVolume : 0);
+    this.music.set(this.scene, active && this.musicOn ? this.musicVolume : 0);
     if (active && this.volume && !this.loading) {
       this.loading = true;
       for (const key of Object.keys(levels)) this.decode(key);
@@ -168,8 +169,11 @@ class Effects {
         const Context = window.AudioContext || window.webkitAudioContext;
         if (!Context) return;
         this.attach(new Context());
-      } else this.music.resume();
-      if (['suspended', 'interrupted'].includes(this.ctx.state)) this.ctx.resume().catch(() => {});
+      }
+      const resume = ['suspended', 'interrupted'].includes(this.ctx.state)
+        ? this.ctx.resume()
+        : Promise.resolve();
+      resume.then(() => this.music.resume()).catch(() => {});
     } catch {
       this.ctx = null;
     }

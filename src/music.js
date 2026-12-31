@@ -13,13 +13,17 @@ export class Music {
     if (!this.players.has(scene)) {
       const audio = new Audio();
       audio.loop = true;
-      audio.preload = 'none';
+      audio.preload = 'auto';
       audio.src = new URL('../assets/audio/' + tracks[scene] + '.mp3', import.meta.url).href;
       const fade = this.ctx.createGain();
       fade.gain.value = 0;
       this.ctx.createMediaElementSource(audio).connect(fade);
       fade.connect(this.mix);
-      this.players.set(scene, { audio, gain: fade.gain });
+      const player = { audio, gain: fade.gain };
+      audio.addEventListener('canplay', () => {
+        if (this.current === player) this.resume();
+      });
+      this.players.set(scene, player);
     }
     return this.players.get(scene);
   }
@@ -58,7 +62,11 @@ export class Music {
   // 自动开战时浏览器可能拦下新曲目，在下一次玩家手势内重试。
   resume() {
     const audio = this.current?.audio;
-    if (audio?.paused && !audio.error) audio.play().catch(() => {});
+    if (audio?.paused && !audio.error) {
+      audio.play().catch(() => {
+        // 自动播放被浏览器拦下时，下一次用户手势或 canplay 会再次尝试。
+      });
+    }
   }
 
   duck() {

@@ -51,6 +51,7 @@ const pref = {
   speed: [1, 2, 3].includes(options.speed) ? options.speed : 1,
   volume: audioLevel(options.volume, 0.68),
   musicVolume: audioLevel(options.musicVolume, Math.min(0.32, audioLevel(options.volume, 0.68) / 2)),
+  music: options.music !== false,
   quietFX: options.quietFX ?? matchMedia('(prefers-reduced-motion:reduce)').matches,
   sound: options.sound !== false,
   numbers: options.numbers !== false,
@@ -159,7 +160,7 @@ function musicScene() {
   else sfx.setScene(game.s.phase === 'fight' && overlay !== 'hall' ? 'fight' : 'prep');
 }
 function preferences() {
-  sfx.configure(pref.sound, pref.volume, pref.musicVolume);
+  sfx.configure(pref.sound, pref.volume, pref.musicVolume, pref.music);
   if (scene) scene.reduced = pref.quietFX;
   document.body.classList.toggle('quiet', pref.quietFX);
   $('sound').innerHTML = icon(pref.sound ? 'speaker' : 'muted');
@@ -494,6 +495,7 @@ function menu() {
     '设置与存档',
     `${stats(game)}<div class="settings">
       ${toggle('sound', '游戏声音')}
+      ${toggle('music', '背景音乐')}
       ${volumeControl('volume', '音效音量')}
       ${volumeControl('musicVolume', '音乐音量')}
       ${toggle('numbers', '显示伤害数字')}${toggle('quietFX', '精简特效')}<p class="small">触屏拖牌自动进入 0.25 倍缓时，敌将读条时自动降速。</p>
@@ -1010,7 +1012,7 @@ function bind() {
     if (key !== 'volume' && key !== 'musicVolume') return;
     pref[key] = Number(e.target.value) / 100;
     set(key, e.target.value + '%');
-    sfx.configure(pref.sound, pref.volume, pref.musicVolume);
+    sfx.configure(pref.sound, pref.volume, pref.musicVolume, pref.music);
     sfx.unlock();
   });
   $('sheet').addEventListener('change', (e) => {
@@ -1018,12 +1020,12 @@ function bind() {
     if (k === 'volume' || k === 'musicVolume') {
       if (!practice) store(optionsKey, pref);
       if (k === 'volume') sfx.play('move');
-    } else if (['numbers', 'sound', 'quietFX'].includes(k)) {
+    } else if (['numbers', 'sound', 'music', 'quietFX'].includes(k)) {
       pref[k] = e.target.checked;
       preferences();
-      if (k === 'sound' && pref.sound) {
+      if (['sound', 'music'].includes(k) && pref[k]) {
         sfx.unlock();
-        sfx.play('ui');
+        if (k === 'sound') sfx.play('ui');
       }
     } else if (e.target.id === 'file') {
       importFile(e.target.files[0]);
