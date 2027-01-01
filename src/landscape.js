@@ -822,9 +822,10 @@ function segmentWash(c, path, at, first, end, kind, water) {
   c.moveTo((a.x + b.x) / 2, (a.y + b.y) / 2);
   for (let j = first; j < end; j++) c.lineTo(at(path[j]).x, at(path[j]).y);
   c.lineTo((d.x + e.x) / 2, (d.y + e.y) / 2);
-  // 特殊路貌只占行军痕的宽度，边缘用半透明渐层收口，不再突然鼓出一整格。
+  // 特殊路貌只占行军痕的宽度，浅滩比普通路再收一圈，避免和收窄后的路肩鼓包错台。
+  const widths = kind === 'shoal' ? [50, 42, 31] : [58, 49, 36];
   wash[kind].forEach((ink, i) => {
-    c.lineWidth = [58, 49, 36][i];
+    c.lineWidth = widths[i];
     c.strokeStyle = ink;
     c.stroke();
   });
@@ -832,7 +833,7 @@ function segmentWash(c, path, at, first, end, kind, water) {
   if (kind === 'shoal' && water) {
     c.globalAlpha = 0.82;
     c.strokeStyle = water;
-    c.lineWidth = RW;
+    c.lineWidth = kind === 'shoal' ? RW * 0.86 : RW;
     c.stroke();
   }
   c.restore();

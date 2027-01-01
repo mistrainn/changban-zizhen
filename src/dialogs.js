@@ -456,7 +456,7 @@ function tacticInfo(game) {
     : '';
   return detail(
     s.field + ' · ' + s.run.fieldLevel + ' 级',
-    `${s.landform ? `<p class="copy"><b>地利</b>${t.terrain}点路上的标记可看详情。</p>` : ''}<p class="copy">${t.passive}</p><div class="spec"><h3>${t.name} · 冷却 ${t.cd} 秒</h3>
+    `${s.landform ? `<p class="copy"><b>地利</b>${t.terrain}点路上的标记可看详情。</p>` : ''}<p class="copy">${t.passive}</p><div class="spec"><h3>${t.name} · 基础冷却 ${t.cd} 秒</h3>
     <p>${t.effect}</p>${game.terms.edict ? `<p>急诏 · 冷却已缩短 25%，施法后余敌易伤 6 秒。${game.terms.order ? '敕令 · 出战将技能立即就绪，下一次出招免冷却。' : ''}</p>` : ''}<small>${s.tactic ? '还有 ' + Math.ceil(s.tactic) + ' 秒' : '已经就绪'}，有敌人时点按战法释放。</small></div>${deputy}${edict}`
   );
 }

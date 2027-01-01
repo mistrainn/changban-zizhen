@@ -171,7 +171,7 @@
 #capital.long-name #sovereign { font-size: .275em; padding-inline: .19em; }
 #hearts {
   display: flex;
-  top: 94%;
+  top: 91.5%;
   left: var(--axis);
   width: 84%;
   translate: -50% 0;

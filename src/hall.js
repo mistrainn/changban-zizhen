@@ -17,6 +17,7 @@ function previewTerms(p, { field = p.plan.field || '官渡', level, ruler } = {}
   return rules.termsFor({ run, field, court: { ruler: run.ruler } });
 }
 const fieldDef = (p, field, level) => previewTerms(p, { field, level }).tactic;
+const tacticText = (d) => d.name + ' · 基础 ' + d.cd + ' 秒';
 const sections = Object.keys(rules.volumes);
 const int = (n) => String(Math.floor(n)).padStart(2, '0');
 const time = (n) => int(n / 60) + ':' + int(n % 60);
@@ -91,7 +92,7 @@ function home(p) {
     ${crest(id)}<span><h3>${r.name}<small>${r.title} · ${rankName[p.rulers[id]]}</small></h3>
     ${startingStats(p, id)}</span></button>
     <p class="royal-notes">${selected.length ? selected.map(([name]) => '<span>' + name + '</span>').join('') : r.desc}</p>
-    ${row('fields', fieldSeals[a.field], '战场', a.field || '随机', field ? field.name + ' · ' + field.cd + ' 秒' : '三座古战场')}
+    ${row('fields', fieldSeals[a.field], '战场', a.field || '随机', field ? tacticText(field) : '三座古战场')}
     ${row('picks', '钦', '点将', a.picks.join(' · ') || '未钦点', a.picks.length ? '权重 ×' + rules.weight : '可点 ' + p.slots + ' 字')}
     ${row('trials', marks[0]?.[0] || '命', '天命', marks.join(' · ') || (p.earned < rules.trialUnlock ? '待开启' : '未启用'), p.earned < rules.trialUnlock ? '还差 ' + (rules.trialUnlock - p.earned) + ' 军功' : '战绩 ' + bonus(a.trials))}
   </div>` +
@@ -181,7 +182,7 @@ function rulerPage(p, { lord: id, tier, side }) {
 function fieldPage(p) {
   const effect = previewTerms(p).edictCut;
   return (
-    gridTitle('古战场', effect ? '已计入「急诏如律」 · 冷却减 20%' : '每升一阶，战法冷却减 1.5 秒') +
+    gridTitle('古战场', effect ? '已计入「急诏如律」 · 基础冷却减 20%' : '每升一阶，基础冷却减 1.5 秒') +
     `<article class="rank-row random ${!p.plan.field ? 'chosen' : ''}">
     ${stamp('奇', 'random')}<div><h3>随机战场</h3><small>保留各战场的升阶效果</small></div>
     ${pickBtn(p, 'field', '')}</article>
@@ -193,9 +194,9 @@ function fieldPage(p) {
         return `<article class="rank-row ${style} ${p.plan.field === id ? 'chosen' : ''}">
       <div class="field-caption">${stamp(fieldSeals[id], style)}<b>${id}</b>${stars(lv)}</div>
       <div class="rank-actions">${lv ? pickBtn(p, 'field', id) : ''}${buyBtn(p, 'fields', id)}</div>
-      <button class="battle-leaf" data-h="land" data-id="${id}" aria-label="${id} · ${d.name}，冷却 ${d.cd} 秒。查看战场详情">
+      <button class="battle-leaf" data-h="land" data-id="${id}" aria-label="${id} · ${tacticText(d)}。战中仍可继续缩短。查看战场详情">
         <span><b>地势</b>${d.terrain}</span><span><b>被动</b>${d.passive}</span>
-        <span><b>战法</b><strong>${d.name} · ${d.cd} 秒</strong><span>${tacticSummary[id]}</span></span>
+        <span><b>战法</b><strong>${tacticText(d)}</strong><span>${tacticSummary[id]}</span></span>
       </button></article>`;
       })
       .join('')}</div>`
@@ -204,10 +205,10 @@ function fieldPage(p) {
 
 function fieldDetails(p, id) {
   const d = fieldDef(p, id);
-  return `<h3>${id}</h3><div class="mini-head">${d.name} · 冷却 ${d.cd} 秒</div>
+  return `<h3>${id}</h3><div class="mini-head">${tacticText(d)}</div>
     <p><strong>地势</strong>　${d.terrain}</p><p><strong>被动</strong>　${d.passive}</p>
     <p><strong>${d.name}</strong>　${d.effect}</p>
-    <p>${previewTerms(p).edictCut ? '已计入武曌「急诏如律」的冷却缩减。' : ''}${p.fields[id] ? '当前' + rankName[p.fields[id]] + '，随机出战同样生效。' : '随机出战按一阶计算。解锁后可自选这座战场。'}</p>`;
+    <p>${previewTerms(p).edictCut ? '已计入武曌「急诏如律」的基础冷却缩减。' : ''}${p.fields[id] ? '当前' + rankName[p.fields[id]] + '，随机出战同样生效。击破、宝藏和部分武将技能还会继续缩短战中剩余冷却。' : '随机出战按一阶计算。解锁后可自选这座战场。战中仍可能继续缩短剩余冷却。'}</p>`;
 }
 
 // 按共字关系分营。先列能拼出最多名将的字，再顺着它能组成的名字向外排。
@@ -449,7 +450,7 @@ function nextPurchase(p, kind, id, side) {
   } else
     effect =
       rules.battlefields[id].name +
-      '冷却从 ' +
+      '基础冷却从 ' +
       fieldDef(p, id, lv).cd +
       ' 秒缩短至 ' +
       fieldDef(p, id, lv + 1).cd +

@@ -119,7 +119,7 @@ class WaveHUD {
           : breath
             ? '下波将至'
             : prep
-              ? signal || '第 ' + w.n + ' 波'
+              ? signal || s.field + ' · ' + game.terms.tactic.name
               : def && !forecast
                 ? '清剿残军'
                 : '迎敌'
@@ -136,7 +136,11 @@ class WaveHUD {
             ? '点此速开'
             : forecast
               ? def.name + ' · ' + def.tag
-              : ''
+              : prep
+                ? game.terms.tactic.passive
+                : s.dispersedAt !== undefined
+                  ? '援军已溃散'
+                  : game.terms.tactic.passive
     );
     text(
       'eta',
@@ -154,7 +158,9 @@ class WaveHUD {
               ? '敌将将至'
               : s.dispersedAt !== undefined
                 ? '援军溃散'
-                : ''
+                : s.tactic
+                  ? game.terms.tactic.name + ' · ' + Math.ceil(s.tactic) + '秒'
+                  : game.terms.tactic.name + ' · 就绪'
     );
     const order = locked.includes(selected)
       ? '点亮格撤离'
