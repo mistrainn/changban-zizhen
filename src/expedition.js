@@ -1,3 +1,4 @@
+import { validRoyal } from './royal.js';
 /* 开局规则与战场加成。分开抽牌、出兵、会心三套随机数；纯净局沿用基础局的每一次抽取。 */
 import {
   unique,
@@ -12,9 +13,24 @@ import {
   mastery,
   noteCards,
 } from './progress.js';
-import { has, stepRandom, LIFE, PACK, SHADOW, STASH, TOOL, interior, mapStats, near, pick } from './field.js';
+import {
+  firstBattle,
+  FIELD,
+  has,
+  stepRandom,
+  LIFE,
+  PACK,
+  SHADOW,
+  STASH,
+  TOOL,
+  interior,
+  mapStats,
+  near,
+  pick,
+} from './field.js';
 import { battlefields, HUB_STAR, legacyBonds } from './camps.js';
 import { frontline, legacyGlyphs } from './units.js';
+import { pathFor, validPath } from './policies.js';
 import { startFood, talents } from './court.js';
 
 function planFor(p, field, pure = p.plan.pure) {
@@ -25,6 +41,7 @@ function planFor(p, field, pure = p.plan.pure) {
     ruler,
     fixed: !pure && !!a.field,
     rank: pure ? 1 : p.rulers[ruler],
+    ...(!pure && { policy: pathFor(p, ruler) }),
     fieldLevel: pure ? 1 : p.fields[field] || 1,
     picks: pure ? [] : activePicks(a.picks),
     trials: pure ? [] : [...a.trials],
@@ -46,16 +63,22 @@ function termsFor(s) {
     ids = r?.trials || [],
     lord = s.court?.ruler || 'han';
   const powers = talents(r);
+  const life = LIFE + (powers.wallLife ? 2 : 0) - Number(lord === 'wei') - Number(ids.includes('frail'));
   return {
     ...powers,
-    hubStar: powers.rhyme ? 2 : HUB_STAR,
-    life: LIFE - Number(lord === 'wei') - Number(ids.includes('frail')),
+    stages: stagesFor(powers),
+    hubStar: powers.coupletStar2 || powers.rhyme ? 2 : HUB_STAR,
+    openingFood: startFood(1) + (powers.bloodSupply ? 33 : 0),
+    lifeDependent: !!(powers.bloodFury || powers.lastStand || powers.revival),
+    life,
+    openingLife: life - (powers.bloodSupply ? 1 : 0),
     guard: !ids.includes('exile'),
     bossRate: ids.includes('haste') ? 0.85 : 1,
     cut: lord === 'wuhou' ? 15 : 0,
     crit: r && !r.pure ? critAt(r.points) : { rate: 0, mult: 1, points: 0 },
     get tactic() {
-      return tacticFor(s.field, r?.fieldLevel || 1, powers.edict);
+      const base = tacticFor(s.field, r?.fieldLevel || 1, powers.edict);
+      return powers.edictCut ? { ...base, cd: +(base.cd * 0.8).toFixed(2) } : base;
     },
   };
 }
@@ -101,12 +124,29 @@ function embark(s, p, legacy = false) {
   if (pure) return s;
   s.court.ruler = config.ruler;
   const terms = termsFor(s);
-  s.food = startFood(config.rank);
-  s.life = terms.life;
+  s.food = terms.openingFood;
+  s.life = terms.openingLife;
+  if (terms.edictTwin) s.court.deputy = s.field === '官渡' ? '虎牢关' : '官渡';
   if (config.ruler === 'wu' || config.trials.includes('rock')) extraTerrain(s);
   const gift = config.ruler === 'wu' ? TOOL : config.ruler === 'shu' ? SHADOW : '';
   if (gift) s.slots[STASH] = { k: gift, lv: 1, id: ++s.id };
   if (terms.cut) s.tactic = 0;
+  if (
+    s.seed !== firstBattle.seed &&
+    (terms.skipTier || terms.machineStart || terms.highOdds || terms.heroDraw)
+  ) {
+    const stage = barracksStage(0, terms);
+    const random = () => stepRandom(s, 'drawRng');
+    for (const card of s.slots.slice(FIELD, STASH)) {
+      if (!card || card.k === TOOL) continue;
+      if ((terms.skipTier || terms.machineStart) && frontline.includes(card.k)) {
+        if (random() < shadowChance(0, config.picks, stage)) card.k = SHADOW;
+        else card.k = drawSoldier(config.picks, random, 0, stage);
+      }
+      if ((terms.skipTier || terms.highOdds) && card.k !== SHADOW) card.lv = drawLevel(0, random, stage);
+      if (terms.heroDraw && legacyGlyphs.includes(card.k)) card.freshInk = true;
+    }
+  }
   return s;
 }
 function validRun(s) {
@@ -118,6 +158,7 @@ function validRun(s) {
     typeof r.pure !== 'boolean' ||
     r.ruler !== s.court.ruler ||
     !level(r.rank) ||
+    (r.policy !== undefined && (r.pure || !validPath(r.policy, r.rank))) ||
     !level(r.fieldLevel) ||
     !unique(r.trials, trialKeys) ||
     !unique(r.picks, archiveWrits, 2) ||
@@ -137,9 +178,11 @@ function validRun(s) {
     (!Number.isSafeInteger(r.hits) || r.hits < 0 || r.hits > s.draws * PACK || (!r.picks.length && r.hits))
   )
     return false;
+  const terms = termsFor(s);
+  const builds = terms.buildTerrain ? 3 : terms.build ? 2 : 0;
   if (
     r.built !== undefined &&
-    (!talents(r).build || !Number.isInteger(r.built) || r.built < 0 || r.built > Math.min(2, s.dug))
+    (!builds || !Number.isInteger(r.built) || r.built < 0 || r.built > Math.min(builds, s.dug))
   )
     return false;
   if (r.fixed !== undefined && typeof r.fixed !== 'boolean') return false;
@@ -155,7 +198,7 @@ function validRun(s) {
       r.crits)
   )
     return false;
-  const terms = termsFor(s);
+  if (!validRoyal(s, terms)) return false;
   if (s.life > terms.life || (!terms.guard && s.court.used)) return false;
   let kills = 0;
   for (const [k, allowed] of Object.entries(archiveVolumes)) {
@@ -191,16 +234,32 @@ const barracksStages = [
   { seal: '四阶', name: '虎贲', support: 0.17, shadow: 0.04, odds: [0.18, 0.42, 0.31, 0.09] },
   { seal: '五阶', name: '镇国', support: 0.17, shadow: 0.055, odds: [0.05, 0.28, 0.45, 0.22] },
 ];
-const barracksTier = (defeated = 0) => Math.min(barracksStages.length - 1, Math.max(0, Math.floor(defeated)));
-const barracksStage = (defeated = 0) => barracksStages[barracksTier(defeated)];
-function drawLevel(tier, random) {
+// 阶位、出星和界面共用同一份权重。汉鼎必须在镇国之后，提前升阶不能越过镇国。
+const sixth = { seal: '六阶', name: '汉鼎', support: 0.17, shadow: 0.055, odds: [0, 0.22, 0.46, 0.3, 0.02] };
+function stagesFor(powers) {
+  if (!powers.machineStart && !powers.highOdds && !powers.sixthPool) return barracksStages;
+  const stages = powers.sixthPool ? [...barracksStages, sixth] : barracksStages;
+  return stages.map((stage, i) => {
+    const weights = stage.odds.map((v, j) => (powers.highOdds && (j === 2 || j === 3) ? 1.85 * v : v));
+    const total = weights.reduce((sum, v) => sum + v, 0);
+    return {
+      ...stage,
+      support: i === 0 && powers.machineStart ? 0.14 : stage.support,
+      odds: weights.map((v) => v / total),
+    };
+  });
+}
+const barracksTier = (defeated = 0, powers = {}) =>
+  Math.min(powers.sixthPool ? 5 : 4, Math.max(0, Math.floor(defeated)) + (powers.skipTier ? 1 : 0));
+const barracksStage = (defeated = 0, powers = {}) =>
+  (powers.stages || stagesFor(powers))[barracksTier(defeated, powers)];
+function drawLevel(tier, random, stage = barracksStage(tier)) {
   let roll = random();
-  const odds = barracksStages[barracksTier(tier)].odds;
-  for (let i = 0; i < odds.length; i++) {
-    roll -= odds[i];
+  for (let i = 0; i < stage.odds.length; i++) {
+    roll -= stage.odds[i];
     if (roll < 0) return i + 1;
   }
-  return 1;
+  return stage.odds.length;
 }
 function pickLetter(pool, picks, random) {
   if (!picks?.length) return pick(pool, random);
@@ -210,9 +269,8 @@ function pickLetter(pool, picks, random) {
   for (const k of pool) if ((roll -= picks.includes(k) ? weight : 1) < 0) return k;
   return pool.at(-1);
 }
-function drawSoldier(picks, random, tier = 0) {
+function drawSoldier(picks, random, tier = 0, stage = barracksStage(tier)) {
   const selected = picks || [],
-    stage = barracksStage(tier),
     pickedAdvisor = selected.includes('谋'),
     pickedRope = selected.includes('索');
   if (!pickedAdvisor && !pickedRope && !stage.support) return pick(frontline, random);
@@ -226,7 +284,7 @@ function drawSoldier(picks, random, tier = 0) {
   if (random() < support / denominator) return random() < a / (a + b) ? '谋' : '索';
   return pick(frontline, random);
 }
-function shadowChance(tier = 0, picks) {
+function shadowChance(tier = 0, picks, stage) {
   let legacyCall = false;
   if (Array.isArray(tier)) {
     picks = tier;
@@ -234,7 +292,7 @@ function shadowChance(tier = 0, picks) {
     legacyCall = true;
   }
   const selected = picks?.includes('影'),
-    base = barracksStage(tier).shadow || (selected || legacyCall ? 0.013 : 0),
+    base = (stage || barracksStage(tier)).shadow || (selected || legacyCall ? 0.013 : 0),
     boosted = selected ? base * weight : base;
   return boosted / (1 - base + boosted);
 }

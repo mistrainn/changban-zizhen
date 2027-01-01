@@ -195,12 +195,15 @@ test('共享枢纽的两个技能独立结算，移走枢纽同时停攻，叠�
   b.clock.skill = 3;
   g.tick();
   assert.ok(a.clock.skill > 6 && b.clock.skill > 2.9 && b.clock.skill < 3);
-  const before = b.damage;
+  assert.ok(a.harmony && b.harmony);
   s.slots[FIELD] = token('白', ++s.id);
   assert.equal(g.put(FIELD, j).type, 'merge');
   assert.equal(s.slots[j].lv, 2);
   assert.equal(s.slots[i].lv, 1);
-  assert.ok(g.byCell[j][1].damage > before);
+  const [poet, general] = g.byCell[j];
+  assert.ok(!poet.harmony && !general.harmony);
+  assert.ok(poet.skillPower / a.skillPower > poet.damage / a.damage && poet.skillCd < a.skillCd);
+  assert.ok(general.damage / b.damage > general.skillPower / b.skillPower && general.cd < b.cd);
   assert.equal(g.put(j, FIELD).lost.length, 2);
   const hp = victim.hp;
   advance(g, 1);
@@ -416,12 +419,14 @@ test('四将共字连成一营，羁绊独立生效，掐断中间枢纽后两�
   assert.ok(team.towers.every((t) => t.awake && t.camp === 4 && t.mult === 1.28 ** 3));
   const zhao = team.towers.find((t) => t.k === '赵云');
   assert.equal(zhao.awake[2], 'path');
-  assert.equal(zhao.cd, C.heroes.赵云.cd / (1 + 0.053 * 1.5) / 1.25);
+  // 赵一星、云四星，后字升星不会缩短普攻间隔。
+  assert.equal(zhao.cd, C.heroes.赵云.cd);
+  assert.deepEqual(new Set(team.buffs.map(({ bond }) => bond.name)), new Set(['龙胆碎盾', '岳家父子']));
   const halves = rowOf(...pieces.filter((p) => p[0] !== 11));
   assert.equal(halves.longest, 1);
   assert.equal(halves.towers.length, 2);
   assert.ok(halves.towers.every((t) => t.mult === 1 && !t.awake));
-  assert.equal(halves.buffs[0].bond.name, '蜀汉双雄');
+  assert.equal(halves.buffs.length, 0);
   assert.equal(halves.towers.find((t) => t.k === '赵云').damage * 1.28 ** 3, zhao.damage);
 });
 test('谋士光环取最高星，绊马索在穿越道路时减速，撤去对岸的兵立即断索', () => {
@@ -1002,12 +1007,14 @@ test('属性标记按同星基础值显示连营、羁绊、聚灵和临时攻�
   g.rebuild();
   const hero = () => g.towers.find((t) => t.k === '李白');
   const attrs = () => Object.fromEntries(C.bonuses(hero()).map((x) => [x.label, x.value]));
-  assert.deepEqual(attrs(), { 攻击: '+28%', 攻速: '+100%', 技能冷却: '−17%', 无视护甲: '' });
+  assert.deepEqual(attrs(), { 攻击: '+28%', 绝技: '+28%', 攻速: '+100%', 技能冷却: '−17%' });
+  assert.equal(hero().bonds[0].name, '诗剑杀神');
   hero().clock.drunk = 1;
   assert.equal(attrs().攻速, '+300%');
   hero().clock.drunk = 0;
   s.hexes[k] = { skill: 'sima', left: 2 };
   g.rebuild();
+  assert.equal(hero().bonds.length, 0);
   assert.deepEqual(attrs(), { 攻速: '+100%', 技能冷却: '−17%' });
   assert.deepEqual(C.bonuses(g.byCell[k][0]), []);
   s.hexes[k] = null;

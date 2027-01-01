@@ -6,9 +6,15 @@ import * as A from '../src/archive.js';
 import { makeProfile } from '../scripts/shared/profiles.js';
 const { Game, clone, token, STASH, FIELD } = C;
 const body = (profile, state) => A.unpack(JSON.parse(A.encode(profile, state)), true);
-function arena(id, lv, field = '虎牢关') {
+function arena(id, lv, field = '虎牢关', path = 'LLLL') {
   const profile = makeProfile('max4:' + id + ':' + lv);
   assert.equal(C.equip(profile, 'field', field), '');
+  for (let i = 0; i < lv - 1; i++) {
+    assert.equal(
+      C.equip(profile, 'policy', id + ':' + (i + 2) + ':' + (path[i] === 'R' ? 'right' : 'left')),
+      ''
+    );
+  }
   const s = C.fresh(907565, profile);
   clearBoard(s);
   s.phase = 'fight';
@@ -36,76 +42,64 @@ test('会心曲线前段回报更明显，首局不变、各点单调且满谱�
     assert.ok(b.rate > a.rate && b.mult > a.mult && b.mult <= 2.75 && b.rate <= 0.25);
   }
 });
-test('国君升阶增加开局补给，战斗中升级不改本局，旧档不重发开局奖励', () => {
-  assert.deepEqual(
-    C.lords.map((k) => C.rulers[k].name),
-    ['阿斗', '李煜', '刘恒', '朱由校', '武曌']
-  );
+test('升阶解锁左右两策，换策免费且不改在途存档', () => {
   for (const id of C.lords) {
-    for (const lv of [1, 2, 3, 4, 5]) {
-      const p = makeProfile('max4:' + id + ':' + lv),
-        g = new Game(132, () => {}, null, p),
-        s = g.s;
-      assert.equal(s.food, C.startFood(lv));
-      assert.ok(s.food > 0 && Number.isSafeInteger(s.food));
-      if (lv > 1) assert.ok(s.food >= C.startFood(lv - 1));
-      if (lv === 2 || lv === 4) assert.ok(s.food > C.startFood(lv - 1));
-      assert.equal(s.life, id === 'wei' ? 3 : 4);
-      assert.equal(g.terms.guard, false);
-      assert.equal(C.reliefPerLife(20, id, lv), (id === 'han' ? 7 : 5) + (lv >= 4 ? 2 : 0));
+    const p = makeProfile('max:' + id + ':1');
+    for (let lv = 2; lv <= 5; lv++) {
+      const side = id === 'han' ? 'left' : 'right';
+      const key = id + ':' + lv + ':' + side;
+      assert.ok(C.equip(p, 'policy', key));
+      const merit = p.merit,
+        price = C.priceFor(p, 'rulers', id);
+      assert.equal(C.purchase(p, 'rulers', id), '');
+      const s = C.fresh(132, p);
       assert.equal(C.planChanged(s, p), false);
       const before = clone(s);
-      delete before.run.seen;
-      if (lv < 5) assert.equal(C.purchase(p, 'rulers', id), '');
-      const old = body(p, before);
-      assert.ok(old);
-      const replay = new Game(2, () => {}, old.state, old.profile);
-      assert.deepEqual(replay.s, before);
-      assert.deepEqual(C.talents(replay.s.run), C.talents(s.run));
-      assert.equal(C.planChanged(s, p), lv < 5);
+      assert.equal(C.equip(p, 'policy', key), '');
+      assert.equal(p.merit, merit - price);
+      assert.equal(C.planChanged(s, p), true);
+      const old = body(p, s);
+      assert.deepEqual(old.state, before);
+      const next = C.fresh(132, old.profile);
+      assert.equal(next.run.policy, (side === 'left' ? 'L' : 'R').repeat(lv - 1));
+      assert.ok(C.validate(next));
     }
   }
 });
-test('阿斗在背水下靠真实损血触发缓兵与护驾，击退敌将回血会撤回攻速', () => {
+test('阿斗失守至一血清除干扰，士兵攻速随缺血而增，破将回血后回落', () => {
   for (const lv of [2, 3, 4, 5]) {
     const { g, s, place } = arena('han', lv);
     place(11, '弓李白');
-    const archer = g.towers[0],
-      hero = g.towers[1];
-    s.tactic = 28;
-    for (let i = 0; i < 2; i++) g.spawn(false, '卒').d = s.path.length - 1;
-    const tail = g.spawn(false, '卒', 0);
-    const food = s.food,
-      life = s.life,
-      aid = C.reliefPerLife(g.cost, 'han', lv);
+    const base = g.towers[0].base;
+    assert.equal(s.life, g.terms.life - 1);
+    const food = s.food;
+    for (let i = 1; i < s.life; i++) g.spawn(false, '卒').d = s.path.length - 1;
+    s.hexes[13] = { skill: 'sima', left: 4 };
+    const harm = s.life - 1;
     C.defend(g, C.STEP);
-    assert.equal(s.life, 2);
-    assert.equal(s.court.used, false);
-    assert.equal(s.food - food, aid * (life - s.life));
-    assert.equal(s.tactic, 28);
-    assert.equal(tail.stun, lv >= 3 ? 3 : 0);
-    close(g.towers[0].cd, archer.cd / (lv === 5 ? 1.5 : 1));
-    close(g.towers[1].cd, hero.cd);
-    const saved = new Game(1, () => {}, clone(s));
-    close(saved.towers[0].cd, g.towers[0].cd);
+    assert.equal(s.life, 1);
+    assert.equal(s.food - food, harm * C.reliefPerLife(g.price, 'han'));
+    assert.equal(!!s.hexes[13], lv < 4);
+    const low = g.towers[0];
+    if (lv >= 3) assert.ok(low.cd < base.cd && low.critBonus > 0);
+    else close(low.cd, base.cd);
+    if (lv >= 4) assert.ok(low.damage > base.damage);
     const boss = g.spawn(true);
     g.damageMob(boss, boss.hp * 5, null, true);
     g.tick();
-    assert.equal(s.life, 3);
-    close(g.towers[0].cd, archer.cd / (lv === 5 ? 1.25 : 1));
+    assert.equal(s.life, 2);
+    if (lv >= 3) assert.ok(g.towers[0].cd > low.cd);
+    close(g.towers[0].damage, base.damage);
   }
 });
-test('李煜的对句与叠韵要求有效连营，断开、冻结、重复同名和读档都按盘面重算', () => {
+test('李煜的浅斟叠韵要求有效连营，断开、冻结、重复同名和读档都按盘面重算', () => {
   for (const lv of [2, 3, 4, 5]) {
     const { g, s, place } = arena('shu', lv);
     place(11, '李白起');
     s.slots[12].lv = 2;
     g.rebuild();
-    assert.equal(g.awakeCount, lv === 5 ? 2 : 0);
-    for (const t of g.towers) {
-      close(t.base.cd / t.cd, lv >= 3 ? 1.25 : 1);
-      close(t.range, t.base.range + (lv >= 3 ? 0.4 : 0));
-    }
+    assert.equal(g.awakeCount, lv >= 3 ? 2 : 0);
+    assert.equal(g.hubThreshold(12), lv >= 3 ? 2 : 3);
     const saved = new Game(2, () => {}, clone(s));
     assert.equal(saved.awakeCount, g.awakeCount);
     s.hexes[13] = { skill: 'sima', left: 3 };
@@ -123,42 +117,37 @@ test('李煜的对句与叠韵要求有效连营，断开、冻结、重复同�
     assert.equal(g.awakeCount, 0);
   }
 });
-test('刘恒每三批按实付返桃，精练优先钦点且不升级铲、影，不改变发牌顺序', () => {
-  const accounts = [2, 3, 5].map((lv) => makeProfile('max4:wei:' + lv));
-  const games = accounts.map((p) => new Game(144, () => {}, null, p));
-  let found = false;
-  for (let batch = 1; batch <= 42; batch++) {
-    const cards = [];
-    for (const g of games) {
-      const { s, cost } = g,
-        due = s.run.rank >= 3 && batch % 3 === 0;
-      s.food = cost;
-      assert.equal(g.rebateDue, due);
-      assert.equal(g.recruit(), '');
-      assert.equal(s.food, due ? Math.floor(cost / 2) : 0);
-      cards.push(s.slots.slice(FIELD, STASH));
-      assert.ok(C.validate(s));
-    }
-    assert.deepEqual(cards[0], cards[1]);
-    assert.deepEqual(
-      cards[0].map((u) => u.k),
-      cards[2].map((u) => u.k)
-    );
-    assert.equal(games[0].s.drawRng, games[2].s.drawRng);
-    const allowed = cards[0].filter((u) => !['铲', '影'].includes(u.k));
-    const order = [...allowed.filter((u) => u.writ), ...allowed.filter((u) => !u.writ)];
-    const baseLevels = new Map(cards[0].map((u) => [u.id, u.lv]));
-    for (const u of cards[2]) {
-      const improved = batch % 3 === 0 && order.slice(0, 2).some((x) => x.id === u.id);
-      assert.equal(u.lv, improved ? baseLevels.get(u.id) + 1 : baseLevels.get(u.id));
-      if (improved && u.writ) found = true;
-    }
+test('刘恒按实付批次返桃和大阅，赠抽不涨价、不升级铲和影', () => {
+  const { s, g, place, profile } = arena('wei', 5);
+  place(11, '枪');
+  for (let paid = 1; paid <= 12; paid++) {
+    const price = g.cost;
+    assert.ok(price > 0);
+    s.food = price;
+    assert.equal(g.recruit(), '');
+    assert.equal(s.food, paid % 3 === 0 ? Math.floor(price / 2) : 0);
+    for (const u of s.slots.slice(FIELD, STASH)) if (['铲', '影'].includes(u.k)) assert.equal(u.lv, 1);
+    if (paid % 6) continue;
+    const copy = body(profile, s);
+    const ready = new Game(1, () => {}, copy.state);
+    assert.equal(ready.cost, 0);
+    const next = g.price;
+    assert.equal(g.recruit(), '');
+    assert.equal(g.cost, next);
+    assert.equal(g.paidDraws, paid);
+    const cards = s.slots.slice(FIELD, STASH);
+    assert.ok(cards.every((u) => u.lv >= 2 && !['铲', '影'].includes(u.k)));
+    assert.ok(cards.some((u) => u.k === '枪'));
   }
-  assert.ok(found);
 });
-test('阿斗的城防区按路径计算，只有越过标记的兵将直伤享受加成', () => {
-  const { g, s, place } = arena('han', 3);
+test('旧档没有策论时保留阿斗缓兵，只有城防区兵将直伤享受加成', () => {
+  const { s, place, profile } = arena('han', 3);
   place(11, '弓');
+  delete s.run.policy;
+  delete profile.plan.policies;
+  const old = body(profile, s);
+  const g = new Game(1, () => {}, old.state, old.profile);
+  assert.ok(g.terms.hold && !g.terms.rollingLogs);
   const t = g.towers[0],
     m = g.spawn(false, '卒', 0);
   assert.ok(g.guardStart > 0 && g.guardStart < s.path.length - 1);
@@ -173,20 +162,20 @@ test('阿斗的城防区按路径计算，只有越过标记的兵将直伤享�
   close(dealt(t, g.guardStart), outside * 1.45);
   close(dealt(null, g.guardStart + 1), 10);
 });
-test('朱由校只在前两块普通地筑台，高台和聚灵在八卦阵内补齐效果但不叠乘', () => {
+test('朱由校只在前三块普通地造景，高台和聚灵在八卦阵内补齐效果但不叠乘', () => {
   for (const lv of [2, 3, 4, 5]) {
     const { g, s, place, profile } = arena('wu', lv, '八卦阵');
     const dig = (i) => {
       s.open[i] = false;
       place(STASH, '铲');
       const before = clone(s);
-      const willBuild = lv >= 3 && !s.ground[i] && (s.run.built || 0) < 2;
+      const willBuild = !s.ground[i] && (s.run.built || 0) < 3;
       for (let n = 0; n < 2; n++) assert.equal(!!g.probe(STASH, i).built, willBuild);
       assert.deepEqual(s, before);
       const result = g.put(STASH, i);
       assert.equal(result.type, 'dig');
       assert.equal(!!result.built, willBuild);
-      assert.equal(g.buildsLeft, lv >= 3 ? 2 - (s.run.built || 0) : 0);
+      assert.equal(g.buildsLeft, 3 - (s.run.built || 0));
     };
     s.ground[24] = 'chest';
     dig(24);
@@ -194,65 +183,65 @@ test('朱由校只在前两块普通地筑台，高台和聚灵在八卦阵内�
     dig(11);
     dig(12);
     const resumed = body(profile, s);
-    assert.equal(resumed.state.run.built || 0, lv >= 3 ? 1 : 0);
+    assert.equal(resumed.state.run.built, 1);
     const copy = new Game(1, () => {}, resumed.state, resumed.profile);
     for (const h of [g, copy]) {
-      for (const i of [13, 14]) {
+      for (const i of [13, 14, 15]) {
         h.s.open[i] = false;
         h.s.slots[STASH] = token('铲', ++h.s.id);
-        assert.equal(h.put(STASH, i).type, 'dig');
+        assert.equal(h.put(STASH, i, i === 14 ? 'inkwell' : 'high').type, 'dig');
       }
     }
     assert.deepEqual(copy.s, s);
-    assert.deepEqual(s.ground.slice(11, 15), lv >= 3 ? ['focus', 'high', 'high', ''] : ['focus', '', '', '']);
+    assert.deepEqual(s.ground.slice(11, 16), ['focus', 'high', 'high', 'inkwell', '']);
     place(11, '弓刀');
     const [bow, sword] = g.towers;
     close(bow.cd, bow.base.cd / 2);
-    close(bow.range, bow.base.range + (lv === 5 ? 0.65 : 0));
-    close(sword.cd, sword.base.cd / (lv === 5 ? 2 : 1));
+    close(bow.range, bow.base.range + (lv >= 3 ? 0.65 : 0));
+    close(sword.cd, sword.base.cd / (lv >= 3 ? 2 : 1));
     place(11, '李白');
     const h = g.towers[0];
     close(h.cd, h.base.cd / 2);
     close(h.skillCd, h.base.skillCd / 1.2);
-    close(h.range, h.base.range + (lv >= 3 ? 0.65 : 0));
+    close(h.range, h.base.range + 0.65);
     assert.ok(C.validate(s));
   }
 });
-test('武曌的急诏按战场等级折算，敕令不送给封冻将，存档后遇敌才消费且同一将最多存一次', () => {
-  for (const lv of [2, 3, 4, 5]) {
-    const { g, s, place, profile } = arena('wuhou', lv);
-    place(11, '李白');
-    place(15, '赵云');
-    s.hexes[15] = { skill: 'sima', left: 4 };
-    g.rebuild();
-    const boss = g.spawn(true, null, 3);
-    assert.equal(g.useTactic(), true);
-    const base = C.tacticFor(s.field, s.run.fieldLevel).cd;
-    assert.equal(s.tactic, base * (lv >= 3 ? 0.75 : 1));
-    assert.equal(boss.weaken, lv >= 3 ? 6 : 0);
-    const [ready, frozen] = g.towers;
-    assert.equal(!!ready.clock.order, lv === 5);
-    assert.ok(!frozen.clock.order);
-    if (lv !== 5) continue;
-    assert.equal(ready.clock.skill, 0);
-    s.tactic = 0;
-    assert.ok(g.useTactic());
-    s.mobs = [];
-    g.tick();
-    const saved = body(profile, s);
-    assert.ok(saved);
-    const copy = new Game(1, () => {}, saved.state, saved.profile),
-      t = copy.towers[0];
-    assert.ok(t.clock.order);
-    const target = copy.spawn(true, null, 1);
-    target.max = target.hp = 1000000;
-    copy.tick();
-    assert.equal(t.clock.skill, 0);
-    assert.ok(!t.clock.order);
-    copy.tick();
-    assert.equal(t.clock.skill, t.skillCd);
-    assert.ok(C.validate(copy.s));
-  }
+test('武曌施法只加封未封禁将，读档后回响不消耗冷却也不递归', () => {
+  const { s, g, place, profile } = arena('wuhou', 5, '官渡', 'RRRR');
+  place(11, '李白');
+  place(15, '赵云');
+  s.hexes[15] = { skill: 'sima', left: 4 };
+  g.rebuild();
+  const [ready, frozen] = g.towers;
+  ready.clock.skill = frozen.clock.skill = 4;
+  const target = g.spawn(true, null, 1);
+  target.max = target.hp = 1000000;
+  assert.equal(g.useTactic(), true);
+  assert.equal(ready.clock.skill, 2);
+  assert.equal(frozen.clock.skill, 4);
+  assert.equal(s.court.blessing.key, ready.key);
+  const t = g.towers[0];
+  assert.ok(t.temporary && t.awake);
+  g.castSkill(t, [target]);
+  const saved = body(profile, s);
+  const casts = [];
+  const copy = new Game(
+    1,
+    (event, p) => {
+      if (event === 'skill') casts.push(p);
+    },
+    saved.state
+  );
+  const prior = copy.s.tactic;
+  for (let i = 0; i < 30; i++) copy.tick();
+  assert.deepEqual(
+    casts.map((p) => p.echo),
+    [true]
+  );
+  close(copy.s.tactic, prior - 30 * C.STEP);
+  close(copy.towers[0].clock.skill, t.clock.skill - 30 * C.STEP);
+  assert.ok(C.validate(copy.s));
 });
 test('点将只统计付费兵营的真实命中，留牌、搬动、消耗和读档均不增记', () => {
   const p = makeProfile('picks'),

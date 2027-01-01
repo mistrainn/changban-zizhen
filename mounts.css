@@ -76,6 +76,13 @@
 .bond[data-ink="朱砂"]{--rim:#ed7537}
 .bond.sealed{filter:grayscale(.9);opacity:.64}
 .bond.stamping:before{animation:sealPress .36s .08s both}
+.harmony-mark{position:absolute;z-index:1;width:.29em;height:.5em;top:.37em;left:0;translate:-50% -50%;overflow:visible;
+  filter:drop-shadow(0 .02em .02em #331e05) drop-shadow(0 0 .06em #ffce55b3)}
+.vertical .harmony-mark{left:-.63em;top:.025em;width:.25em;height:.42em;rotate:90deg}
+@media(prefers-reduced-motion:no-preference){
+  body:not(.quiet) .bond.united .harmony-mark{animation:jade-union .56s ease-out both}
+}
+@keyframes jade-union{0%{scale:.45;opacity:.2}42%{scale:1.35;filter:drop-shadow(0 0 .1em #ffda47) brightness(1.55)}100%{scale:1}}
 
 /* 立面、台阶和地标以左上方为受光面，配合沙盘微微后倾拉出高低错落。 */
 #land .slot.opened:not(:has(.terrain-base)) .pad{
@@ -171,7 +178,7 @@
 #capital.long-name #sovereign { font-size: .275em; padding-inline: .19em; }
 #hearts {
   display: flex;
-  top: 94%;
+  top: 91.5%;
   left: var(--axis);
   width: 84%;
   translate: -50% 0;

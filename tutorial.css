@@ -154,8 +154,8 @@ body:not(.quiet) #coachMarks .mark-now .shimmer{animation:coach-glint .85s ease-
   .coach-example{margin:.8em 0;font-size:2.06em}
   .coach-example .formation-art{font-size:1.84em}
 }
-.hall-foot.learning{position:relative;padding-block:.93em;background:linear-gradient(100deg,#fffae7,#eddfba);border-top-color:#a77739}
-.hall-foot.learning>span{color:#3b412e;line-height:1.55}
+.hall-foot.learning{position:relative;padding-block:.93em;background:var(--panel);border-top-color:var(--brim)}
+.hall-foot.learning>span{color:var(--silk);line-height:1.55}
 .hall-foot.learning>span b,.try-pay{display:inline-block;font-weight:650;color:#fff1ce;background:#99351f;
   padding:.15em .45em;border-radius:.27em;margin-right:.46em;font-size:.91em;line-height:1.38}
 .try-pay{margin-bottom:.7em}

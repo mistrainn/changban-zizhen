@@ -1,5 +1,5 @@
 /* 波次界面只读导演已经排好的队列。军情预览、编队进度与实战共用同一份计划。 */
-import { atRisk, effectiveLevel, hexDefs } from './camps.js';
+import { atRisk, effectiveLevel, hexDefs, battlefields } from './camps.js';
 import { inProgress } from './progress.js';
 import { $, set as text } from './ui.js';
 
@@ -94,6 +94,7 @@ class WaveHUD {
       this.locks = locked;
     }
     const alarm = $('alarm');
+    const spent = boss && def.armorCasts && boss.armorCasts >= def.armorCasts;
     const future = def && !boss && w.events.some((e, i) => i >= game.cursor && e.k === '将');
     const forecast = !!def && !boss && (prep || future);
     alarm.classList.toggle('forecast', forecast);
@@ -106,9 +107,10 @@ class WaveHUD {
     if (boss)
       alarm.style.setProperty(
         '--cast',
-        percent(1 - (warning ? boss.prep / def.wind : boss.bossCd / game.bossDelay(def)))
+        spent ? '0' : percent(1 - (warning ? boss.prep / def.wind : boss.bossCd / game.bossDelay(def)))
       );
-    const waiting = breath && !game.ready;
+    const waiting = breath && !game.ready,
+      terrain = prep && s.wave === 1 && s.landform && !inProgress(s);
     text(
       'leader',
       boss
@@ -118,7 +120,7 @@ class WaveHUD {
           : breath
             ? '下波将至'
             : prep
-              ? signal || '第 ' + w.n + ' 波'
+              ? signal || (terrain ? game.terms.tactic.name : s.field + ' · ' + game.terms.tactic.name)
               : def && !forecast
                 ? '清剿残军'
                 : '迎敌'
@@ -126,21 +128,29 @@ class WaveHUD {
     text(
       'trait',
       boss
-        ? def.tag
+        ? spent
+          ? '铁壁已尽'
+          : def.tag
         : waiting
           ? '先布兵守路'
           : breath
             ? '点此速开'
             : forecast
               ? def.name + ' · ' + def.tag
-              : ''
+              : prep
+                ? terrain
+                  ? ''
+                  : game.terms.tactic.passive
+                : s.dispersedAt !== undefined
+                  ? '援军已溃散'
+                  : game.terms.tactic.passive
     );
     text(
       'eta',
       boss
         ? warning
           ? boss.prep.toFixed(1) + ' 秒'
-          : Math.ceil(fraction * 100) + '% · ' + Math.ceil(boss.bossCd) + '秒'
+          : Math.ceil(fraction * 100) + '%' + (spent ? '' : ' · ' + Math.ceil(boss.bossCd) + '秒')
         : breath
           ? breath.busy
             ? ''
@@ -151,7 +161,9 @@ class WaveHUD {
               ? '敌将将至'
               : s.dispersedAt !== undefined
                 ? '援军溃散'
-                : ''
+                : s.tactic
+                  ? game.terms.tactic.name + ' · ' + Math.ceil(s.tactic) + '秒'
+                  : game.terms.tactic.name + ' · 就绪'
     );
     const order = locked.includes(selected)
       ? '点亮格撤离'
@@ -215,7 +227,7 @@ class WaveHUD {
     command.style.setProperty('--charge', percent(1 - s.tactic / tactic.cd));
     if (prep) {
       text('fieldName', s.field);
-      text('tacticState', tactic.name);
+      text('tacticState', tactic.name + (s.court.deputy ? ' · ' + battlefields[s.court.deputy].name : ''));
       text('tacticClock', firstPrep ? (s.tactic ? Math.ceil(s.tactic) + ' 秒' : '就绪') : '战法详情');
       $('tactic').classList.toggle('available', firstPrep && !s.tactic);
       $('tactic').style.setProperty('--charge', percent(1 - s.tactic / tactic.cd));

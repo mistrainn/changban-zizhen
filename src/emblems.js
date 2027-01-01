@@ -1,3 +1,4 @@
+import { partner } from './bonds.js';
 /* 战场上的王城、增益与羁绊标记。只展示已经生效的组合，不预告未发现的姓名。 */
 import { COLS, FIELD, ROWS, point } from './field.js';
 import { bonuses } from './camps.js';
@@ -15,9 +16,8 @@ function boostList(t) {
   );
 }
 function statusLine(towers) {
-  const bond = towers.find((t) => t.bonds.length)?.bonds[0];
-  // 点选时说明羁绊自身的效果。长按才展示同星基础上叠加所有来源的总增益。
-  if (bond) return bond.name + ' · ' + bond.desc.replace(/^两人/, '');
+  const bonds = new Set(towers.flatMap((t) => t.bonds.map((b) => b.name)));
+  if (bonds.size) return Array.from(bonds).join(' · ');
   const items = unique(towers.flatMap((t) => bonuses(t).map(label)));
   return items.slice(0, 2).join(' · ');
 }
@@ -42,13 +42,22 @@ export function renderCapital(game) {
   $('sovereign').textContent = game.ruler.name;
   const { life, court: c } = game.s;
   const state = !game.terms.guard ? '禁用' : c.line !== null ? '出击中' : c.used ? '已使用' : '待命';
+  gate.classList.toggle('shielded', !!c.shield);
   gate.classList.toggle('used', c.used || !game.terms.guard);
   gate.classList.toggle('long-name', game.ruler.name.length > 2);
   gate.classList.toggle('critical', life <= 2);
   gate.classList.toggle('marching', c.line !== null);
   gate.setAttribute(
     'aria-label',
-    game.ruler.name + '，体力 ' + life + ' / ' + game.terms.life + '，虎符' + state + '。查看守城规则'
+    game.ruler.name +
+      '，体力 ' +
+      life +
+      ' / ' +
+      game.terms.life +
+      (c.shield ? '，金盾一面' : '') +
+      '，虎符' +
+      state +
+      '。查看守城规则'
   );
   gate.title = game.ruler.name + '　' + life + ' / ' + game.terms.life + '　虎符' + state;
   $('hearts').innerHTML = Array.from(
@@ -91,7 +100,8 @@ class Emblems {
             t.clock.tea > 0 ||
             t.clock.drunk > 0 ||
             t.clock.rapidMax > 0 ||
-            t.royal === '护驾')
+            t.royal === '护驾' ||
+            t.critBonus > 0)
       );
       if (rapid !== v.rapid) {
         v.rapid = rapid;
@@ -131,8 +141,7 @@ class Emblems {
     const curves = [];
     for (const t of current)
       for (const bond of t.bonds) {
-        const pair = game.buffs.find((v) => v.bond === bond);
-        const other = pair.from.k === t.k ? pair.to : pair.from;
+        const other = partner(game, t, t.k === bond.a ? bond.b : bond.a);
         if (current.includes(other) && current.indexOf(other) < current.indexOf(t)) continue;
         for (const cell of [other.left, other.right]) {
           this.slots[cell].classList.add('partner');

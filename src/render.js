@@ -7,6 +7,7 @@ import { attackRange, attackCoverage } from './camps.js';
 import { boardArt, drawWeather, usesMapArt } from './landscape.js';
 import { drawEnemy, drawRemains, drawWarnings, facesLeft } from './pieces.js';
 import { castArt, drawSkillArt, dragonAura } from './skill-art.js';
+import { bondArt, drawLink, drawBondZone } from './bond-art.js';
 
 const vermilion = '#b43322',
   blue = '#1e5f74',
@@ -48,7 +49,7 @@ const pigments = {
 };
 const pigment = (t) => pigments[t.k] || green;
 const glyphs = { 白起: '杀', 张飞: '吼', 李白: '醉', 韩信: '伏', 张角: '雷' };
-const messages = new Set(['skillTag', 'tag', 'damage', 'money', 'critical', 'inscription']);
+const messages = new Set(['skillTag', 'tag', 'damage', 'money', 'critical', 'inscription', 'bondLink']);
 const P = 96,
   W = COLS * P,
   H = ROWS * P,
@@ -72,7 +73,7 @@ function flight(f, r) {
     case 'arrow':
       return arc(f, f.q, r, Math.min(54, Math.hypot(f.q.x - f.x, f.q.y - f.y) * 0.2));
     case 'sunArrow':
-      return arc(f, f.q, Math.min(1, r * 1.6), 68);
+      return arc(f, f.q, Math.min(1, r * 1.6), 0);
     case 'hammer':
       return arc(f, f.q, Math.min(1, r * 1.65), 102);
     case 'stone': {
@@ -465,7 +466,7 @@ class Scene {
       return;
     if (this.fx.length >= 80) this.fx.shift();
     const duration =
-      type === 'remains' || type === 'inscription'
+      type === 'remains' || type === 'inscription' || type === 'bondLink'
         ? d
         : message
           ? busy
@@ -475,6 +476,17 @@ class Scene {
     this.fx.push({ type, ...p, d: duration, t: -(props.lag || 0), ...props });
   }
   event(ev, p, numbers) {
+    if (ev === 'bond') return bondArt(this, p);
+    if (ev === 'relay') {
+      const source = this.source(p.t);
+      if (!this.reduced && !castArt(this, p, source)) {
+        const origin = xy(pathAt(this.game.s.path, p.sweep.start));
+        if (p.skillStyle === 'ice') this.add('freezeBolt', source, 0.45, { to: origin, lag: p.lag });
+        else
+          this.add('dashTrail', origin, 0.62, { pts: this.game.s.path.map(at).reverse(), color: vermilion });
+      }
+      return;
+    }
     if (ev === 'start' && p.wave?.boss) getArt(p.wave.boss.name);
     this.plaques = plaque.layout(this.game);
     if (ev === 'formation') {
@@ -525,14 +537,20 @@ class Scene {
         this.bursts(xy(m), 6, gold);
         this.add('ring', xy(m), 0.27, { color: gold, span: 37 });
       }
-    } else if (ev === 'tactic') {
+    } else if (ev === 'volley') {
+      for (const m of p.targets.slice(0, 6))
+        this.add('arrow', xy(p.from), 0.3, { q: xy(m), color: gold, special: true });
+    } else if (ev === 'tactic' || ev === 'deputy') {
+      if (!p.targets.length) return;
       const focus = p.targets.find((m) => m.k === '将') || p.targets[0];
-      this.calligraphy(
-        xy(focus),
-        { 官渡: '焚', 八卦阵: '定', 虎牢关: '崩' }[p.field],
-        p.field === '八卦阵' ? blue : vermilion,
-        true
-      );
+      if (p.echo) this.add('skillTag', xy(focus), 1.1, { text: '御诏双发', color: gold });
+      if (ev !== 'deputy')
+        this.calligraphy(
+          xy(focus),
+          { 官渡: '焚', 八卦阵: '定', 虎牢关: '崩' }[p.field],
+          p.field === '八卦阵' ? blue : vermilion,
+          true
+        );
       if (p.field === '虎牢关') {
         const hit = [
           ...p.targets.filter((m) => m.k === '将'),
@@ -564,7 +582,7 @@ class Scene {
         this.add('dashLine', spot, 0.32, { to: xy(m), color: vermilion });
       if (p.death) {
         this.stain(spot, 'scorch');
-        this.add('ring', spot, 0.37, { color: vermilion, span: 2 * P });
+        this.add('ring', spot, 0.37, { color: vermilion, span: (p.radius ?? 2) * P });
         this.bursts(spot, 12, vermilion);
       }
     } else if (ev === 'swordWave') {
@@ -600,11 +618,15 @@ class Scene {
           q,
           special,
           color: pigment(t),
+          // 同一招的副锋共用原轨迹和命中事件，贯穿后续目标不再重复铺开。
+          strokes: !t.hero && t.growthTier && m === targets[0] ? Math.min(3, 1 + t.growthTier) : 1,
+          rider: a === 'charge',
         });
       }
     } else if (ev === 'skill') {
       const { t, targets, skillName, skillStyle } = p;
       const src = this.source(t);
+      if (p.echo) this.add('skillTag', src, 0.72, { text: '回响', color: gold });
       const target = p.center || p.zone || p.target || targets[0] || t;
       if (glyphs[t.k]) {
         // 先让人看清十字斩、虎啸和莲阵，再盖「杀」「吼」「醉」大字。
@@ -691,14 +713,16 @@ class Scene {
       } else if (skillStyle === 'ambush') {
         for (const z of p.zones) this.add('ring', xy(z), 0.55, { color: green, span: 44 });
       } else if (skillStyle === 'volley') {
-        const a = Math.atan2(p.target.y * P - src.y, p.target.x * P - src.x);
+        // 贯日箭按地面直线判定穿阵，不能用普通箭的抛物线或牌匾抬升后的起点。
+        const origin = xy(t);
+        const a = Math.atan2(p.target.y - t.y, p.target.x - t.x);
         const dx = Math.cos(a),
           dy = Math.sin(a);
         const len = Math.min(
-          (dx > 0 ? W - src.x : src.x) / Math.abs(dx),
-          (dy > 0 ? H - src.y : src.y) / Math.abs(dy)
+          (dx > 0 ? W - origin.x : origin.x) / Math.abs(dx),
+          (dy > 0 ? H - origin.y : origin.y) / Math.abs(dy)
         );
-        this.add('sunArrow', src, 0.48, { q: { x: src.x + dx * len, y: src.y + dy * len } });
+        this.add('sunArrow', origin, 0.48, { q: { x: origin.x + dx * len, y: origin.y + dy * len } });
         if (p.turn?.length > 1)
           this.add('dashTrail', src, 0.77, { pts: p.turn.map(xy), color: gold, delay: 0.25, arrow: true });
       } else if (skillStyle === 'rain') {
@@ -793,6 +817,10 @@ class Scene {
       });
     } else if (ev === 'shieldBreak') {
       this.bursts(xy(p.m), 12, moon, 'shard');
+    } else if (ev === 'poiseBreak') {
+      const pt = xy(p.mob);
+      this.bursts(pt, 14, gold, 'shard');
+      this.add('skillTag', { x: pt.x, y: pt.y - 42 }, 0.72, { text: '破势', color: vermilion });
     } else if (ev === 'kill') {
       const pt = xy(p.m);
       const boss = p.m.k === '将';
@@ -837,6 +865,8 @@ class Scene {
         const shared = landform?.[path[z.lane]] || z.lane === this.game.guardStart || z.lane === 0;
         c.translate(x, y - (shared ? 23 : 11));
         if (shared) c.scale(0.74, 0.74);
+        const small = z.bonus === 'pursuit';
+        if (small) c.scale(0.75, 0.75);
         // 伏兵踩中才消失，没有其他区域的 ttl。
         const size = this.reduced ? 82 : 82 + Math.sin(this.t * 4.2) * 2;
         const seal = getArt('mine');
@@ -850,10 +880,14 @@ class Scene {
           text(c, 0, 0, '伏', 38, moon);
         }
         c.restore();
-        ink.nameplate(c, x, y + (shared ? 0 : 31), '伏兵', z.awake ? '#533664' : '#1e504b');
+        ink.nameplate(c, x, y + (shared ? 0 : 31), small ? '伏雷' : '伏兵', z.awake ? '#533664' : '#1e504b');
         continue;
       }
       const alpha = Math.min(1, z.ttl * 0.8);
+      if (z.style === 'fireWall' || z.style === 'rubble') {
+        drawBondZone(this, c, z, alpha);
+        continue;
+      }
       if (z.style === 'inkShoal') {
         c.save();
         c.globalAlpha = alpha;
@@ -972,6 +1006,18 @@ class Scene {
       len = Math.hypot(dx, dy);
     if (f.type === 'arrow') {
       const p = f.pose;
+      for (let i = 1; i < f.strokes; i++) {
+        const side = i === 1 ? 1 : -1;
+        const spread = side * Math.sin(Math.PI * q) * 25;
+        arrow(
+          c,
+          p.x - Math.sin(p.angle) * spread,
+          p.y - p.h + Math.cos(p.angle) * spread,
+          p.angle + 0.24 * side * Math.cos(Math.PI * q),
+          special ? 80 : 64,
+          '#93501c'
+        );
+      }
       arrow(c, p.x, p.y - p.h, p.angle, special ? 92 : 74, color);
       return;
     }
@@ -981,6 +1027,19 @@ class Scene {
       const r = special ? 70 : 46;
       c.translate(len, 0);
       c.rotate(q * 2.2 - 1.1);
+      for (let i = 1; i < f.strokes; i++) {
+        const side = i === 1 ? 1 : -1;
+        ink.stamp(
+          c,
+          'slash',
+          -side * 14,
+          0,
+          2.15 * r,
+          i === 1 ? gold : color,
+          0.84,
+          -Math.PI / 2 + side * 1.16
+        );
+      }
       if (!ink.slash(c, r, color, q))
         ink.brush(
           c,
@@ -1000,6 +1059,20 @@ class Scene {
       if (end - start < 1) return;
       // 枪芒两端各有约 6% 飞白留边，枪尖始终顶到命中点。
       const width = (end - start) / 0.88;
+      for (let i = 1; i < f.strokes; i++) {
+        const side = i === 1 ? 1 : -1;
+        ink.stamp(
+          c,
+          f.rider ? 'beam' : 'pierce',
+          (start + end) / 2 - 8,
+          side * 18,
+          width * 0.91,
+          f.rider ? purple : blue,
+          0.8,
+          -side * 0.13,
+          f.rider ? 28 : 64
+        );
+      }
       if (!ink.stamp(c, 'pierce', (start + end) / 2, 0, width, color, 1, 0, special ? 131 : 96))
         ink.brush(
           c,
@@ -1014,7 +1087,9 @@ class Scene {
   }
   drawFx(c, f, r) {
     const { x, y } = f;
-    if (f.type === 'skillArt') {
+    if (f.type === 'bondLink') {
+      drawLink(c, f, r, this.reduced);
+    } else if (f.type === 'skillArt') {
       drawSkillArt(c, f, r, this.game.s.path);
     } else if (f.type === 'remains') {
       drawRemains(c, { ...f, scene: this }, r);
@@ -1199,14 +1274,9 @@ class Scene {
     } else if (f.type === 'ring')
       ink.ring(c, x, y, 6 + f.span * (1 - (1 - r) ** 2), 8 * (1 - r) + 1, f.color);
     else if (f.type === 'sunArrow') {
-      const head = f.pose,
-        trail = [];
-      for (let n = 0; n <= 4; n++) {
-        const p = arc(f, f.q, (n / 4) * Math.min(1, r * 1.6), 68);
-        trail.push({ x: p.x, y: p.y - p.h });
-      }
-      ink.beam(c, trail, 18 * (1 - r) + 4, gold);
-      arrow(c, head.x, head.y - head.h, head.angle, 158, '#8e4418');
+      const head = f.pose;
+      ink.beam(c, [f, head], 18 * (1 - r) + 4, gold);
+      arrow(c, head.x, head.y, head.angle, 158, '#8e4418');
     } else if (f.type === 'thunder') {
       const n = f.pts.length;
       for (let i = 0; i < n; i++) {
@@ -1379,7 +1449,8 @@ class Scene {
     for (let pass = 0; pass < 2; pass++)
       for (const f of this.fx) {
         if (f.type === 'toss' || f.type === 'sigil') continue;
-        const label = f.type === 'skillTag' || f.type === 'glyph' || f.type === 'inscription';
+        const label =
+          f.type === 'skillTag' || f.type === 'glyph' || f.type === 'inscription' || f.type === 'bondLink';
         if (label !== (pass === 1)) continue;
         if (f.t < 0) {
           f.t += dt;

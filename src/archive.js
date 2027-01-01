@@ -1,4 +1,5 @@
 /* 一份存档含一个本地档案和一场战斗。单次写入让战报与军功一起落盘。 */
+import { restoreBonds } from './bonds.js';
 import { loadSave } from './rules.js';
 import { activePicks, validProfile } from './progress.js';
 
@@ -11,6 +12,8 @@ function unpack(data, local = false) {
   if (local && !data.profile) return null;
   let profile = data.profile || null;
   if (profile) {
+    const bonds = restoreBonds(profile.book.bonds);
+    if (bonds !== profile.book.bonds) profile = { ...profile, book: { ...profile.book, bonds } };
     const picks = activePicks(profile.plan.picks);
     if (picks.length !== profile.plan.picks.length)
       profile = { ...profile, plan: { ...profile.plan, picks } };

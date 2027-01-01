@@ -1,7 +1,7 @@
 import { FIELD, STASH, SIZE, COLS, ROWS, row, col, cell, point } from './field.js';
 import { terrain } from './camps.js';
 import { unproject } from './plaque.js';
-import { $, set, face, placeName, roadLabel } from './ui.js';
+import { $, set, face, placeName, roadLabel, harmonyShift } from './ui.js';
 
 // 用同一份布局判断手势路径和落点。沙盘透视倾斜时按逆投影反算格坐标。
 function boardView() {
@@ -91,6 +91,7 @@ export function bindBoardInput(
       if (result.type === 'merge') {
         if (dest === selected) verb = '吸入升至 ' + (u.lv + 1) + ' 星';
         else if (dest >= FIELD && selected < FIELD) verb = '撤回合星';
+        verb = harmonyShift(game, result, true) || verb;
       }
       scene.preview(game.previewTowers(result, profile.book.heroes), result.after);
     } else scene.preview(game.byCell[selected]);

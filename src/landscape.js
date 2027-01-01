@@ -765,7 +765,7 @@ function routeNotch(c, x, y, ang, alpha) {
 function marks(c, g, path, at) {
   const gs = g.guardStart;
   const held = Number.isFinite(gs);
-  if (g.terms && g.terms.hold && held) {
+  if (held) {
     c.lineCap = 'round';
     c.strokeStyle = 'rgba(35,107,88,.14)';
     c.lineWidth = 34;
@@ -780,7 +780,7 @@ function marks(c, g, path, at) {
     const turn = path[j + 1] - path[j] !== path[j] - path[j - 1];
     if (j === gs) {
       stamp(c, p, '守', GREEN);
-      nameplate(c, p.x, p.y + 31, '缓兵', '#1e504b');
+      nameplate(c, p.x, p.y + 31, g.terms?.rollingLogs ? '城防' : '缓兵', '#1e504b');
       continue;
     }
     if (g.s.landform?.[path[j]]) continue;
@@ -822,9 +822,10 @@ function segmentWash(c, path, at, first, end, kind, water) {
   c.moveTo((a.x + b.x) / 2, (a.y + b.y) / 2);
   for (let j = first; j < end; j++) c.lineTo(at(path[j]).x, at(path[j]).y);
   c.lineTo((d.x + e.x) / 2, (d.y + e.y) / 2);
-  // 特殊路貌只占行军痕的宽度，边缘用半透明渐层收口，不再突然鼓出一整格。
+  // 特殊路貌只占行军痕的宽度，浅滩比普通路再收一圈，避免和收窄后的路肩鼓包错台。
+  const widths = kind === 'shoal' ? [50, 42, 31] : [58, 49, 36];
   wash[kind].forEach((ink, i) => {
-    c.lineWidth = [58, 49, 36][i];
+    c.lineWidth = widths[i];
     c.strokeStyle = ink;
     c.stroke();
   });
@@ -832,7 +833,7 @@ function segmentWash(c, path, at, first, end, kind, water) {
   if (kind === 'shoal' && water) {
     c.globalAlpha = 0.82;
     c.strokeStyle = water;
-    c.lineWidth = RW;
+    c.lineWidth = kind === 'shoal' ? RW * 0.86 : RW;
     c.stroke();
   }
   c.restore();
@@ -1193,7 +1194,13 @@ function landforms(c, g, path, at, T) {
   if (!forms) return;
   const shoal = forms.includes('shoal') && getArt('road-shoal');
   const water = shoal && c.createPattern(shoal, 'repeat');
-  const names = { gate: T.key === 'hulao' ? '雄关' : '关津', oil: '火油', slope: '急坡', shoal: '浅滩' };
+  const names = {
+    gate: T.key === 'hulao' ? '雄关' : '关津',
+    oil: '火油',
+    fence: '木栅',
+    slope: '急坡',
+    shoal: '浅滩',
+  };
   const plates = [];
   for (let j = 1; j < path.length - 1; j++) {
     const kind = forms[path[j]];
@@ -1222,6 +1229,24 @@ function landforms(c, g, path, at, T) {
     if (kind === 'slope') {
       const prev = at(path[j - 1]);
       trestle(c, Math.atan2(p.y - prev.y, p.x - prev.x), Math.atan2(next.y - p.y, next.x - p.x));
+    }
+    if (kind === 'fence') {
+      c.save();
+      c.rotate(Math.atan2(next.y - p.y, next.x - p.x));
+      c.lineWidth = 2;
+      c.strokeStyle = '#543628';
+      for (const y of [-27, -9, 9, 27]) {
+        c.fillStyle = '#b88954';
+        c.fillRect(-20, y - 5, 40, 10);
+        c.strokeRect(-20, y - 5, 40, 10);
+      }
+      for (const x of [-12, 12]) {
+        c.fillStyle = '#67432e';
+        c.fillRect(x - 4, -36, 8, 72);
+        c.fillStyle = '#edca88';
+        for (const y of [-27, 27]) c.fillRect(x - 3, y - 3, 6, 6);
+      }
+      c.restore();
     }
     if (kind === 'oil') oilSpill(c);
     c.restore();

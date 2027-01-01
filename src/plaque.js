@@ -131,6 +131,12 @@ function decorate(b, i, plan) {
   b.style.setProperty('--row', cellRow(i));
   b.style.setProperty('--lift', -(part?.group.lift || 0) / P + 'em');
 }
+// 合纹放在两枚字的中缝，留出将印、充能槽和右下角星标。
+const harmonyMark = `<svg class="harmony-mark" viewBox="0 0 24 42" aria-hidden="true">
+  <path d="M12 1 23 13 16 21 23 29 12 41 1 29 8 21 1 13Z" fill="#673612" stroke="#ffdf89" stroke-width="1.5"/>
+  <path d="M12 5 19 13 12 21 5 13ZM12 21 19 29 12 37 5 29Z" fill="#244a3c" stroke="#ffce62" stroke-width="3"/>
+  <path d="M12 14 18 21 12 28 6 21Z" fill="#fff1a6"/>
+</svg>`;
 function seal(root, t, plan) {
   const node = document.createElement('span'),
     part = plan.cells.get(t.left);
@@ -152,7 +158,7 @@ function seal(root, t, plan) {
       node.classList.add('corner');
     }
   }
-  node.innerHTML = '<i></i>';
+  node.innerHTML = '<i></i>' + (t.harmony ? harmonyMark : '');
   root.append(node);
   return node;
 }

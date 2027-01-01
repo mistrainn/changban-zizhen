@@ -1,3 +1,6 @@
+import { policyTick, tripwire } from './royal.js';
+import { restoreBonds } from './bonds.js';
+import { intercept } from './combos.js';
 /* 规则层和渲染层通过事件连接。存档保存可重放的独立随机序列和每个组合的独立时钟。 */
 import {
   FIELD,
@@ -50,9 +53,19 @@ import {
   useTactic as castTactic,
 } from './camps.js';
 import { Battle } from './battle.js';
-import { defend, marchSpeed, newCourt, rulers, startFood, talents, validCourt, weiSupply } from './court.js';
 import {
-  barracksTier,
+  defend,
+  marchSpeed,
+  newCourt,
+  rulers,
+  startFood,
+  talents,
+  validCourt,
+  oldSupply,
+  weiSupply,
+} from './court.js';
+import {
+  barracksStage,
   drawLevel,
   drawSoldier,
   embark,
@@ -84,6 +97,43 @@ function levelCost(draws) {
 }
 const ramp = (t, from, to) => Math.max(0, Math.min(1, (t - from) / (to - from)));
 const power = [0, 1, 1.77, 3.1, 5.35, 9.1, 15.45, 26];
+const growthRole = (k, hero) => {
+  if (!hero) return k === '枪' ? 'heavy' : k === '索' ? 'control' : k === '谋' ? 'support' : 'rapid';
+  if (['岳云', '岳飞', '关羽', '项羽', '白起', '吴起'].includes(k)) return 'heavy';
+  if (['张飞', '韩信', '李牧', '张角', '陆游'].includes(k)) return 'control';
+  if (['张良', '杜牧', '杜甫', '陆羽', '马良'].includes(k)) return 'support';
+  return 'rapid';
+};
+export const growthStars = [3, 5, 7];
+const growthTiers = [
+  { skill: 0, rate: 0, control: 0, support: 0 },
+  { skill: 0.05, rate: 0.035, control: 0.06, support: 0.05 },
+  { skill: 0.1, rate: 0.07, control: 0.12, support: 0.1 },
+  { skill: 0.16, rate: 0.11, control: 0.18, support: 0.16 },
+];
+export function starTier(level) {
+  let tier = 0;
+  while (tier < growthStars.length && level >= growthStars[tier]) tier++;
+  return tier;
+}
+// 沿姓名顺序分配两枚字的星力。共用字在每一对里独立取位，齐星时保留原威力。
+const namePower = (main, other) => (main === other ? power[main] : 0.7 * power[main] + 0.3 * power[other]);
+// 后字每升一星，原冷却乘 0.92。一至六星合璧最多减 8%，升后字离开齐星也不会变慢。
+const skillIntervalFactor = 0.92;
+export const harmonyBonus = (level) => (level === MAX_STAR ? 12 : 2 + level) / 100;
+function starGrowth(k, hero, front, back) {
+  const role = growthRole(k, hero);
+  const tier = starTier(back);
+  const backGrowth = growthTiers[tier];
+  return {
+    role,
+    tier,
+    skill: role === 'heavy' ? backGrowth.skill * 1.75 : backGrowth.skill,
+    rate: role === 'rapid' ? growthTiers[starTier(front)].rate : 0,
+    control: role === 'control' ? backGrowth.control : 0,
+    support: role === 'support' ? backGrowth.support : 0,
+  };
+}
 const token = (k, id, lv = 1) => ({ k, id, lv });
 const mergeable = (a, b) => !!a && !!b && a.k !== TOOL && a.k === b.k && a.lv === b.lv && a.lv < MAX_STAR;
 const alive = (m) => m.hp > 0;
@@ -106,7 +156,11 @@ const mobTimers = [
   'chaos',
   'inspire',
   'freeze',
+  'teaMist',
   'bounty',
+  'fracture',
+  'statue',
+  'breakLeft',
   'alert',
 ];
 
@@ -206,7 +260,9 @@ function formation(slots, path, state = {}) {
     if (!def) return;
     const p = point(i),
       q = point(j);
-    const avg = (a.lv + b.lv) / 2;
+    const growth = starGrowth(k, hero, a.lv, b.lv);
+    const attack = def.atk * namePower(a.lv, b.lv);
+    const harmony = hero && a.lv === b.lv ? harmonyBonus(a.lv) : 0;
     const t = {
       left: i,
       right: j,
@@ -218,12 +274,29 @@ function formation(slots, path, state = {}) {
       y: (p.y + q.y) / 2,
       vertical: p.x === q.x && hero,
       range: def.range,
-      damage: (def.atk * (power[a.lv] + power[b.lv])) / 2,
-      cd: def.cd / (1 + 0.053 * (avg - 1)),
-      skillCd: hero ? def.skillCd / (1 + 0.052 * (Math.min(a.lv, b.lv) - 1)) : 0,
+      damage: attack,
+      attackPower: attack,
+      skillPower: def.atk * namePower(b.lv, a.lv) * (1 + growth.skill),
+      skillGrowth: growth.skill,
+      starRate: growth.rate,
+      controlPower: 1 + growth.control,
+      supportPower: 1 + growth.support,
+      growthRole: growth.role,
+      growthTier: growth.tier,
+      frontStar: a.lv,
+      backStar: b.lv,
+      harmony,
+      cd: def.cd / (1 + 0.053 * (a.lv - 1)),
+      skillCd: hero ? def.skillCd * skillIntervalFactor ** (b.lv - 1) * (1 - harmony) : 0,
     };
-    // 升星后的原始数值。羁绊、地形、连营和支援的净增量据此显示。
-    t.base = { damage: t.damage, range: t.range, cd: t.cd, skillCd: t.skillCd };
+    // 升星后的原始数值。地形、连营和支援的净增量据此显示。
+    t.base = {
+      damage: t.damage,
+      range: t.range,
+      cd: t.cd,
+      skillCd: t.skillCd,
+      skillPower: t.skillPower,
+    };
     towers.push(t);
     byCell[i].push(t);
     if (i !== j) byCell[j].push(t);
@@ -237,7 +310,21 @@ function formation(slots, path, state = {}) {
         if (slots[j] && has(heroes, a.k + slots[j].k)) add(i, j);
       }
   }
-  return evaluate(towers, byCell, slots, path, state, termsFor(state));
+  const terms = termsFor(state);
+  const result = evaluate(towers, byCell, slots, path, state, terms);
+  // 营造只改变攻击投影，不改牌面星级、连索减速或合星判定。
+  if (terms.ropeNet || terms.crossbow)
+    for (const t of towers) {
+      if (t.hero || t.disabled) continue;
+      if (t.sharedStar) {
+        if (t.def.style === 'rope') t.ballista = 22 * power[t.sharedStar];
+        else t.damage *= power[t.sharedStar] / power[slots[t.left].lv];
+      }
+      if (terms.crossbow && t.advice) t.ballista = 1.6 * t.damage;
+    }
+  // 连营、地形和军师先作用于普攻轴，再把同一比例同步到绝技轴。
+  for (const t of towers) if (t.attackPower > 0) t.skillPower *= t.damage / t.attackPower;
+  return result;
 }
 function validate(s) {
   if (!s || s.ver !== VERSION || !['prep', 'fight', 'ended'].includes(s.phase)) return false;
@@ -272,7 +359,7 @@ function validate(s) {
   if (
     !s.seed ||
     s.seed > 0xffffffff ||
-    s.life > LIFE ||
+    s.life > LIFE + (s.run ? 2 : 0) ||
     (s.life === 0) !== (s.phase === 'ended') ||
     s.bossId >= bosses.length
   )
@@ -336,6 +423,11 @@ function validate(s) {
     )
       return false;
     if (!uint(u.lv) || u.lv < 1 || u.lv > MAX_STAR || (u.k === TOOL && u.lv !== 1)) return false;
+    if (
+      u.freshInk !== undefined &&
+      (u.freshInk !== true || i < FIELD || !glyphs.includes(u.k) || !talents(s.run).heroDraw)
+    )
+      return false;
     if (u.writ !== undefined && (u.writ !== u.k || !s.run?.picks.includes(u.writ))) return false;
     if (i < FIELD && (!s.open[i] || u.k === TOOL)) return false;
     ids.add(u.id);
@@ -388,6 +480,9 @@ function validate(s) {
         'fireLeft',
         'fireRate',
       ]) &&
+      ['poise', 'maxPoise', 'breakLeft'].every(
+        (k) => m[k] === undefined || (Number.isFinite(m[k]) && m[k] >= 0 && m[k] < 1e90)
+      ) &&
       m.tenacity <= 1 &&
       (m.elite === undefined || typeof m.elite === 'boolean') &&
       m.hp > 0 &&
@@ -400,9 +495,16 @@ function validate(s) {
   );
 }
 
+function restoreLog(state) {
+  const log = state.run?.log;
+  const bonds = restoreBonds(log?.bonds);
+  if (bonds === log?.bonds) return state;
+  return { ...state, run: { ...state.run, log: { ...log, bonds } } };
+}
+
 // 旧版先补留牌位和地形，再接入两拍。升级只读旧对象，不消耗抽牌和敌军随机数。
 function loadSave(s) {
-  if (s?.ver === VERSION) return validate(s) ? s : null;
+  if (s?.ver === VERSION) return validate(s) ? restoreLog(s) : null;
   if (
     ![4, 5].includes(s?.ver) ||
     !['setup', 'fight', 'ended'].includes(s.phase) ||
@@ -449,7 +551,7 @@ function loadSave(s) {
       generate(next, () => stepRandom(rng, 'v'), next.field, true)
     );
   }
-  return next;
+  return restoreLog(next);
 }
 
 class Game extends Battle {
@@ -474,6 +576,7 @@ class Game extends Battle {
     for (const m of this.s.mobs) Object.assign(m, pathAt(this.s.path, m.d));
   }
   rebuild(after = formation(this.s.slots, this.s.path, this.s)) {
+    const previous = new Map(this.towers?.map((t) => [t.key, t]));
     Object.assign(this, after);
     const s = this.s,
       prev = s.clocks;
@@ -486,6 +589,13 @@ class Game extends Battle {
         rapid: 0,
         strikes: 0,
       };
+      // 升降星可能同时改变合璧和觉醒，按最终间隔保留进度。
+      // 星级未变时保留剩余秒数，避免武曌临时加封等效果重复缩减冷却。
+      const old = t.hero && previous.get(t.key);
+      if (old && old.clock === t.clock && (old.frontStar !== t.frontStar || old.backStar !== t.backStar)) {
+        if (t.cd !== old.cd) t.clock.wait *= t.cd / old.cd;
+        if (t.skillCd !== old.skillCd) t.clock.skill *= t.skillCd / old.skillCd;
+      }
     }
     // 暂时移走白或起再复位，仍是同一对实体牌。保留杀意，不能借重排复制给另一将。
     for (const [key, old] of Object.entries(prev))
@@ -534,24 +644,36 @@ class Game extends Battle {
     return cast;
   }
   get guardStart() {
-    return this.terms.hold ? Math.ceil((this.s.path.length - 1) * 0.75) : Infinity;
+    return this.terms.hold || this.terms.rollingLogs ? Math.ceil((this.s.path.length - 1) * 0.75) : Infinity;
   }
   get buildsLeft() {
-    return this.terms.build ? 2 - (this.s.run.built || 0) : 0;
+    const cap = this.terms.buildTerrain ? 3 : this.terms.build ? 2 : 0;
+    return cap - (this.s.run?.built || 0);
+  }
+  get paidDraws() {
+    return this.s.draws - (this.s.court.freeTaken || 0);
   }
   get rebateDue() {
-    return this.terms.rebate && (this.s.draws + 1) % 3 === 0;
+    return (this.terms.rebate || this.terms.refundDraw) && (this.paidDraws + 1) % 3 === 0 && this.cost > 0;
   }
   get ruler() {
     return rulers[this.s.court.ruler];
   }
-  get cost() {
-    const n = this.s.draws,
+  // 赠抽不抬价，也不触发返桃、累计大阅或改变城防驰援的计价。
+  get price() {
+    const n = this.paidDraws,
       price = levelCost(n);
     if (this.s.court.ruler !== 'wei') return price;
-    const supply = weiSupply;
-    if (n < supply.batches) return supply.price;
-    return Math.min(price, supply.price + supply.step * (n - supply.batches + 1));
+    const { batches, price: base, step } = this.s.run?.policy === undefined ? oldSupply : weiSupply;
+    const rises = Math.max(0, n - batches + 1);
+    const discount = this.terms.warProfit ? (Math.min(rises, 6) * step) / 2 : 0;
+    return Math.min(price, base + step * rises - discount);
+  }
+  get cost() {
+    return this.s.court.review || this.s.court.free ? 0 : this.price;
+  }
+  get stage() {
+    return barracksStage(this.s.defeated, this.terms);
   }
   bossDelay(def) {
     return def.cd * this.terms.bossRate;
@@ -572,7 +694,13 @@ class Game extends Battle {
     return this.towers.some((t) => !t.def.support && !t.disabled && t.coverage.length);
   }
   onLand(i) {
-    return Number.isInteger(i) && i >= 0 && i < FIELD && !this.road.has(i) && this.s.ground[i] !== 'rock';
+    return (
+      Number.isInteger(i) &&
+      i >= 0 &&
+      i < FIELD &&
+      !this.road.has(i) &&
+      (this.s.ground[i] !== 'rock' || this.terms.mineRock)
+    );
   }
   available(i) {
     return Number.isInteger(i) && i >= 0 && i < SIZE && (i >= FIELD || this.s.open[i]);
@@ -585,15 +713,16 @@ class Game extends Battle {
   }
   drawType(tools = 0) {
     const s = this.s;
-    const tier = barracksTier(s.defeated);
+    const stage = this.stage;
     if (this.locked > tools && (s.dry >= 11 || this.random() < 0.115)) {
       s.dry = 0;
       return TOOL;
     }
     s.dry++;
     const picks = s.run?.picks;
-    if (this.random() < shadowChance(tier, picks)) return SHADOW;
-    if (this.random() >= 0.215) return drawSoldier(picks, () => this.random(), tier);
+    if (this.random() < shadowChance(s.defeated, picks, stage)) return SHADOW;
+    if (this.random() >= (this.terms.heroDraw ? 0.26 : 0.215))
+      return drawSoldier(picks, () => this.random(), s.defeated, stage);
     // 先抽中一张字牌才有机会偏向已出战的组合。不会补出第一个武将。
     const phase = ramp(s.wave, 2, 11);
     if (phase > 0 && this.random() < 0.32 * phase) {
@@ -638,40 +767,58 @@ class Game extends Battle {
     const s = this.s;
     if (!this.active) return '本局已结束';
     if (s.food < this.cost) return '桃子不足，击破敌军可获得补给';
-    const price = this.cost;
+    const price = this.cost,
+      c = s.court,
+      review = !!c.review,
+      due = this.rebateDue;
     let tools = Number(s.slots[STASH]?.k === TOOL);
     const cards = [];
     const scripted = s.seed === firstBattle.seed && s.draws === 0 && firstBattle.tutorialDraw;
+    const random = () => this.random();
+    const pool = review ? s.slots.slice(0, FIELD).filter((u) => u && u.k !== SHADOW && u.k !== TOOL) : [];
+    const same = pool.length ? pick(pool, random) : null;
     for (let i = 0; i < PACK; i++) {
-      const k = scripted ? firstBattle.tutorialDraw[i] : this.drawType(tools);
+      let k = scripted ? scripted[i] : this.drawType(tools);
+      if (review) {
+        if (!i && same) k = same.k;
+        else if (k === TOOL || k === SHADOW) k = pick(frontline, random);
+      }
       if (k === TOOL) tools++;
-      cards.push(token(k, ++s.id, 1));
+      cards.push(token(k, ++s.id));
     }
-    // 先完成整批牌型抽取，再抽星级，避免升星系统改变同一批的字牌随机序列。
     if (!scripted)
-      for (const u of cards)
-        if (u.k !== TOOL && u.k !== SHADOW) u.lv = drawLevel(s.defeated, () => this.random());
-    const due = this.rebateDue,
-      refund = due ? Math.floor(price / 2) : 0;
+      for (const u of cards) {
+        if (u.k === TOOL || u.k === SHADOW) continue;
+        u.lv = Math.max(review ? 2 : 1, drawLevel(s.defeated, random, this.stage));
+        if (this.terms.heroDraw && glyphs.includes(u.k)) u.freshInk = true;
+      }
+    const refund = due ? Math.floor(price / 2) : 0;
     const chosen = (u) => s.run?.picks.includes(u.k);
     const hits = cards.filter(chosen);
     const trained = [];
-    if (due && this.terms.drill) {
-      // 先抽满五张，再按钦点优先与原有次序升星，不改概率和随机序列。
-      for (const u of [...hits, ...cards.filter((u) => !chosen(u))]) {
-        if (u.k === TOOL || u.k === SHADOW || u.lv >= MAX_STAR) continue;
+    if (due && (this.terms.drill || this.terms.refundDraw)) {
+      const eligible = cards.filter((u) => u.k !== TOOL && u.k !== SHADOW && u.lv < MAX_STAR);
+      const list = this.terms.drill
+        ? eligible.sort((a, b) => Number(chosen(b)) - Number(chosen(a)))
+        : shuffle(eligible, random);
+      const count = this.terms.drill || random() < 0.25 ? 2 : 1;
+      for (const u of list.slice(0, count)) {
         u.lv++;
         trained.push(u);
-        if (trained.length === 2) break;
       }
     }
     s.slots.splice(FIELD, PACK, ...cards);
     s.food += refund - price;
     s.draws++;
+    if (!price) {
+      c.freeTaken = (c.freeTaken || 0) + 1;
+      if (review) delete c.review;
+      else delete c.free;
+    } else if (this.terms.interestCrown && this.paidDraws % 6 === 0) c.review = true;
     for (const u of hits) u.writ = u.k;
     if (hits.length) s.run.hits = (s.run.hits || 0) + hits.length;
     noteCards(s.run, cards);
-    this.emit('draw', { price, cards, refund, hits, trained });
+    this.emit('draw', { price, cards, refund, hits, trained, review });
     if (due) this.emit('perk', { key: 'rebate', refund, trained });
     return '';
   }
@@ -686,7 +833,7 @@ class Game extends Battle {
     if (to?.stele && from.k !== SHADOW && !mergeable(from, to))
       return { error: '古碑不可换位，仅收同字同星牌' };
     if (this.road.has(b)) return { error: '行军道路不能布阵' };
-    if (s.ground[b] === 'rock') return { error: '山石无法开挖' };
+    if (s.ground[b] === 'rock' && !(from.k === TOOL && this.terms.mineRock)) return { error: '山石无法开挖' };
     if (from.k === TOOL && b < FIELD) {
       if (s.open[b]) return { error: '这个阵位已经开放' };
       // 预览和实际落铲用同一个判定。划过普通地时不消耗筑台次数。
@@ -726,7 +873,7 @@ class Game extends Battle {
     const lost = this.towers.filter((t) => missing(t, after.towers));
     return { type, a, b, slots, after, formed, lost };
   }
-  put(a, b) {
+  put(a, b, terrain = 'high') {
     const r = this.probe(a, b);
     if (r.error) return r;
     const s = this.s,
@@ -737,16 +884,23 @@ class Game extends Battle {
       awake: this.towers.filter((t) => t.awake).map((t) => t.key),
     };
     if (r.type === 'dig') {
+      if (r.built && this.terms.buildTerrain && !['high', 'inkwell', 'focus'].includes(terrain))
+        return { error: '请选择高台、聚灵或墨池' };
       s.slots[a] = null;
       s.open[b] = true;
       s.dug++;
-      if (r.built) {
+      if (s.ground[b] === 'rock' && this.terms.mineRock) {
+        r.quarry = 10;
+        s.food += r.quarry;
         s.ground[b] = 'high';
+      }
+      if (r.built) {
+        s.ground[b] = this.terms.buildTerrain ? terrain : 'high';
         s.run.built = (s.run.built || 0) + 1;
         this.emit('perk', { key: 'build', cell: b });
       }
       if (s.ground[b] === 'chest') {
-        r.treasure = Math.floor(this.cost / 2);
+        r.treasure = Math.floor(this.price / 2);
         s.food += r.treasure;
         s.tactic = Math.max(0, s.tactic - 8);
         s.ground[b] = '';
@@ -759,6 +913,15 @@ class Game extends Battle {
       s.slots = r.slots;
       if (r.type === 'merge') {
         s.merges++;
+        if (this.terms.freeDraw4 && s.slots[b].lv >= 4) {
+          s.food += 2;
+          r.bonusFood = 2;
+          if (!s.court.free && s.wave >= (s.court.grantWave || -3) + 4) {
+            s.court.grantWave = s.wave;
+            s.court.free = true;
+            r.grant = true;
+          }
+        }
         // 如果把出战中的白或起拖去合星，杀意随这枚字迁到存活的牌上。
         // 两对相同的组合合成一对时取较高层数，不能通过反复拆装复制层数。
         const keep = s.slots[b];
@@ -776,6 +939,22 @@ class Game extends Battle {
             }
         }
       }
+    }
+    if (this.terms.heroDraw && !r.error && r.type !== 'dig') {
+      for (const i of [a, b]) {
+        const u = s.slots[i];
+        if (i >= FIELD || !u?.freshInk) continue;
+        delete u.freshInk;
+        if (u.lv < MAX_STAR && this.random() < 0.4) {
+          u.lv++;
+          r.favored = i;
+          r.after = formation(s.slots, s.path, s);
+        }
+      }
+    }
+    if (s.court.gifts && !s.slots[STASH]) {
+      s.slots[STASH] = token(SHADOW, ++s.id);
+      s.court.gifts--;
     }
     this.rebuild(r.after);
     this.emit(r.type, r);
@@ -916,11 +1095,22 @@ class Game extends Battle {
   checkClear() {
     const { s, wave } = this;
     if (s.phase !== 'fight' || !s.life || this.remaining) return;
-    s.food += wave.reward;
+    const reward = wave.reward + (this.terms.wallLife && s.life === this.terms.life ? 3 : 0);
+    s.food += reward;
+    const interest = this.terms.interest ? Math.min(6, Math.floor(s.food * 0.15)) : 0;
+    s.food += interest;
+    if (this.terms.terrainPower && s.wave % 3 === 0) s.court.works = (s.court.works || 0) + 1;
     s.hexes.fill(null);
+    delete s.court.charge;
     if (s.court.line !== null) {
       s.court.line = null;
       this.emit('guardEnd', { count: s.court.routed });
+    }
+    if (this.terms.orphan && s.court.used && s.wave + 1 >= s.court.guardWave + 6) {
+      s.court.used = false;
+      s.court.routed = 0;
+      delete s.court.guardWave;
+      this.emit('perk', { key: 'recast' });
     }
     const duration = s.waveTime;
     prepareWave(s, s.wave + 1);
@@ -929,7 +1119,7 @@ class Game extends Battle {
     this.wave = wavePlan(s);
     this.cursor = 0;
     this.rebuild();
-    this.emit('waveClear', { wave, duration, reward: wave.reward, next: this.wave });
+    this.emit('waveClear', { wave, duration, reward: reward + interest, interest, next: this.wave });
   }
   spawn(boss = false, forced = null, atDist = 0, elite = false) {
     const s = this.s,
@@ -947,6 +1137,8 @@ class Game extends Battle {
       (s.path.length / 39) ** 0.41 *
       (trait?.speed ?? 1);
     const d = Math.max(0, Math.min(s.path.length - 1.5, atDist));
+    // 精英与敌将拥有独立的威势条。它只负责控制抗性与破防窗口，不替代生命或蓄力护盾。
+    const maxPoise = boss ? Math.round(hp * 0.18) : trait ? Math.max(24, Math.round(hp * 0.2)) : 0;
     // 极端长局只增加后段控制抗性，前 46 波逐帧保持旧规则，避免医兵和击退在高波形成无尽控制循环。
     const m = {
       k,
@@ -983,6 +1175,9 @@ class Game extends Battle {
       bounty: 0,
       alert: 0,
       skillShield: 0,
+      poise: maxPoise,
+      maxPoise,
+      breakLeft: 0,
       snare: 0,
       ropeSlow: 0,
       pulse: k === '医' ? 4 : k === '疾' ? 2.2 : 5,
@@ -1013,6 +1208,8 @@ class Game extends Battle {
     const s = this.s,
       def = bosses[boss.boss],
       skill = def.skill;
+    // 董卓被连环击退时，铁壁也有耗尽的时刻，避免低输出阵容困在同一波。
+    if (def.armorCasts && boss.armorCasts >= def.armorCasts) return;
     if (boss.prep <= 0) {
       boss.bossCd = Math.max(0, boss.bossCd - dt);
       if (!boss.bossCd) this.windUp(boss, def);
@@ -1033,6 +1230,7 @@ class Game extends Battle {
       p.to = pathAt(s.path, boss.d);
       Object.assign(boss, p.to);
     } else if (skill === 'dongzhuo') {
+      boss.armorCasts = (boss.armorCasts || 0) + 1;
       boss.shield = Math.min(boss.max * 0.5, boss.shield + Math.ceil(boss.max * 0.21));
     } else if (skill === 'caocao') {
       for (const [i, k] of ['疾', '疾', '盾'].entries()) this.spawn(false, k, boss.d + 0.6 - i * 0.66);
@@ -1082,6 +1280,7 @@ class Game extends Battle {
         }
       }
       if (!alive(m)) continue;
+      if (m.statue) continue;
       if (m.k === '将' && !m.stun && (!m.dread || m.prep)) this.triggerBossSkill(m, dt);
       if (m.k === '医' || m.k === '疾') {
         m.pulse = Math.max(0, m.pulse - dt);
@@ -1115,15 +1314,18 @@ class Game extends Battle {
     this.wards();
     for (const m of s.mobs) {
       if (!alive(m)) continue;
+      const wasBroken = m.breakLeft > 0;
       for (const rope of this.ropes)
         if (rope.crossing.some((n) => Math.abs(m.d - n) < 0.48)) {
           if (!m.snare) this.emit('snare', { m });
           m.snare = this.duration(m, 2.4);
           m.ropeSlow = Math.max(m.ropeSlow, rope.slow);
+          tripwire(this, rope, m);
         }
       if (!m.snare) m.ropeSlow = 0;
-      if (!m.stun && !m.prep) m.d += dt * marchSpeed(s, m);
+      if (!m.stun && !m.prep && !m.statue) m.d += dt * marchSpeed(s, m);
       for (const k of mobTimers) if (m[k]) m[k] = m[k] <= dt + 1e-9 ? 0 : m[k] - dt;
+      if (wasBroken && !m.breakLeft && m.maxPoise) m.poise = Math.round(m.maxPoise * 0.35);
       if (m.bountyOwner && !m.bounty) delete m.bountyOwner;
       if (!m.stun && m.returnLane !== undefined) {
         m.d = m.returnLane;
@@ -1131,6 +1333,7 @@ class Game extends Battle {
       }
       if (!m.wound && m.wounds) m.wounds = 0;
       Object.assign(m, pathAt(s.path, m.d));
+      if (m.raider) intercept(this, m);
     }
     s.mobs.sort((a, b) => b.d - a.d);
   }
@@ -1148,6 +1351,7 @@ class Game extends Battle {
     s.waveTime += dt;
     s.tactic = Math.max(0, s.tactic - dt);
     this.release();
+    policyTick(this, dt);
     for (let i = 0; i < FIELD; i++) {
       const h = s.hexes[i];
       if (h && (h.left -= dt) <= 1e-8) {
@@ -1191,3 +1395,5 @@ export * from './war.js';
 export * from './progress.js';
 export * from './expedition.js';
 export * from './battle.js';
+export * from './policies.js';
+export { construct, canConstruct, chooseDeputy } from './royal.js';

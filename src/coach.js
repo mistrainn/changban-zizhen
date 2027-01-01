@@ -178,7 +178,7 @@ function hallLesson(tab, p, practice) {
   const price = priceFor(p, 'rulers', 'han');
   const upgrade =
     p.rulers.han > 1
-      ? '阿斗已升至 ' + p.rulers.han + ' 级。'
+      ? '阿斗已升至 ' + p.rulers.han + ' 阶。'
       : p.merit < price
         ? '还差 ' + (price - p.merit) + ' 军功可升阿斗。'
         : practice
@@ -188,7 +188,7 @@ function hallLesson(tab, p, practice) {
     book: lit.length
       ? `刚才拼出的名将已入谱。当前会心 ${rate}%，下局继续收集。`
       : '实战拼出名将，战后就会入谱。刚才的李白和白起会留在这里。',
-    rulers: upgrade + '2、4 级加补给，3、5 级解锁专长。',
+    rulers: upgrade + '每升一阶解锁两策，任选其一，换策免费。',
     fields: '花军功解锁战场就能自选战法，升阶缩短冷却。路线依旧随机。',
     picks: cards.length
       ? '已钦点「' + cards.join('、') + '」，权重 ×' + weight + '，抽中会亮印。'

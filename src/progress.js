@@ -1,4 +1,5 @@
 /* 山河字谱、军功与备战。永久进度只在结算和军府操作时写入，战斗读一份开局快照。 */
+import { pathFor, validPath } from './policies.js';
 import { rulers } from './court.js';
 import { battlefields, bonds, legacyBonds } from './camps.js';
 import { names, legacyNames, bosses, glyphs, legacyGlyphs } from './units.js';
@@ -34,12 +35,12 @@ const trials = {
     name: '急鼓',
     unlock: 900,
     icon: 'clock',
-    desc: '敌将技能冷却缩短 15%，预警时长不变。',
+    desc: '敌将技能冷却减 15%，预警不变。',
     bonus: 15,
   },
   rock: { name: '险道', unlock: 450, icon: 'rock', desc: '多一块无法开挖的山石。', bonus: 10 },
   frail: { name: '孤城', unlock: 1350, icon: 'guard', desc: '国君体力上限减少 1 点。', bonus: 20 },
-  exile: { name: '背水', unlock: 1800, icon: 'sword', desc: '禁用虎符，最后一道防线只能靠自己。', bonus: 25 },
+  exile: { name: '背水', unlock: 1800, icon: 'sword', desc: '禁用虎符，失守时无援军。', bonus: 25 },
 };
 // 位序固定，与按累计军功排列的解锁次序分离，历史组合记录可跨版本读取。
 const trialKeys = ['haste', 'rock', 'frail', 'exile'],
@@ -71,7 +72,7 @@ function newProfile() {
     rulers: Object.fromEntries(lords.map((id) => [id, Number(id === 'han')])),
     fields: Object.fromEntries(fields.map((id) => [id, 0])),
     slots: 1,
-    plan: { pure: false, ruler: 'han', field: '', picks: [], trials: [] },
+    plan: { pure: false, ruler: 'han', field: '', picks: [], trials: [], policies: {} },
     records: { ...emptyRecords(), waves: emptyRecords() },
   };
 }
@@ -137,6 +138,7 @@ function purchase(p, kind, id) {
   if (p.merit < price) return '还差 ' + (price - p.merit) + ' 军功';
   if (kind === 'slots') p.slots++;
   else p[kind][id]++;
+  if (kind === 'rulers' && p.plan.policies?.[id] !== undefined) p.plan.policies[id] = pathFor(p, id);
   p.merit -= price;
   return '';
 }
@@ -147,6 +149,16 @@ function equip(p, type, id) {
     return '';
   }
   if (plan.pure) return '请先切回养成无尽';
+  if (type === 'policy') {
+    const [ruler, tier, side, ...extra] = String(id).split(':');
+    if (!lords.includes(ruler) || !/^[2-5]$/.test(tier) || !['left', 'right'].includes(side) || extra.length)
+      return '策论不存在';
+    if (+tier > p.rulers[ruler]) return '请先升至' + tier + '阶';
+    const path = Array.from(pathFor(p, ruler));
+    path[+tier - 2] = side === 'left' ? 'L' : 'R';
+    (plan.policies ??= {})[ruler] = path.join('');
+    return '';
+  }
   if (type === 'ruler' && lords.includes(id) && p.rulers[id]) plan.ruler = id;
   else if (type === 'field' && (id === '' || (fields.includes(id) && p.fields[id]))) plan.field = id;
   else if (type === 'picks' && writs.includes(id)) {
@@ -225,6 +237,12 @@ function validProfile(p) {
     a.trials.some((id) => p.earned < trials[id].unlock)
   )
     return false;
+  if (
+    a.policies !== undefined &&
+    (!obj(a.policies) ||
+      !entries(a.policies).every(([id, path]) => lords.includes(id) && validPath(path, p.rulers[id])))
+  )
+    return false;
   const first = (n) => range(n, 1, p.history.length);
   for (const [section, allowed] of entries(archiveVolumes)) {
     const list = p.book[section];
@@ -258,7 +276,7 @@ function noteFormation(game) {
         log.heroes[t.k] = 0;
         found = true;
       }
-      if (t.awake && !log.awake[t.k]) {
+      if (t.awake && !t.temporary && !log.awake[t.k]) {
         log.awake[t.k] = 1;
         found = true;
       }

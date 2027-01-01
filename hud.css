@@ -295,6 +295,42 @@ nav button svg{width:53%;height:53%}
 .folio-info dl{display:grid;grid-template-columns:repeat(4,1fr);margin:.65em 0 0;gap:.25em;font-size:.87em}
 .folio-info dt{color:#85653b;white-space:nowrap}
 .folio-info dd{margin:0;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.star-growth{display:flex;align-items:center;gap:.55em;margin:.34em 0 .55em;padding:.36em .56em;font-size:.86em;
+  color:#fff1ca;background:linear-gradient(103deg,#182f2b,#244c43 54%,#1c3834);border:1px solid #ab8349;
+  border-radius:3px;box-shadow:inset 0 0 0 2px #142825,inset 0 0 0 3px #ddbb754f}
+.star-growth b,.star-growth>div{display:flex;gap:.32em;align-items:center}
+.star-growth i{font-style:normal;color:#91a59a;padding:0 .16em;line-height:1.5}
+.star-growth .lit{color:#ffe5a4;text-shadow:0 1px 1px #582a12;background:#8c3625;border:1px solid #d6ae69;border-radius:2px}
+.star-growth>div{flex:1;flex-wrap:wrap;justify-content:space-evenly;gap:.06em .42em;font-weight:650;font-variant-numeric:tabular-nums}
+.star-growth span{white-space:nowrap}
+.miniature.double+.folio-info dl{grid-template-columns:1fr 1fr}
+.shared-name{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:.12em .85em;font:600 .96em/1.45 var(--body);color:#764521}
+.shared-name span+span:before{content:'◆';margin-right:1em;font:.72em var(--body);color:#a43b27;vertical-align:middle}
+.merge-preview{padding:.38em .58em .48em;text-align:center;color:#75431c;font-size:.87em;font-weight:600;
+  border-block:1px solid #ad833f80;background:linear-gradient(90deg,transparent,#dec58c63,transparent);font-variant-numeric:tabular-nums}
+.merge-preview>div{display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:.1em .5em;color:var(--ink);line-height:1.72}
+.merge-preview b{color:#973b22}
+.merge-preview span{white-space:nowrap}
+.merge-preview span:empty{display:none}
+@media(max-width:355px){.merge-preview{padding-inline:0;font-size:.8em}.merge-preview>div{column-gap:.25em}}
+.name-growth{display:grid;grid-template-columns:1fr 1fr;margin:.32em 0 .6em;border:1px solid #aa8146;border-radius:4px;
+  color:#f4e6c4;background:linear-gradient(105deg,#173c34,#22483e 52%,#193836);box-shadow:inset 0 0 0 2px #142825,inset 0 0 0 3px #e5c07c55;
+  font-size:.86em;line-height:1.5;font-variant-numeric:tabular-nums}
+.name-axis{min-width:0;text-align:center;padding:.66em .22em .42em}
+.name-axis+.name-axis{border-left:1px solid #ddbe8066}
+.name-axis>div:first-child{display:flex;gap:.58em;align-items:center;justify-content:center;color:#ffe3a2;font-weight:650;margin-bottom:.26em}
+.name-axis b{display:inline-flex;align-items:center;gap:.19em;padding:.08em .24em .12em;font:normal 1.42em/1 var(--brush);
+  background:linear-gradient(150deg,#b74b30,#76241b);box-shadow:inset 0 0 0 1px #e6b879;border-radius:3px;color:#fff1ca}
+.name-axis+.name-axis b{background:linear-gradient(150deg,#32766b,#11372d)}
+.name-axis i{font:650 .66em/1 var(--body);color:#ffe394}
+.name-axis strong{color:#fff3ce;font-size:1.12em}
+.name-values{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:0 .65em}
+.name-values span{white-space:nowrap}
+.star-perk{display:inline-block;color:#ffdc8c;font-weight:600;font-size:.93em}
+.harmony-note{grid-column:1/-1;text-align:center;padding:.3em .3em .42em;border-top:1px solid #ceab6763;color:#ded9ba;background:#0e211c44}
+.harmony-note.matched{color:#ffdf93;background:linear-gradient(90deg,transparent,#87662a77,transparent)}
+.harmony-note b{margin-right:.65em;font:normal 1.3em/1.1 var(--brush);color:#ffebad;vertical-align:middle}
+@media(max-width:355px){.name-growth{font-size:.81em}.name-axis>div:first-child{gap:.28em}.name-values{column-gap:.38em}}
 .miniature{display:flex;flex:none;justify-content:center;width:1.82em;font-size:clamp(43px,13vw,63px)}
 .miniature.double{border-radius:.08em;overflow:hidden;background:#213931;border:.044em solid #25433c;
   box-shadow:0 0 0 1px #b78736,0 .07em #403322,.045em .1em .08em #34221366}
@@ -364,7 +400,7 @@ nav button svg{width:53%;height:53%}
   nav button,#office{height:calc(8.6*var(--v))}
   nav button:not(#office){width:calc(8.6*var(--v))}
   #office{width:calc(18*var(--u))}
-  #report{grid-template-rows:1fr;height:calc(8.7*var(--v));gap:0;padding:0 7px}
+  #report{grid-template-rows:1fr;height:calc(7.8*var(--v));gap:0;padding:0 7px}
   #report .metrics{display:none}
   #alarm{height:100%;font-size:.84em;padding-inline:.55em}
   #frame{width:var(--rail);padding:3px;margin:0;border-radius:3px}
@@ -391,3 +427,8 @@ nav button svg{width:53%;height:53%}
   #speed button{min-width:calc(10*var(--u));height:calc(9.2*var(--u));padding:0 .42em;border-radius:1.35em;font-size:.9em;background:linear-gradient(145deg,#17382f,#0b241f);box-shadow:inset 0 0 0 1px #8a744a,0 1px 2px #031511}
   #speed button.on{background:radial-gradient(circle at 36% 25%,#fff1c8,#d3aa5f 70%,#8d5c28);box-shadow:inset 0 0 0 1px #f8e2a7,0 1px 3px #031511;color:#3b2818}
 }
+#lineup:has(#works:not([hidden])){grid-template-columns:minmax(0,1fr) auto auto}
+#works{grid-row:1;grid-column:2;border:1px solid #ebce80;border-radius:4px;padding:0 .5em;background:#664527;color:#ffe6a3;white-space:nowrap;font-weight:600}
+#works:not([hidden])+#undo{grid-column:3}
+#app:has(#sites:not([hidden])) #lineup #works{background:#8d3926}
+@media(max-width:365px){#works{font-size:.92em;padding:0 .25em}}

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="60" height="60" viewBox="0 0 60 60">
+  <g fill="none" stroke="#d7ae62" stroke-width="1.4">
+    <g id="corner">
+      <path d="M30 2H13v11H2v17M2 10V2h8v8H5V5h2"/>
+      <path d="M19 2v5h-3m-9 9v3H2" opacity=".86"/>
+    </g>
+    <use xlink:href="#corner" transform="rotate(90 30 30)"/>
+    <use xlink:href="#corner" transform="rotate(180 30 30)"/>
+    <use xlink:href="#corner" transform="rotate(270 30 30)"/>
+  </g>
+</svg>

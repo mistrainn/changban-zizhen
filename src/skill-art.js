@@ -22,7 +22,7 @@ export function castArt(scene, p, src) {
       // 只在出招时确定翻面，避免过折角时同一张浪纹来回翻转。
       const path = scene.game.s.path;
       const left = pathAt(path, p.sweep.end).x < pathAt(path, p.sweep.start).x;
-      play(src, art === 'torch' ? 0.6 : 0.74, { sweep: p.sweep, twin: p.wave === 2, left });
+      play(src, art === 'torch' ? 0.6 : 0.74, { sweep: p.sweep, twin: p.wave === 2, left, lag: p.lag || 0 });
       for (const hit of p.blasts?.slice(0, 4) || []) {
         scene.add('ring', xy(hit), 0.43, { color: gold, span: 73 });
         scene.bursts(xy(hit), 7, '#f5a12b');
