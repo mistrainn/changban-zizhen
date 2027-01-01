@@ -387,6 +387,7 @@ function entryDetails(p, k, n, s) {
       <small>${h.games} 局出战　${h.kills} 次击破　${next ? value + ' / ' + next + ' 熟练' : '满阶'}</small></div>
       <p><strong>${known.role}</strong></p>
       <p><strong>${known.skillName}</strong>　${known.desc}</p>
+      <p>想让普攻更快更强，优先升「${n[0]}」。想更快使出「${known.skillName}」，优先升「${n[1]}」。双字齐星，冷却再缩短。</p>
       <p>每局出战得 20 熟练，每次击破再加 1 点。同名武将合并计算。</p>
       <p class="seal-guide"><b>${seal(lv) ? '已佩' + seal(lv) + '印' : '印绶牌面'}</b>　三阶亮淡金印，五阶换朱砂印。只改变成将后的字环和牌角。</p>`;
     if (rules.inProgress(s) && !p.history.includes(s.seed) && rules.has(s.run.log.heroes, n))

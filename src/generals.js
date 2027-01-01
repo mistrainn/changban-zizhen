@@ -2,7 +2,7 @@ import { bondPower } from './policies.js';
 /* 武将只描述出招。伤害归属、持续效果和各自的计时器由战斗层统一处理。 */
 import { point, dist2, pathAt, near } from './field.js';
 import { feat, tally } from './war.js';
-import { attackRange, thaw } from './camps.js';
+import { attackRange, supportDuration, thaw } from './camps.js';
 import { attackSlows, isControlled } from './units.js';
 import { nearestPartner, partner } from './bonds.js';
 import {
@@ -549,7 +549,7 @@ const moves = {
       const targets = around(g, p.center, guan.range + 0.45);
       if (targets.length) {
         signal(g, t, guan, p.center, 'crescent');
-        harvest(g, guan, targets, (m, n) => g.damageMob(m, guan.damage, guan, false, n * bondPower(g)));
+        harvest(g, guan, targets, (m, n) => g.damageMob(m, skillDamage(guan), guan, false, n * bondPower(g)));
       }
     }
   },
@@ -575,18 +575,21 @@ const moves = {
   },
   张良({ g, t, p }) {
     const allies = p.targets;
-    const support = t.supportPower || 1;
+    const seconds = supportDuration(t);
     feat(g.s, t, allies.length);
     const ma = partner(g, t, '马良');
     if (ma) {
       for (const a of allies)
-        a.clock.inkDragon = Math.max(3 * support * (g.terms.bondAmp ? 1.5 : 1), a.clock.inkDragon || 0);
+        a.clock.inkDragon = Math.max(
+          3 * (t.supportPower || 1) * (g.terms.bondAmp ? 1.5 : 1),
+          a.clock.inkDragon || 0
+        );
       feat(g.s, ma, allies.length);
       signal(g, t, ma, t, 'dragons', { targets: allies });
     }
     orderMines(g, t);
     for (const a of allies) {
-      a.clock.rapid = Math.max(a.clock.rapid, 4 * support);
+      a.clock.rapid = Math.max(a.clock.rapid, seconds);
       if (a.hero && a.k !== t.k && a.clock.skill > 0)
         a.clock.skill = Math.max(0, a.clock.skill - a.clock.skill * 0.2);
     }
@@ -722,7 +725,7 @@ const moves = {
   },
   杜甫({ g, t, p }) {
     const s = g.s;
-    const support = t.supportPower || 1;
+    const seconds = supportDuration(t);
     let quenched = thaw(s);
     for (const [i, h] of s.hexes.entries())
       if (h?.skill === 'blaze') {
@@ -734,7 +737,7 @@ const moves = {
     if (quenched) g.pendingRefresh = true;
     p.targets = [];
     for (const ally of g.towers) {
-      if (t.awake && !ally.def.support) ally.clock.rapid = Math.max(ally.clock.rapid, 3 * support);
+      if (t.awake && !ally.def.support) ally.clock.rapid = Math.max(ally.clock.rapid, seconds);
       if (!ally.hero || ally.k === t.k) continue;
       if (ally.clock.skill > 0)
         ally.clock.skill = Math.max(0, ally.clock.skill - Math.max(1.2, ally.clock.skill * 0.3));
@@ -789,10 +792,10 @@ const moves = {
   },
   陆羽({ g, t, p }) {
     const s = g.s;
-    const support = t.supportPower || 1;
+    const seconds = supportDuration(t);
     const cleared = new Set();
     for (const ally of p.targets) {
-      if (!ally.def.support) ally.clock.tea = 4 * support;
+      if (!ally.def.support) ally.clock.tea = seconds;
       if (!s.hexes[ally.left] && !s.hexes[ally.right]) continue;
       // 按将减冷却，按格计战功。共用字的武将各享一次，双格受扰也只算一次。
       if (t.awake && ally.hero && ally.key !== t.key) ally.clock.skill *= 0.6;
@@ -836,12 +839,12 @@ const moves = {
       }
   },
   马良({ g, t, list, p }) {
-    const support = t.supportPower || 1;
+    const seconds = supportDuration(t);
     p.targets = p.targets
       .sort((a, b) => b.damage - a.damage || a.left - b.left || a.right - b.right)
       .slice(0, t.awake ? 2 : 1);
     for (const target of p.targets) {
-      target.clock.inkDragon = Math.max(target.clock.inkDragon || 0, 4 * support);
+      target.clock.inkDragon = Math.max(target.clock.inkDragon || 0, seconds);
     }
     feat(g.s, t, p.targets.length);
     if (t.awake && list.length) {

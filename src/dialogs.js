@@ -34,42 +34,78 @@ const troopForms = {
   骑: ['双骑并进', '三骑并进'],
 };
 function growthEffects(t) {
-  const level = t.growthLevel;
+  const level = t.frontStar;
   if (t.k === '索') return ['绊马减速 ' + percent(rules.ropeSlow(level))];
   if (t.k === '谋') {
     const aura = rules.advisorAura(level);
     return ['光环攻击 +' + percent(aura.damage - 1), '攻速 +' + percent(aura.rate - 1)];
   }
-  const support = rules.supportEffects[t.k];
-  if (support) return [support + '时长 +' + percent(t.supportPower - 1)];
-  const effects = [];
+  const effects = [troopForms[t.k][t.growthTier === 1 ? 0 : 1]];
   if (t.starRate) effects.push('攻速 +' + percent(t.starRate));
-  if (t.k === '张飞' || t.k === '陆游') effects.push('眩晕 +' + percent(t.controlPower - 1));
-  if (t.hero) effects.push('绝技 +' + percent(t.base.skillPower / t.base.damage - 1));
-  else {
-    effects.unshift(troopForms[t.k][t.growthTier === 1 ? 0 : 1]);
-    if (t.k === '枪') effects.push('基础破盾 ' + Math.round(2 * t.base.damage));
-  }
+  if (t.k === '枪') effects.push('基础破盾 ' + Math.round(2 * t.base.damage));
   return effects;
 }
-function growthStrip(t, units) {
-  if (!t.growthTier) {
-    const first = rules.growthStars[0];
-    if (t.hero && units.some((u) => u.lv >= first))
-      return `<small>两字都到 ★${first}，即可激活首档升星加成。</small>`;
-    return '';
-  }
+function growthStrip(t) {
+  if (!t.growthTier) return '';
   const stars = rules.growthStars
-    .map((lv) => `<i class="${t.growthLevel >= lv ? 'lit' : ''}">★${lv}</i>`)
+    .map((lv) => `<i class="${t.frontStar >= lv ? 'lit' : ''}">★${lv}</i>`)
     .join('');
   const values = growthEffects(t)
     .map((v) => '<span>' + v + '</span>')
     .join('');
   return `<div class="star-growth"><b aria-label="已达${rules.growthStars[t.growthTier - 1]}星成长">${stars}</b><div>${values}</div></div>`;
 }
-function unitHead(t, units) {
+function nameGrowth(t) {
+  const { frontStar, backStar, harmony } = t;
+  const support = rules.supportEffects[t.k];
+  const fury = 1 + rules.furyBonus(t);
+  let skill = `威力 <strong>${Math.round(t.skillPower * fury)}</strong>`;
+  if (support) {
+    const effect = t.k === '杜甫' ? '迅攻' : support;
+    skill =
+      t.k === '杜甫' && !t.awake
+        ? '春雨'
+        : `${effect} <strong>${+rules.supportDuration(t).toFixed(2)}</strong>秒`;
+  }
+  const frontBonus = t.starRate ? '攻速 +' + percent(t.starRate) : '';
+  const backBonus = support
+    ? support + '时长 +' + percent(t.supportPower - 1)
+    : t.k === '张飞' || t.k === '陆游'
+      ? '眩晕 +' + percent(t.controlPower - 1)
+      : '威力 +' + percent(t.skillGrowth);
+  const goal = Math.max(frontStar, backStar);
+  const behind = t.k[frontStar < backStar ? 0 : 1];
+  const match = harmony
+    ? `<b>珠联璧合</b>绝技冷却 −${percent(harmony)}`
+    : `「${behind}」升至 ★${goal} 可合璧，冷却 −${percent(rules.harmonyBonus(goal))}`;
+  const badge = (level, effect) => {
+    const star = rules.growthStars[rules.starTier(level) - 1];
+    return star && effect ? '<span class="star-perk">★' + star + ' ' + effect + '</span>' : '';
+  };
+  return `<section class="name-growth">
+    <div class="name-axis">
+      <div><b>${t.k[0]}<i>★${frontStar}</i></b>前字 · 兵锋</div>
+      <div class="name-values"><span>普攻 <strong>${Math.round(t.damage * fury)}</strong></span><span>${+(rules.attackRate(t) / t.cd).toFixed(2)} 击/秒</span></div>
+      ${badge(frontStar, frontBonus)}
+    </div>
+    <div class="name-axis">
+      <div><b>${t.k[1]}<i>★${backStar}</i></b>后字 · 绝技</div>
+      <div class="name-values"><span>${skill}</span><span>冷却 ${+t.skillCd.toFixed(2)}秒</span></div>
+      ${t.k === '杜甫' && !t.awake ? '' : badge(backStar, backBonus)}
+    </div>
+    <div class="harmony-note${harmony ? ' matched' : ''}">${match}</div>
+  </section>`;
+}
+function unitHead(t, units, coverage) {
   const d = t.def,
     range = +rules.attackRange(t).toFixed(2) + '格';
+  if (t.hero)
+    return (
+      folio(miniature(units, t), t.k, d.role, [
+        ['射程', range],
+        ['覆盖', coverage + '格'],
+      ]) + nameGrowth(t)
+    );
   const values = d.support
     ? [
         ['作用范围', range],
@@ -79,14 +115,9 @@ function unitHead(t, units) {
         ['攻击', Math.round(t.damage * (1 + rules.furyBonus(t)))],
         ['攻速', (rules.attackRate(t) / t.cd).toFixed(2) + '/秒'],
         ['射程', range],
-        t.hero
-          ? ['技能冷却', +t.skillCd.toFixed(2) + '秒']
-          : ['攻击间隔', (t.cd / rules.attackRate(t)).toFixed(2) + '秒'],
+        ['攻击间隔', (t.cd / rules.attackRate(t)).toFixed(2) + '秒'],
       ];
-  return (
-    folio(miniature(units, t.hero ? t : null), d.title || t.k, d.role || d.tag, values) +
-    growthStrip(t, units)
-  );
+  return folio(miniature(units), d.title, d.tag, values) + growthStrip(t);
 }
 function spec(game, profile, t, selectedCell) {
   const d = t.def;
@@ -178,19 +209,13 @@ function spec(game, profile, t, selectedCell) {
     notes.push(`已架索 ${ropes.length} 条 · 当前减速 ${Math.round(maxSlow * 100)}%`);
   }
   const skill = t.hero
-    ? `<small>${d.skillName} · 每 ${+t.skillCd.toFixed(2)} 秒　${t.clock.skill ? '还需 ' + t.clock.skill.toFixed(1) + ' 秒' : '已就绪'}</small>
+    ? `<small>${d.skillName} · ${t.clock.skill ? '还需 ' + t.clock.skill.toFixed(1) + ' 秒' : '已就绪'}</small>
     <div class="meter"><i style="width:${100 * Math.max(0, 1 - t.clock.skill / t.skillCd)}%"></i></div>`
     : '';
   const units = (t.hero ? [t.left, t.right] : [t.left]).map((i) => game.s.slots[i]);
-  const summary = t.def.support
-    ? ''
-    : (t.hero
-        ? (t.vertical ? '纵列' : '横排') + ' · 攻击间隔 ' + (t.cd / rules.attackRate(t)).toFixed(2) + ' 秒 · '
-        : '') +
-      '覆盖 ' +
-      rules.attackCoverage(t, game.s.path).length +
-      ' 格';
-  return `<div class="spec unit-spec">${unitHead(t, units)}
+  const coverage = rules.attackCoverage(t, game.s.path).length;
+  const summary = t.def.support || t.hero ? '' : '覆盖 ' + coverage + ' 格';
+  return `<div class="spec unit-spec">${unitHead(t, units, coverage)}
     ${chips ? '<div class="source-tags">' + chips + '</div>' : ''}${boostList(t)}
     ${summary ? '<small>' + summary + '</small>' : ''}<p>${d.desc}</p>${skill}
     ${notes.map((n) => '<p class="bonus">' + n + '</p>').join('')}</div>`;
@@ -300,6 +325,39 @@ function bossInfo(game, m, d, note = '', title = '') {
     { bossIndex: id }
   );
 }
+// 沿用快捷合星选定的保留格，只对比已在场的将，不提前揭示新姓名。
+function mergePreview(game, i) {
+  const choice = game.mergeActions(i)[0];
+  if (!choice || !game.heroCount(choice.to)) return '';
+  const { from, to } = choice;
+  const { after, slots, lost } = game.probe(from, to);
+  const rows = [];
+  for (const next of after.byCell[to]) {
+    const old = game.byCell[to].find((t) => t.key === next.key);
+    if (!old) continue;
+    const front = next.left === to;
+    const support = !front && rules.supportEffects[next.k];
+    const mark = !!old.harmony === !!next.harmony ? '' : next.harmony ? '合璧' : '失璧';
+    // 合星可能同时触发觉醒。白起保留已有杀意层数，按升星后的觉醒状态计威力。
+    const stat = (t) => {
+      const multiplier = 1 + rules.furyBonus({ ...t, clock: old.clock });
+      return Math.round((front || support ? t.damage : t.skillPower) * multiplier);
+    };
+    const duration = (t) => (t.k === '杜甫' && !t.awake ? '—' : +rules.supportDuration(t).toFixed(2) + '秒');
+    const showDuration = support && duration(old) !== duration(next);
+    const value = showDuration ? duration : stat;
+    const label = showDuration ? support : front || support ? '普攻' : '绝技';
+    const before = value(old),
+      now = value(next);
+    const change = before === now ? '' : `${label} ${before}→${now}`;
+    const cd = (t) => +t.skillCd.toFixed(2);
+    const interval = cd(old) === cd(next) ? '' : `冷却 ${cd(old)}→${cd(next)}秒`;
+    rows.push(`<div><b>${next.k} ${mark}</b><span>${change}</span><span>${interval}</span></div>`);
+  }
+  if (!rows.length) return '';
+  const leave = lost.length ? ' · ' + lost.map((t) => t.k).join('、') + '离阵' : '';
+  return `<section class="merge-preview">合星预览 · ${placeName(to)}「${slots[to].k}」★${slots[to].lv}${leave}${rows.join('')}</section>`;
+}
 function cellInfo(game, profile, i) {
   const s = game.s,
     u = s.slots[i],
@@ -365,16 +423,22 @@ function cellInfo(game, profile, i) {
     html = '<p class="copy">选中铲子，再点未开放的土地。挖残营还能顺带打开绿框里的相邻阵位，最多两格。</p>';
   } else {
     title = `${u.k} · ${u.lv} 星`;
-    if (ts.length) html = ts.map((t) => spec(game, profile, t, i)).join('');
-    else if (soldiers[u.k]) {
+    if (!soldiers[u.k]) html = mergePreview(game, i);
+    if (ts.length) {
+      if (!html && ts.length > 1) {
+        const parts = ts.map((t) => t.k + (t.left === i ? ' · 兵锋' : ' · 绝技'));
+        html = '<div class="shared-name">' + parts.map((part) => `<span>${part}</span>`).join('') + '</div>';
+      }
+      html += ts.map((t) => spec(game, profile, t, i)).join('');
+    } else if (soldiers[u.k]) {
       // 用空阵推算当前星级，不把已上阵的增益算入兵营牌。
       const preview = rules.formation(Object.assign(Array(rules.FIELD).fill(null), { 0: u }), game.s.path)
         .towers[0];
       html =
         '<div class="spec unit-spec">' + unitHead(preview, [u]) + '<p>' + preview.def.desc + '</p></div>';
     } else
-      html =
-        '<p class="copy">未激活的字牌不会攻击。与另一字左右或上下紧邻，按从左到右、从上到下的顺序拼出姓名。一个字可以同时连出多个名字。</p>';
+      html +=
+        '<p class="copy">未激活的字牌不会攻击。与另一字左右或上下紧邻，按从左到右、从上到下的顺序拼出姓名。前字主普攻和攻速，后字主绝技威力和冷却。双字齐星，绝技冷却再缩短。</p>';
   }
   const hex = s.hexes[i];
   if (hex) {
@@ -449,7 +513,10 @@ function rosterInfo(game) {
   const list = rows
     .map(({ team, linked }) => {
       const units = team
-        .map((t) => `<span class="${t.awake ? 'awakened' : ''}">${t.k}${t.awake ? ' · 觉' : ''}</span>`)
+        .map(
+          (t) =>
+            `<span class="${t.awake ? 'awakened' : ''}">${t.k}${t.awake ? ' · 觉' : ''}${t.harmony ? ' · 璧' : ''}</span>`
+        )
         .join('');
       const hubs = [...new Set(team.flatMap((t) => t.hubs))];
       const why = hubs.map((i) => {
@@ -477,7 +544,7 @@ function rosterInfo(game) {
   <div class="roster report-details" data-report="overview" id="formation-info" tabindex="0" role="region" aria-label="出战阵容">
     <p class="subtitle">${s.open.filter((v, i) => v && !s.slots[i]).length} 空位　${game.buffs.length} 羁绊　${awake} 将觉醒</p>
     ${info}${bonds}
-    <p class="small">${icon('knot')} 红结标出羁绊，金线亮起时双将接招。牌底金焰表示攻速强化。字环上的「诗」代表诗韵，「醉」代表醉剑。长按牌面查看层数。</p>
+    <p class="small">${icon('knot')} 金纹与「璧」表示双字齐星，绝技冷却缩短。红结标出羁绊，金线亮起时双将接招。牌底金焰表示攻速强化。字环上的「诗」代表诗韵，「醉」代表醉剑。长按牌面查看层数。</p>
     <p class="copy"><b>共享字觉醒</b>两位不同武将共用一张 ${game.terms.hubStar} 星或更高的字牌，即可一起觉醒。墨池少需 1 星，差 1 星时星标微亮。断开后重新判定。双 7 星的武将也能独立觉醒。</p>
   </div>${warPanel(game)}`,
     { roster: true }
@@ -520,6 +587,8 @@ function guideContent(game) {
     <p class="copy"><b>摆牌</b>点选一张牌再点目标，也能拖放。首波整备不限时，点「开战」迎敌。破波后休整 4 秒，敌将波后 6 秒，点顶部军情可速开。选牌和拖牌时可以从容调整阵形。异牌换位，同字同星合并升星，最高 7 星。「合」表示场上或兵营有匹配牌，选中后虚线圈出可合位置。</p>
     <p class="copy"><b>快捷操作</b>选中有同字同星目标的牌时，兵营上方出现「合星」按钮。金框标出升级方向，场上主力优先吸收兵营牌。上阵、留牌和开地可点选或拖放。选中铲子后，绿框标出挖残营时一并开启的地块。也能长按牌、敌人或地块查看详情。</p>
     <p class="copy"><b>成将</b>兵牌单独出战。将字须在战场横向从左到右或纵向从上到下紧邻成名，才能出战。同一字可以参与多个姓名。字阵完成后会直接按规则出战，不提前揭示姓名。「将」字环显示技能充能。</p>
+    <p class="copy"><b>双字升星</b>前字主普攻和攻速，后字主绝技威力和冷却。共用字按姓名顺序分别生效。排成「李白起」，升「白」就能同时强化李白的绝技和白起的普攻。</p>
+    <p class="copy"><b>珠联璧合</b>双字同星时，两字之间亮起合纹，绝技冷却额外缩短 ${percent(rules.harmonyBonus(1))}～${percent(rules.harmonyBonus(rules.MAX_STAR))}。单字升星会暂时拆开合纹，另一字追平就能恢复。合璧与觉醒可以同时生效。</p>
     <p class="copy"><b>整批征兵</b>每次用桃子换五张，剩下的牌会被替换。价格逐批上涨，刘恒前 ${game.s.run?.policy === undefined ? 10 : rules.weiSupply.batches} 批不涨价。钦点牌在对应牌池权重 ×${rules.weight}，命中显示「钦」印。击破主将后未入场的护卫撤退。破波时领取整笔军粮，击破和守城仍有额外补给。铲子随机出现，挖残营能额外开相邻两格。</p>
     <p class="copy"><b>留牌与影</b>最右的「留」格不会刷新。「影」能在原位复制同星的兵牌或将字。</p>
     <p class="copy"><b>连营与羁绊</b>共享字相连的武将每多一位，整支连营伤害再乘 1.28。断开后按剩余连通情况重算。双将同场便能结缘，只有关羽和项羽须同营。点牌看红结，长按看接招条件。金线亮起、朱印落下，就是两位名将出手配合了。</p>

@@ -117,7 +117,7 @@ function shatterIce(g, lu, targets) {
   }
   if (!centers.length) return;
   // 一道冰河里相交的爆区只命中一次。
-  for (const m of chips) g.damageMob(m, lu.damage, lu, true, 1.85 * bondPower(g));
+  for (const m of chips) g.damageMob(m, lu.skillPower, lu, true, 1.85 * bondPower(g));
   signal(g, lu, du, centers[0], 'shards', { targets: centers });
 }
 
@@ -197,7 +197,7 @@ function intercept(g, m) {
   m.dread += 1.8;
   for (const v of struck) {
     g.stun(v, 0.65);
-    g.damageMob(v, fei.damage, fei, false, 1.65 * bondPower(g));
+    g.damageMob(v, fei.skillPower, fei, false, 1.65 * bondPower(g));
   }
   signal(g, liao, fei, start, 'pull', { end: pos(m) });
 }
@@ -210,7 +210,7 @@ function deployMine(g, han, d, small = false) {
     lane,
     ...pathAt(s.path, lane),
     r: small ? 1.1 : 1.55,
-    dps: han.damage * (small ? 2 : 5),
+    dps: han.skillPower * (small ? 2 : 5),
     owner: '韩信',
     ownerKey: han.key,
     awake: !!han.awake,
@@ -235,7 +235,7 @@ function pursue(g, z, targets) {
   if (!low.length) return;
   let at;
   for (const m of low) {
-    if (g.damageMob(m, li.damage, li, 0.5, 3.4 * bondPower(g))) at ??= m.d;
+    if (g.damageMob(m, li.skillPower, li, 0.5, 3.4 * bondPower(g))) at ??= m.d;
   }
   if (at != null) deployMine(g, han, at, true);
   feat(g.s, li, 1, true);

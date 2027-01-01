@@ -322,6 +322,7 @@ function components(towers, byCell, slots, state, terms) {
 }
 export const ropeSlow = (level) => Math.min(0.8, 0.55 + 0.05 * (level - 1));
 export const supportEffects = { 张良: '迅攻', 杜甫: '觉醒迅攻', 陆羽: '清茗', 马良: '墨龙' };
+export const supportDuration = (t) => (t.k === '杜甫' ? 3 : 4) * (t.supportPower || 1);
 export const advisorAura = (level) => ({
   damage: 1.2 + 0.06 * (level - 1),
   rate: 1.15 + 0.04 * (level - 1),

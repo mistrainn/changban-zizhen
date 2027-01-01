@@ -4,7 +4,7 @@ import * as plaque from './plaque.js';
 import { prepareSkills } from './art.js';
 import { FIELD, STASH, SHADOW, TOOL } from './field.js';
 import { soldiers } from './units.js';
-import { $, set, icon, face, landmark, placeName, roadLabel } from './ui.js';
+import { $, set, icon, face, landmark, placeName, roadLabel, harmonyShift } from './ui.js';
 import { statusLine } from './emblems.js';
 import { seal as rankSeal, stampText } from './hall.js';
 
@@ -22,12 +22,21 @@ function campHint(game) {
   if (game.terms.rebate) parts.push(game.rebateDue ? '下批返半价' : 3 - (draws % 3) + ' 批返桃');
   return parts.join('　') || '选择牌面';
 }
-function updateHint(game, selected) {
+function nameHint(towers, cell) {
+  const heroes = towers.filter((t) => t.hero);
+  const axes = heroes.map((t) => t.k + (t.left === cell ? '兵锋' : '绝技'));
+  if (heroes.length === 1 && heroes[0].harmony)
+    axes.push('合璧冷却 −' + Math.round(100 * heroes[0].harmony) + '%');
+  else if (heroes.length === 1 && heroes[0].bonds.length) axes.push(heroes[0].bonds[0].name);
+  return axes.join(' · ');
+}
+function updateHint(game, selected, shift) {
   $('tierBar').hidden = selected >= 0;
   $('hint').hidden = selected < 0;
   const u = game.s.slots[selected];
-  const info = statusLine(game.byCell[selected] || []);
-  const hub = game.byCell[selected]?.some((t) => t.hubs.includes(selected));
+  const towers = game.byCell[selected] || [];
+  const info = nameHint(towers, selected) || statusLine(towers);
+  const hub = towers.some((t) => t.hubs.includes(selected));
   const level = u && rules.effectiveLevel(u, game.s.hexes[selected]);
   const threshold = game.hubThreshold(selected);
   const camp = u?.k === TOOL ? game.s.ground.indexOf('camp') : -1;
@@ -46,9 +55,10 @@ function updateHint(game, selected) {
         : u?.k + ' · ' + u?.lv + ' 星';
   const hint = game.threatened(selected)
     ? '青角可换位 · 红圈留在原格'
-    : hub && level < threshold
-      ? [action, info.split(' · ')[0]].filter(Boolean).join(' · ')
-      : info || action;
+    : shift ||
+      (hub && level < threshold
+        ? [action, info.split(' · ')[0]].filter(Boolean).join(' · ')
+        : info || action);
   $('hint').classList.toggle('writ-live', !u && !!game.s.run.picks.length);
   set('hint', u ? hint : campHint(game));
 }
@@ -84,7 +94,8 @@ function showQuick(game, selected, choice) {
 
 export function createBoardView(slots, emblems) {
   let links = [],
-    warnedCells;
+    warnedCells,
+    shift;
   function render(game, profile, scene, quietFX, moveResult) {
     const s = game.s,
       plan = plaque.layout(game);
@@ -136,7 +147,7 @@ export function createBoardView(slots, emblems) {
       b.classList.toggle('hub-near', nearAwake);
       const name = ts
         .filter((t) => t.hero)
-        .map((t) => t.k)
+        .map((t) => t.k + (t.left === i ? '前字，主兵锋' : '后字，主绝技') + (t.harmony ? '，珠联璧合' : ''))
         .join('、');
       const ink = rankSeal(
         Math.max(0, ...ts.filter((t) => t.hero).map((t) => rules.rank(profile.book.heroes[t.k])))
@@ -217,22 +228,20 @@ export function createBoardView(slots, emblems) {
     $('links').replaceChildren();
     if (scene) scene.plaques = plan;
     const weld = new Map();
-    const awakeBefore = new Set(links.filter((l) => l.t.awake).map((l) => l.t.key));
+    const before = new Map(links.map(({ t }) => [t.key, t]));
     links = game.towers
       .filter((t) => t.hero)
       .map((t) => {
         const node = plaque.seal($('links'), t, plan);
+        const old = before.get(t.key);
+        if (moveResult && !quietFX && t.harmony && !old?.harmony) node.classList.add('united');
         node.classList.toggle('disrupted', !!(s.hexes[t.left] || s.hexes[t.right]));
         const ink = rankSeal(rules.rank(profile.book.heroes[t.k]));
         if (ink) {
           node.dataset.ink = ink;
           node.title = t.k + ' · ' + ink + '印';
         }
-        if (
-          moveResult &&
-          !quietFX &&
-          (moveResult.formed?.includes(t) || (t.awake && !awakeBefore.has(t.key)))
-        ) {
+        if (moveResult && !quietFX && (moveResult.formed?.includes(t) || (t.awake && !old?.awake))) {
           node.classList.add('stamping');
           for (const i of plan.cells.get(t.left)?.group.ids || []) {
             const sign = i === t.left ? -1 : i === t.right ? 1 : 0;
@@ -280,6 +289,13 @@ export function createBoardView(slots, emblems) {
     const extras = camp < 0 ? [] : game.checkMove(selected, camp).extra || [];
     const quick = !!u && !step && !dragging && game.active && actions.length > 0;
     const choice = quick ? actions[0] : null;
+    shift = '';
+    if (choice && game.heroCount(choice.to)) {
+      const target = game.probe(choice.from, choice.to);
+      shift =
+        harmonyShift(game, target) ||
+        (selected !== choice.to ? nameHint(target.after.byCell[choice.to], choice.to) : '');
+    }
     showQuick(game, selected, choice);
     for (const [i, b] of slots.entries()) {
       b.classList.toggle('picked', i === selected);
@@ -319,7 +335,7 @@ export function createBoardView(slots, emblems) {
       b.setAttribute('aria-pressed', String(i === selected));
     }
     emblems.focus(game, dragging ? -1 : selected);
-    updateHint(game, selected);
+    updateHint(game, selected, shift);
     const cancel = selected >= 0;
     if ($('undo').classList.contains('cancel') !== cancel) {
       $('undo').classList.toggle('cancel', cancel);
@@ -356,7 +372,7 @@ export function createBoardView(slots, emblems) {
 
   function refresh(game, scene, selected) {
     const rangeChanged = scene?.refreshRange(game.byCell[selected]);
-    if (emblems.refresh(selected) || rangeChanged) updateHint(game, selected);
+    if (emblems.refresh(selected) || rangeChanged) updateHint(game, selected, shift);
     for (const link of links) {
       const { node, t } = link,
         ready = t.clock.skill <= 0;

@@ -3,6 +3,25 @@ import { soldiers } from './units.js';
 import { roadTitle, terrain } from './camps.js';
 
 const $ = (id) => document.getElementById(id);
+// 合星可能同时让一将合璧、另一将失去合璧，预览只比较仍在阵的同一对字。
+export function harmonyShift(game, { b, after, slots }, compact = false) {
+  const changes = [];
+  for (const t of after.byCell[b] || []) {
+    if (!t.hero) continue;
+    const old = game.byCell[b].find((u) => u.key === t.key);
+    if (old && !!old.harmony !== !!t.harmony) changes.push(t);
+  }
+  if (!changes.length) return '';
+  const gained = changes.filter((t) => t.harmony).length;
+  const lost = changes.length - gained;
+  if (compact) return gained && lost ? '合璧转移' : (gained ? '合璧 ★' : '失璧 ★') + slots[b].lv;
+  if (changes.length === 1) {
+    const [t] = changes;
+    return t.harmony ? `${t.k}合璧 · 冷却 −${Math.round(t.harmony * 100)}%` : t.k + '将失去合璧加成';
+  }
+  if (changes.length > 2) return '合璧 ' + gained + ' · 失璧 ' + lost;
+  return changes.map((t) => t.k + (t.harmony ? '合璧' : '失璧')).join(' · ');
+}
 const ART_ICONS = Object.freeze({
   rock: 'assets/art/landmark-rock.webp',
   chest: 'assets/art/landmark-chest.webp',

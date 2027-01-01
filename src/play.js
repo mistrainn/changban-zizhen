@@ -437,10 +437,13 @@ function move(a, b, terrain) {
     blink(slots[a], 'flash');
   }
   if (r.type === 'merge') {
-    notice(
-      `${game.s.slots[b].k} · ${game.s.slots[b].lv} 星${r.grant ? ' · 返桃并赠抽' : r.bonusFood ? ' · 桃子 +' + r.bonusFood : ''}`,
-      1150
-    );
+    const card = game.s.slots[b];
+    const matched = game.byCell[b]?.filter((t) => t.harmony) || [];
+    const reward = r.grant ? '返桃并赠抽' : r.bonusFood ? '桃子 +' + r.bonusFood : '';
+    const match = matched.length
+      ? (matched.length === 1 ? matched[0].k : matched.length + ' 将') + '合璧'
+      : '';
+    notice([`${card.k} ★${card.lv}`, match, reward].filter(Boolean).join(' · '), 1150);
     if (!pref.quietFX) blink(slots[b], 'pressed');
   }
   if (r.formed.length) {
@@ -449,6 +452,7 @@ function move(a, b, terrain) {
     if (r.formed.some((t) => !t.coverage.length)) notice('已成将，射程未覆盖道路');
     else if (game.terms.couplet && r.formed.some((t) => t.camp > 1))
       notice('对句 · 攻速 +25% 射程 +0.4', 1400);
+    else if (r.formed.some((t) => t.harmony)) notice('珠联璧合 · 绝技冷却缩短', 1250);
   } else if (r.lost.length) notice(r.lost.map((t) => t.k).join('、') + ' 离阵', 900);
   else if (r.type !== 'merge') blink(slots[b], 'bounce');
 }

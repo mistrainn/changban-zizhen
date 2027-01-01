@@ -111,19 +111,27 @@ const growthTiers = [
   { skill: 0.1, rate: 0.07, control: 0.12, support: 0.1 },
   { skill: 0.16, rate: 0.11, control: 0.18, support: 0.16 },
 ];
-function starGrowth(k, hero, a, b) {
-  const role = growthRole(k, hero);
-  const level = Math.min(a, b);
+export function starTier(level) {
   let tier = 0;
   while (tier < growthStars.length && level >= growthStars[tier]) tier++;
-  const base = growthTiers[tier];
+  return tier;
+}
+// 沿姓名顺序分配两枚字的星力。共用字在每一对里独立取位，齐星时保留原威力。
+const namePower = (main, other) => (main === other ? power[main] : 0.7 * power[main] + 0.3 * power[other]);
+// 后字每升一星，原冷却乘 0.92。一至六星合璧最多减 8%，升后字离开齐星也不会变慢。
+const skillIntervalFactor = 0.92;
+export const harmonyBonus = (level) => (level === MAX_STAR ? 12 : 2 + level) / 100;
+function starGrowth(k, hero, front, back) {
+  const role = growthRole(k, hero);
+  const tier = starTier(back);
+  const backGrowth = growthTiers[tier];
   return {
     role,
     tier,
-    skill: role === 'heavy' ? base.skill * 1.75 : base.skill,
-    rate: role === 'rapid' ? base.rate : 0,
-    control: role === 'control' ? base.control : 0,
-    support: role === 'support' ? base.support : 0,
+    skill: role === 'heavy' ? backGrowth.skill * 1.75 : backGrowth.skill,
+    rate: role === 'rapid' ? growthTiers[starTier(front)].rate : 0,
+    control: role === 'control' ? backGrowth.control : 0,
+    support: role === 'support' ? backGrowth.support : 0,
   };
 }
 const token = (k, id, lv = 1) => ({ k, id, lv });
@@ -252,9 +260,9 @@ function formation(slots, path, state = {}) {
     if (!def) return;
     const p = point(i),
       q = point(j);
-    const avg = (a.lv + b.lv) / 2;
     const growth = starGrowth(k, hero, a.lv, b.lv);
-    const attack = (def.atk * (power[a.lv] + power[b.lv])) / 2;
+    const attack = def.atk * namePower(a.lv, b.lv);
+    const harmony = hero && a.lv === b.lv ? harmonyBonus(a.lv) : 0;
     const t = {
       left: i,
       right: j,
@@ -268,15 +276,18 @@ function formation(slots, path, state = {}) {
       range: def.range,
       damage: attack,
       attackPower: attack,
-      skillPower: attack * (1 + growth.skill),
+      skillPower: def.atk * namePower(b.lv, a.lv) * (1 + growth.skill),
+      skillGrowth: growth.skill,
       starRate: growth.rate,
       controlPower: 1 + growth.control,
       supportPower: 1 + growth.support,
       growthRole: growth.role,
       growthTier: growth.tier,
-      growthLevel: Math.min(a.lv, b.lv),
-      cd: def.cd / (1 + 0.053 * (avg - 1)),
-      skillCd: hero ? def.skillCd / (1 + 0.052 * (Math.min(a.lv, b.lv) - 1)) : 0,
+      frontStar: a.lv,
+      backStar: b.lv,
+      harmony,
+      cd: def.cd / (1 + 0.053 * (a.lv - 1)),
+      skillCd: hero ? def.skillCd * skillIntervalFactor ** (b.lv - 1) * (1 - harmony) : 0,
     };
     // 升星后的原始数值。地形、连营和支援的净增量据此显示。
     t.base = {
@@ -565,6 +576,7 @@ class Game extends Battle {
     for (const m of this.s.mobs) Object.assign(m, pathAt(this.s.path, m.d));
   }
   rebuild(after = formation(this.s.slots, this.s.path, this.s)) {
+    const previous = new Map(this.towers?.map((t) => [t.key, t]));
     Object.assign(this, after);
     const s = this.s,
       prev = s.clocks;
@@ -577,6 +589,13 @@ class Game extends Battle {
         rapid: 0,
         strikes: 0,
       };
+      // 升降星可能同时改变合璧和觉醒，按最终间隔保留进度。
+      // 星级未变时保留剩余秒数，避免武曌临时加封等效果重复缩减冷却。
+      const old = t.hero && previous.get(t.key);
+      if (old && old.clock === t.clock && (old.frontStar !== t.frontStar || old.backStar !== t.backStar)) {
+        if (t.cd !== old.cd) t.clock.wait *= t.cd / old.cd;
+        if (t.skillCd !== old.skillCd) t.clock.skill *= t.skillCd / old.skillCd;
+      }
     }
     // 暂时移走白或起再复位，仍是同一对实体牌。保留杀意，不能借重排复制给另一将。
     for (const [key, old] of Object.entries(prev))
