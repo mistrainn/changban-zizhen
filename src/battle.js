@@ -1,5 +1,6 @@
 import { bossTribute, afterSkill } from './royal.js';
 import { bondPower } from './policies.js';
+import { teaMistBonus } from './bonds.js';
 /* 命中、击破、持续伤害和战斗时钟。所有战果只在这里结算一次，不依赖画面帧率。 */
 import { point, dist2, pathAt, stepRandom } from './field.js';
 import { tally, feat } from './war.js';
@@ -204,7 +205,7 @@ class Battle {
           amount *= 1.35;
         }
       }
-      if (m.mark) amount *= 1.15;
+      if (m.mark || m.teaMist) amount *= 1 + (m.mark ? 0.15 : 0) + (m.teaMist ? teaMistBonus : 0);
     }
     let counter = false;
     if (isBoss && m.prep > 0 && bosses[m.boss]?.skill === 'howl' && m.skillShield > 0 && raw > 0) {

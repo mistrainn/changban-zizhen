@@ -73,7 +73,7 @@ function flight(f, r) {
     case 'arrow':
       return arc(f, f.q, r, Math.min(54, Math.hypot(f.q.x - f.x, f.q.y - f.y) * 0.2));
     case 'sunArrow':
-      return arc(f, f.q, Math.min(1, r * 1.6), 68);
+      return arc(f, f.q, Math.min(1, r * 1.6), 0);
     case 'hammer':
       return arc(f, f.q, Math.min(1, r * 1.65), 102);
     case 'stone': {
@@ -618,6 +618,9 @@ class Scene {
           q,
           special,
           color: pigment(t),
+          // 同一招的副锋共用原轨迹和命中事件，贯穿后续目标不再重复铺开。
+          strokes: !t.hero && t.growthTier && m === targets[0] ? Math.min(3, 1 + t.growthTier) : 1,
+          rider: a === 'charge',
         });
       }
     } else if (ev === 'skill') {
@@ -710,14 +713,16 @@ class Scene {
       } else if (skillStyle === 'ambush') {
         for (const z of p.zones) this.add('ring', xy(z), 0.55, { color: green, span: 44 });
       } else if (skillStyle === 'volley') {
-        const a = Math.atan2(p.target.y * P - src.y, p.target.x * P - src.x);
+        // 贯日箭按地面直线判定穿阵，不能用普通箭的抛物线或牌匾抬升后的起点。
+        const origin = xy(t);
+        const a = Math.atan2(p.target.y - t.y, p.target.x - t.x);
         const dx = Math.cos(a),
           dy = Math.sin(a);
         const len = Math.min(
-          (dx > 0 ? W - src.x : src.x) / Math.abs(dx),
-          (dy > 0 ? H - src.y : src.y) / Math.abs(dy)
+          (dx > 0 ? W - origin.x : origin.x) / Math.abs(dx),
+          (dy > 0 ? H - origin.y : origin.y) / Math.abs(dy)
         );
-        this.add('sunArrow', src, 0.48, { q: { x: src.x + dx * len, y: src.y + dy * len } });
+        this.add('sunArrow', origin, 0.48, { q: { x: origin.x + dx * len, y: origin.y + dy * len } });
         if (p.turn?.length > 1)
           this.add('dashTrail', src, 0.77, { pts: p.turn.map(xy), color: gold, delay: 0.25, arrow: true });
       } else if (skillStyle === 'rain') {
@@ -1001,6 +1006,18 @@ class Scene {
       len = Math.hypot(dx, dy);
     if (f.type === 'arrow') {
       const p = f.pose;
+      for (let i = 1; i < f.strokes; i++) {
+        const side = i === 1 ? 1 : -1;
+        const spread = side * Math.sin(Math.PI * q) * 25;
+        arrow(
+          c,
+          p.x - Math.sin(p.angle) * spread,
+          p.y - p.h + Math.cos(p.angle) * spread,
+          p.angle + 0.24 * side * Math.cos(Math.PI * q),
+          special ? 80 : 64,
+          '#93501c'
+        );
+      }
       arrow(c, p.x, p.y - p.h, p.angle, special ? 92 : 74, color);
       return;
     }
@@ -1010,6 +1027,19 @@ class Scene {
       const r = special ? 70 : 46;
       c.translate(len, 0);
       c.rotate(q * 2.2 - 1.1);
+      for (let i = 1; i < f.strokes; i++) {
+        const side = i === 1 ? 1 : -1;
+        ink.stamp(
+          c,
+          'slash',
+          -side * 14,
+          0,
+          2.15 * r,
+          i === 1 ? gold : color,
+          0.84,
+          -Math.PI / 2 + side * 1.16
+        );
+      }
       if (!ink.slash(c, r, color, q))
         ink.brush(
           c,
@@ -1029,6 +1059,20 @@ class Scene {
       if (end - start < 1) return;
       // 枪芒两端各有约 6% 飞白留边，枪尖始终顶到命中点。
       const width = (end - start) / 0.88;
+      for (let i = 1; i < f.strokes; i++) {
+        const side = i === 1 ? 1 : -1;
+        ink.stamp(
+          c,
+          f.rider ? 'beam' : 'pierce',
+          (start + end) / 2 - 8,
+          side * 18,
+          width * 0.91,
+          f.rider ? purple : blue,
+          0.8,
+          -side * 0.13,
+          f.rider ? 28 : 64
+        );
+      }
       if (!ink.stamp(c, 'pierce', (start + end) / 2, 0, width, color, 1, 0, special ? 131 : 96))
         ink.brush(
           c,
@@ -1230,14 +1274,9 @@ class Scene {
     } else if (f.type === 'ring')
       ink.ring(c, x, y, 6 + f.span * (1 - (1 - r) ** 2), 8 * (1 - r) + 1, f.color);
     else if (f.type === 'sunArrow') {
-      const head = f.pose,
-        trail = [];
-      for (let n = 0; n <= 4; n++) {
-        const p = arc(f, f.q, (n / 4) * Math.min(1, r * 1.6), 68);
-        trail.push({ x: p.x, y: p.y - p.h });
-      }
-      ink.beam(c, trail, 18 * (1 - r) + 4, gold);
-      arrow(c, head.x, head.y - head.h, head.angle, 158, '#8e4418');
+      const head = f.pose;
+      ink.beam(c, [f, head], 18 * (1 - r) + 4, gold);
+      arrow(c, head.x, head.y, head.angle, 158, '#8e4418');
     } else if (f.type === 'thunder') {
       const n = f.pts.length;
       for (let i = 0; i < n; i++) {

@@ -115,6 +115,9 @@ export function bondArt(scene, p) {
   if (scene.reduced) return;
   const ring = (spot, color, span = 85) => scene.add('ring', spot, 0.44, { color, span });
   switch (p.effect) {
+    case 'tea':
+      ring(to, '#286950', 68);
+      break;
     case 'crescent':
       scene.add('crescent', at, 0.48, { r: (p.to.range + 0.45) * cell, color: '#236b58' });
       break;

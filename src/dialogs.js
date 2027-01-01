@@ -1,6 +1,7 @@
 import { workActions } from './works.js';
 // 返回可直接展示的详情。只读取打开时的战局，不持有下一局可能过期的引用。
 import * as rules from './rules.js';
+import { teaMistBonus } from './bonds.js';
 import { FIELD, STASH, TOOL, SHADOW } from './field.js';
 import { basics, bosses, foes, soldiers } from './units.js';
 import { icon, face, placeName, button, roadLabel } from './ui.js';
@@ -25,6 +26,47 @@ function miniature(units, hero) {
     '</div>'
   );
 }
+const percent = (n) => +(n * 100).toFixed(2) + '%';
+const troopForms = {
+  刀: ['双刀交斩', '三刀连斩'],
+  枪: ['双锋破阵', '三锋破阵'],
+  弓: ['双箭齐发', '三箭齐发'],
+  骑: ['双骑并进', '三骑并进'],
+};
+function growthEffects(t) {
+  const level = t.growthLevel;
+  if (t.k === '索') return ['绊马减速 ' + percent(rules.ropeSlow(level))];
+  if (t.k === '谋') {
+    const aura = rules.advisorAura(level);
+    return ['光环攻击 +' + percent(aura.damage - 1), '攻速 +' + percent(aura.rate - 1)];
+  }
+  const support = rules.supportEffects[t.k];
+  if (support) return [support + '时长 +' + percent(t.supportPower - 1)];
+  const effects = [];
+  if (t.starRate) effects.push('攻速 +' + percent(t.starRate));
+  if (t.k === '张飞' || t.k === '陆游') effects.push('眩晕 +' + percent(t.controlPower - 1));
+  if (t.hero) effects.push('绝技 +' + percent(t.base.skillPower / t.base.damage - 1));
+  else {
+    effects.unshift(troopForms[t.k][t.growthTier === 1 ? 0 : 1]);
+    if (t.k === '枪') effects.push('基础破盾 ' + Math.round(2 * t.base.damage));
+  }
+  return effects;
+}
+function growthStrip(t, units) {
+  if (!t.growthTier) {
+    const first = rules.growthStars[0];
+    if (t.hero && units.some((u) => u.lv >= first))
+      return `<small>两字都到 ★${first}，即可激活首档升星加成。</small>`;
+    return '';
+  }
+  const stars = rules.growthStars
+    .map((lv) => `<i class="${t.growthLevel >= lv ? 'lit' : ''}">★${lv}</i>`)
+    .join('');
+  const values = growthEffects(t)
+    .map((v) => '<span>' + v + '</span>')
+    .join('');
+  return `<div class="star-growth"><b aria-label="已达${rules.growthStars[t.growthTier - 1]}星成长">${stars}</b><div>${values}</div></div>`;
+}
 function unitHead(t, units) {
   const d = t.def,
     range = +rules.attackRange(t).toFixed(2) + '格';
@@ -41,7 +83,10 @@ function unitHead(t, units) {
           ? ['技能冷却', +t.skillCd.toFixed(2) + '秒']
           : ['攻击间隔', (t.cd / rules.attackRate(t)).toFixed(2) + '秒'],
       ];
-  return folio(miniature(units, t.hero ? t : null), d.title || t.k, d.role || d.tag, values);
+  return (
+    folio(miniature(units, t.hero ? t : null), d.title || t.k, d.role || d.tag, values) +
+    growthStrip(t, units)
+  );
 }
 function spec(game, profile, t, selectedCell) {
   const d = t.def;
@@ -84,6 +129,7 @@ function spec(game, profile, t, selectedCell) {
   if (c.verse) notes.push('诗韵 · 下一招伤害 +25%');
   if (c.rapid) notes.push('全速出击 · 剩余 ' + c.rapid.toFixed(1) + ' 秒');
   if (c.tea) notes.push('清茗 · 剩余 ' + c.tea.toFixed(1) + ' 秒');
+  if (c.teaReady) notes.push('茶烟已蓄 · 下次极寒使目标受到的兵将伤害 +' + percent(teaMistBonus));
   if (c.inkDragon) notes.push('墨龙 · 剩余 ' + c.inkDragon.toFixed(1) + ' 秒');
   if (t.clock.order) notes.push('敕令在身 · 下一次出招免冷却');
   if (t.royal && !t.disabled) notes.push(game.ruler.name + ' · ' + t.royal + ' 生效中');
@@ -205,6 +251,7 @@ function statusNotes(s, m) {
     }
   }
   add(m.mark, '标记 · 兵将直接伤害 +15%');
+  add(m.teaMist, '茶烟 · 兵将直接伤害 +' + percent(teaMistBonus));
   return tags.length
     ? `<div class="spec">${tags.map((n) => '<p class="bonus">' + n + '</p>').join('')}</div>`
     : '';

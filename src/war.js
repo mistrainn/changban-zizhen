@@ -106,6 +106,7 @@ const mobNums = [
   'inspire',
   'returnLane',
   'freeze',
+  'teaMist',
   'bounty',
   'fracture',
   'statue',
@@ -175,7 +176,8 @@ function validCombat(s) {
         count(a.rainKills ?? 0) &&
         (a.rainKills ?? 0) < 3 &&
         (a.wine ?? 0) <= 5 &&
-        (a.verse === undefined || typeof a.verse === 'boolean')
+        (a.verse === undefined || typeof a.verse === 'boolean') &&
+        (a.teaReady === undefined || a.teaReady === true)
     )
   )
     return false;

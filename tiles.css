@@ -13,7 +13,7 @@
      因此 .slot.picked .piece、.word.awake .rank、.piece.word .letter、
      以及任何双类状态（.piece.frozen 等）一律优先于材质。
    - 等级：1 素木 · 2 竹简浅宣 · 3 乌金 · 4 青铜 · 5 紫檀描金 · 6 赤漆描金 · 7 玄玉
-     1~2 保留兵种字色 var(--paint)；3~7 深色牌一律月白字。
+     兵牌保留兵种字色；深色将字牌用月白字。
    ============================================================ */
 
 :root{
@@ -219,10 +219,16 @@
   animation:tkFlow 7.6s linear infinite;
 }
 
-/* ---------- 深色字牌：月白字不被 .piece.word .letter 盖掉 ---------- */
+/* 高星兵牌的字下嵌一层暖绢。兵种用原字色，金属外框和星标保留阶色。 */
+.piece.basic:where([data-lv="3"],[data-lv="4"],[data-lv="5"],[data-lv="6"],[data-lv="7"])::before{
+  inset:9% 9% 12%;opacity:1;border-color:#b39254;
+  background:linear-gradient(110deg,#fff7da08 34%,#fffceb88 49%,transparent 63%) 100% 0/300% 100% no-repeat,
+    linear-gradient(#fff5dccc,#edd7a699),url("assets/art/tex-paper.webp") center/3em;
+  box-shadow:inset 0 0 .08em #6b3f20b0,0 0 0 1px #45261394
+}
 .piece.basic:where([data-lv="3"],[data-lv="4"],[data-lv="5"],[data-lv="6"],[data-lv="7"]) .letter{
   color:var(--paint);
-  text-shadow:0 .04em .06em rgba(0,0,0,.72),0 0 .12em rgba(247,240,214,.2);
+  text-shadow:0 .035em 0 #fffadc;
 }
 .piece.word:where([data-lv="3"]) .letter,
 .piece.word:where([data-lv="4"]) .letter,

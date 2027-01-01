@@ -320,6 +320,12 @@ function components(towers, byCell, slots, state, terms) {
   }
   return { groups, longest };
 }
+export const ropeSlow = (level) => Math.min(0.8, 0.55 + 0.05 * (level - 1));
+export const supportEffects = { 张良: '迅攻', 杜甫: '觉醒迅攻', 陆羽: '清茗', 马良: '墨龙' };
+export const advisorAura = (level) => ({
+  damage: 1.2 + 0.06 * (level - 1),
+  rate: 1.15 + 0.04 * (level - 1),
+});
 function tethers(towers, byCell, path, ground, slots) {
   const edges = new Map(),
     road = new Set(path);
@@ -344,7 +350,7 @@ function tethers(towers, byCell, path, ground, slots) {
         const anchor = byCell[end].find((v) => !v.hero && !v.disabled);
         if (crossing.length && anchor) {
           const key = [Math.min(start, end), Math.max(start, end)].join('.');
-          const slow = Math.min(0.8, 0.55 + 0.05 * (slots[start].lv - 1));
+          const slow = ropeSlow(slots[start].lv);
           if (!edges.has(key) || edges.get(key).slow < slow) edges.set(key, { start, end, crossing, slow });
         }
         break;
@@ -444,8 +450,9 @@ function evaluate(towers, byCell, slots, path, state = {}, terms = {}) {
       const levels = advisors.filter((a) => dist2(a, t) <= a.range ** 2).map((a) => slots[a.left].lv);
       t.advice = Math.max(0, ...levels);
       if (t.advice) {
-        t.damage *= 1.2 + 0.06 * (t.advice - 1);
-        t.cd /= 1.15 + 0.04 * (t.advice - 1);
+        const aura = advisorAura(t.advice);
+        t.damage *= aura.damage;
+        t.cd /= aura.rate;
       }
     }
     t.coverage = roadCoverage(path, t, t.range);
@@ -478,7 +485,7 @@ function attackCoverage(t, path) {
 }
 function attackRate(t) {
   const c = t.clock;
-  if (!c) return 1;
+  if (!c) return 1 + (t.starRate || 0);
   const personal =
     t.k === '赵云'
       ? 1 + 0.05 * (c.dragon || 0)
@@ -499,8 +506,8 @@ function bonuses(t) {
   }
   if (!t.def.support) {
     gain('power', '攻击', (t.damage * (1 + furyBonus(t))) / b.damage);
-    gain('seal', '绝技', (t.skillPower || t.damage) / (b.skillPower || b.damage));
-    gain('swift', '攻速', (b.cd / t.cd) * attackRate(t));
+    if (t.hero && !supportEffects[t.k]) gain('seal', '绝技', t.skillPower / b.skillPower);
+    gain('swift', '攻速', ((b.cd / t.cd) * attackRate(t)) / (1 + (t.starRate || 0)));
     if (t.skillCd < b.skillCd)
       items.push({
         icon: 'clock',

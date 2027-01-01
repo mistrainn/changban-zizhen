@@ -655,7 +655,7 @@ function plate(c, m, q, top) {
           ? '冻'
           : m.fracture
             ? '裂'
-            : ch || (m.bounty ? '赏' : m.freeze ? '霜' : '');
+            : ch || (m.bounty ? '赏' : m.teaMist ? '茗' : m.freeze ? '霜' : '');
   if (status) seal(c, status, boss ? -wide / 2 : 0, top + (boss ? 19 : -13), 20, (hash(id) - 0.5) * 0.3);
 }
 

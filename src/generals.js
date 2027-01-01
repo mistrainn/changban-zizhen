@@ -46,10 +46,17 @@ function sweepBack(army, leader, length, p) {
   p.sweep = { start, end: Math.max(0, end) };
   return army.filter((m) => alive(m) && m.d <= start + 0.2 && m.d >= end).sort(ahead);
 }
-function freeze(g, t, m) {
+function freeze(g, t, m, tea = false) {
   const duration = g.duration(m, 2.5);
   m.freeze = Math.max(m.freeze || 0, duration);
+  if (tea) m.teaMist = Math.max(m.teaMist || 0, duration);
   feat(g.s, t);
+}
+// 清茗只蓄一次。一次贯穿或冰河的所有目标共享，不按目标数消耗。
+function useTea(t) {
+  if (!t.clock.teaReady) return false;
+  delete t.clock.teaReady;
+  return true;
 }
 function slowAttack(g, t, m) {
   const timer = attackSlows[t.k];
@@ -136,45 +143,47 @@ function* bounce(g, first, n, repeat = false, chain = null) {
     last = next;
   }
 }
-function pierced(g, t, first) {
+const arrowHalfWidth = 0.44;
+function arrowLine(t, first) {
   const dx = first.x - t.x,
     dy = first.y - t.y,
     len = Math.hypot(dx, dy) || 1;
   const ux = dx / len,
     uy = dy / len;
-  const along = (m) => (m.x - t.x) * ux + (m.y - t.y) * uy;
-  return g.s.mobs
-    .filter((m) => alive(m) && along(m) > 0 && Math.abs((m.x - t.x) * uy - (m.y - t.y) * ux) <= 0.44)
-    .sort((a, b) => along(a) - along(b));
+  return {
+    ux,
+    uy,
+    along: (m) => (m.x - t.x) * ux + (m.y - t.y) * uy,
+    cross: (m) => (m.x - t.x) * uy - (m.y - t.y) * ux,
+  };
 }
-function splitArrows(g, t, first) {
+function splitArrows(g, t, line) {
   const mu = partner(g, t, '李牧');
   if (!mu) return;
-  const dx = first.x - t.x,
-    dy = first.y - t.y,
-    length = Math.hypot(dx, dy);
-  if (!length) return;
-  const ux = dx / length,
-    uy = dy / length;
+  const { ux, uy } = line;
   let zone,
-    entry = Infinity;
+    entry = Infinity,
+    edge = 0;
   for (const z of g.s.zones) {
     if (z.style !== 'rain' || z.owner !== '李牧' || !z.ttl) continue;
     // 巨箭在射线最先穿过的阵缘分裂一次。重叠箭阵不能互相无限续阵。
-    const along = (z.x - t.x) * ux + (z.y - t.y) * uy;
-    const cross = (z.x - t.x) * uy - (z.y - t.y) * ux;
-    if (Math.abs(cross) > z.r) continue;
-    const half = Math.sqrt(z.r ** 2 - cross ** 2);
+    const along = line.along(z),
+      cross = line.cross(z);
+    // 用与命中敌军相同的箭身宽度。擦到阵缘算穿阵，身后的阵不算。
+    const gap = Math.max(0, Math.abs(cross) - arrowHalfWidth);
+    if (gap > z.r) continue;
+    const half = Math.sqrt(z.r ** 2 - gap ** 2);
     if (along + half < 0) continue;
     const d = Math.max(0, along - half);
     if (d < entry) {
       entry = d;
       zone = z;
+      edge = cross - Math.sign(cross) * gap;
     }
   }
   if (!zone) return;
   zone.ttl += 2;
-  const at = { x: t.x + entry * ux, y: t.y + entry * uy };
+  const at = { x: t.x + entry * ux + edge * uy, y: t.y + entry * uy - edge * ux };
   signal(g, t, mu, at, 'arrows', { center: { x: zone.x, y: zone.y }, r: zone.r });
   for (const m of around(g, zone, zone.r)) {
     feat(g.s, mu, 6 - (m.wounds || 0));
@@ -271,6 +280,7 @@ function heroStrike(g, t, list) {
       targets = [...bounce(g, first, 3)];
       break;
   }
+  const tea = t.k === '陆游' && targets.some(alive) && useTea(t);
   if (targets.length) g.emit('attack', { t, targets, special: factor > 1.6 });
   for (const m of targets) {
     if (!alive(m)) continue;
@@ -284,7 +294,7 @@ function heroStrike(g, t, list) {
     if (t.k === '吴广' || t.k === '马良' || t.k === '陆羽')
       m.mark = Math.max(m.mark, t.k === '吴广' || t.k === '马良' ? 2.5 : 2);
     if (t.k === '陆游') {
-      freeze(g, t, m);
+      freeze(g, t, m, tea);
       strikeFactor *= 1 + 0.45 * (m.d / Math.max(1, g.s.path.length - 1));
     }
     if (t.k === '马超' && isControlled(m)) {
@@ -636,9 +646,12 @@ const moves = {
   },
   李广({ g, t, list, p, hit }) {
     const first = front(list);
-    p.targets = pierced(g, t, first);
+    const line = arrowLine(t, first);
+    p.targets = g.s.mobs
+      .filter((m) => alive(m) && line.along(m) > 0 && Math.abs(line.cross(m)) <= arrowHalfWidth)
+      .sort((a, b) => line.along(a) - line.along(b));
     p.target = first;
-    splitArrows(g, t, first);
+    splitArrows(g, t, line);
     for (const m of p.targets) hit(m, 5 * distance(t, m), t.awake ? 0.5 : false);
     feat(g.s, t, p.targets.length);
     if (t.awake && p.targets.length) {
@@ -785,7 +798,14 @@ const moves = {
       if (t.awake && ally.hero && ally.key !== t.key) ally.clock.skill *= 0.6;
       for (const i of [ally.left, ally.right]) if (s.hexes[i]) cleared.add(i);
     }
-    if (!cleared.size) return;
+    if (!cleared.size) {
+      const lu = partner(g, t, '陆游');
+      if (lu && !lu.clock.teaReady) {
+        lu.clock.teaReady = true;
+        signal(g, t, lu, lu, 'tea');
+      }
+      return;
+    }
     for (const i of cleared) s.hexes[i] = null;
     feat(s, t, cleared.size);
     teaRetort(g, t, cleared.size);
@@ -806,10 +826,11 @@ const moves = {
     p.targets = sweepBack(g.s.mobs, front(list), 5, p);
     p.wave = t.awake ? 2 : 1;
     shatterIce(g, t, p.targets);
+    const tea = p.targets.some(alive) && useTea(t);
     for (let wave = 0; wave < p.wave; wave++)
       for (const m of p.targets) {
         if (!alive(m)) continue;
-        freeze(g, t, m);
+        freeze(g, t, m, tea);
         hit(m, 3.2 * (1 + 0.45 * (m.d / last)) * poetBonus);
         if (alive(m)) g.stun(m, 0.18, t);
       }

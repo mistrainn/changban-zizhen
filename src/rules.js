@@ -104,6 +104,7 @@ const growthRole = (k, hero) => {
   if (['张良', '杜牧', '杜甫', '陆羽', '马良'].includes(k)) return 'support';
   return 'rapid';
 };
+export const growthStars = [3, 5, 7];
 const growthTiers = [
   { skill: 0, rate: 0, control: 0, support: 0 },
   { skill: 0.05, rate: 0.035, control: 0.06, support: 0.05 },
@@ -113,7 +114,8 @@ const growthTiers = [
 function starGrowth(k, hero, a, b) {
   const role = growthRole(k, hero);
   const level = Math.min(a, b);
-  const tier = level >= 7 ? 3 : level >= 5 ? 2 : level >= 3 ? 1 : 0;
+  let tier = 0;
+  while (tier < growthStars.length && level >= growthStars[tier]) tier++;
   const base = growthTiers[tier];
   return {
     role,
@@ -146,6 +148,7 @@ const mobTimers = [
   'chaos',
   'inspire',
   'freeze',
+  'teaMist',
   'bounty',
   'fracture',
   'statue',
@@ -251,6 +254,7 @@ function formation(slots, path, state = {}) {
       q = point(j);
     const avg = (a.lv + b.lv) / 2;
     const growth = starGrowth(k, hero, a.lv, b.lv);
+    const attack = (def.atk * (power[a.lv] + power[b.lv])) / 2;
     const t = {
       left: i,
       right: j,
@@ -262,14 +266,15 @@ function formation(slots, path, state = {}) {
       y: (p.y + q.y) / 2,
       vertical: p.x === q.x && hero,
       range: def.range,
-      damage: (def.atk * (power[a.lv] + power[b.lv])) / 2,
-      attackPower: (def.atk * (power[a.lv] + power[b.lv])) / 2,
-      skillPower: ((def.atk * (power[a.lv] + power[b.lv])) / 2) * (1 + growth.skill),
+      damage: attack,
+      attackPower: attack,
+      skillPower: attack * (1 + growth.skill),
       starRate: growth.rate,
       controlPower: 1 + growth.control,
       supportPower: 1 + growth.support,
       growthRole: growth.role,
       growthTier: growth.tier,
+      growthLevel: Math.min(a.lv, b.lv),
       cd: def.cd / (1 + 0.053 * (avg - 1)),
       skillCd: hero ? def.skillCd / (1 + 0.052 * (Math.min(a.lv, b.lv) - 1)) : 0,
     };

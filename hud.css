@@ -295,6 +295,14 @@ nav button svg{width:53%;height:53%}
 .folio-info dl{display:grid;grid-template-columns:repeat(4,1fr);margin:.65em 0 0;gap:.25em;font-size:.87em}
 .folio-info dt{color:#85653b;white-space:nowrap}
 .folio-info dd{margin:0;font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.star-growth{display:flex;align-items:center;gap:.55em;margin:.34em 0 .55em;padding:.36em .56em;font-size:.86em;
+  color:#fff1ca;background:linear-gradient(103deg,#182f2b,#244c43 54%,#1c3834);border:1px solid #ab8349;
+  border-radius:3px;box-shadow:inset 0 0 0 2px #142825,inset 0 0 0 3px #ddbb754f}
+.star-growth b,.star-growth>div{display:flex;gap:.32em;align-items:center}
+.star-growth i{font-style:normal;color:#91a59a;padding:0 .16em;line-height:1.5}
+.star-growth .lit{color:#ffe5a4;text-shadow:0 1px 1px #582a12;background:#8c3625;border:1px solid #d6ae69;border-radius:2px}
+.star-growth>div{flex:1;flex-wrap:wrap;justify-content:space-evenly;gap:.06em .42em;font-weight:650;font-variant-numeric:tabular-nums}
+.star-growth span{white-space:nowrap}
 .miniature{display:flex;flex:none;justify-content:center;width:1.82em;font-size:clamp(43px,13vw,63px)}
 .miniature.double{border-radius:.08em;overflow:hidden;background:#213931;border:.044em solid #25433c;
   box-shadow:0 0 0 1px #b78736,0 .07em #403322,.045em .1em .08em #34221366}
