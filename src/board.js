@@ -55,10 +55,9 @@ function updateHint(game, selected, shift) {
         : u?.k + ' · ' + u?.lv + ' 星';
   const hint = game.threatened(selected)
     ? '青角可换位 · 红圈留在原格'
-    : shift ||
-      (hub && level < threshold
-        ? [action, info.split(' · ')[0]].filter(Boolean).join(' · ')
-        : info || action);
+    : hub && level < threshold
+      ? [action, shift || info.split(' · ')[0]].filter(Boolean).join(' · ')
+      : shift || info || action;
   $('hint').classList.toggle('writ-live', !u && !!game.s.run.picks.length);
   set('hint', u ? hint : campHint(game));
 }

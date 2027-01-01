@@ -109,7 +109,8 @@ class WaveHUD {
         '--cast',
         spent ? '0' : percent(1 - (warning ? boss.prep / def.wind : boss.bossCd / game.bossDelay(def)))
       );
-    const waiting = breath && !game.ready;
+    const waiting = breath && !game.ready,
+      terrain = prep && s.wave === 1 && s.landform && !inProgress(s);
     text(
       'leader',
       boss
@@ -119,7 +120,7 @@ class WaveHUD {
           : breath
             ? '下波将至'
             : prep
-              ? signal || s.field + ' · ' + game.terms.tactic.name
+              ? signal || (terrain ? game.terms.tactic.name : s.field + ' · ' + game.terms.tactic.name)
               : def && !forecast
                 ? '清剿残军'
                 : '迎敌'
@@ -137,7 +138,9 @@ class WaveHUD {
             : forecast
               ? def.name + ' · ' + def.tag
               : prep
-                ? game.terms.tactic.passive
+                ? terrain
+                  ? ''
+                  : game.terms.tactic.passive
                 : s.dispersedAt !== undefined
                   ? '援军已溃散'
                   : game.terms.tactic.passive
