@@ -63,13 +63,15 @@ function termsFor(s) {
     ids = r?.trials || [],
     lord = s.court?.ruler || 'han';
   const powers = talents(r);
+  const life = LIFE + (powers.wallLife ? 2 : 0) - Number(lord === 'wei') - Number(ids.includes('frail'));
   return {
     ...powers,
     stages: stagesFor(powers),
     hubStar: powers.coupletStar2 || powers.rhyme ? 2 : HUB_STAR,
     openingFood: startFood(1) + (powers.bloodSupply ? 33 : 0),
     lifeDependent: !!(powers.bloodFury || powers.lastStand || powers.revival),
-    life: LIFE + (powers.wallLife ? 2 : 0) - Number(lord === 'wei') - Number(ids.includes('frail')),
+    life,
+    openingLife: life - (powers.bloodSupply ? 1 : 0),
     guard: !ids.includes('exile'),
     bossRate: ids.includes('haste') ? 0.85 : 1,
     cut: lord === 'wuhou' ? 15 : 0,
@@ -123,7 +125,7 @@ function embark(s, p, legacy = false) {
   s.court.ruler = config.ruler;
   const terms = termsFor(s);
   s.food = terms.openingFood;
-  s.life = terms.life - (terms.bloodSupply ? 1 : 0);
+  s.life = terms.openingLife;
   if (terms.edictTwin) s.court.deputy = s.field === '官渡' ? '虎牢关' : '官渡';
   if (config.ruler === 'wu' || config.trials.includes('rock')) extraTerrain(s);
   const gift = config.ruler === 'wu' ? TOOL : config.ruler === 'shu' ? SHADOW : '';

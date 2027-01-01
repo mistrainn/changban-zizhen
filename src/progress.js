@@ -35,12 +35,12 @@ const trials = {
     name: '急鼓',
     unlock: 900,
     icon: 'clock',
-    desc: '敌将技能冷却缩短 15%，预警时长不变。',
+    desc: '敌将技能冷却减 15%，预警不变。',
     bonus: 15,
   },
   rock: { name: '险道', unlock: 450, icon: 'rock', desc: '多一块无法开挖的山石。', bonus: 10 },
   frail: { name: '孤城', unlock: 1350, icon: 'guard', desc: '国君体力上限减少 1 点。', bonus: 20 },
-  exile: { name: '背水', unlock: 1800, icon: 'sword', desc: '禁用虎符，最后一道防线只能靠自己。', bonus: 25 },
+  exile: { name: '背水', unlock: 1800, icon: 'sword', desc: '禁用虎符，失守时无援军。', bonus: 25 },
 };
 // 位序固定，与按累计军功排列的解锁次序分离，历史组合记录可跨版本读取。
 const trialKeys = ['haste', 'rock', 'frail', 'exile'],
