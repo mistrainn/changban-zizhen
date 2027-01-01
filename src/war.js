@@ -111,6 +111,9 @@ const mobNums = [
   'statue',
   'alert',
   'skillShield',
+  'poise',
+  'maxPoise',
+  'breakLeft',
 ];
 function validCombat(s) {
   if (s.war !== undefined) {

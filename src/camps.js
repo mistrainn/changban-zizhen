@@ -81,7 +81,7 @@ const awakenings = {
   张辽: ['古之召虎', '突袭增至 6 人。技能后 3 秒保持满层攻速。', 'vanguard'],
   张良: ['留侯', '号令覆盖全场。所有能攻击且有目标的受令兵将立即齐射一次，不消耗普攻进度。', 'guide'],
   张角: ['苍天已死', '天雷增至 12 弹，允许折返。单个目标最多承受 5 弹，重复命中伤害逐次衰减。', 'storm'],
-  李白: ['谪仙', '醉剑中的穿甲剑气覆盖全图。醉剑每击破 3 敌延长 0.5 秒，最多延长 2 秒。', 'poet'],
+  李白: ['谪仙', '醉剑剑气覆盖全图。醉剑每击破 3 敌延长 0.5 秒，最多延长 2 秒。', 'poet'],
   白起: [
     '杀神',
     '每 10 层杀意攻击 +7.5%，上限 +150%。普攻命中后，斩杀余血不超过 25% 的普通敌人和 12% 的敌将。',
@@ -113,7 +113,7 @@ const awakenings = {
     '赋能全场攻击最高的两名兵将，在最前敌军脚下绘出 5 秒的水墨浅滩，过路减速 40%、易伤 20%。',
     'inkDragon',
   ],
-  马超: ['锦马神威', '冲锋必破甲 4 秒，对受控敌军追击无视护甲，命中敌将打断加速并附加胆寒。', 'charge'],
+  马超: ['锦马神威', '冲锋击退并压制 4 秒，对受控敌军追击伤害提高，命中敌将打断加速并附加胆寒。', 'charge'],
 };
 const awakening = (t) => awakenings[t.k];
 function roadTitle(s, i) {
@@ -487,7 +487,7 @@ function attackRate(t) {
         : c.drunk
           ? 2
           : 1;
-  return personal * (c.tea ? 1.3 : 1) * (c.rapid ? 1 / 0.65 : 1);
+  return personal * (t.starRate ? 1 + t.starRate : 1) * (c.tea ? 1.3 : 1) * (c.rapid ? 1 / 0.65 : 1);
 }
 // 只比较同星、无加成的面板数值。出招时结算的联动由羁绊说明展示。
 function bonuses(t) {
@@ -499,6 +499,7 @@ function bonuses(t) {
   }
   if (!t.def.support) {
     gain('power', '攻击', (t.damage * (1 + furyBonus(t))) / b.damage);
+    gain('seal', '绝技', (t.skillPower || t.damage) / (b.skillPower || b.damage));
     gain('swift', '攻速', (b.cd / t.cd) * attackRate(t));
     if (t.skillCd < b.skillCd)
       items.push({

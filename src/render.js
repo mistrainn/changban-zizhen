@@ -812,6 +812,10 @@ class Scene {
       });
     } else if (ev === 'shieldBreak') {
       this.bursts(xy(p.m), 12, moon, 'shard');
+    } else if (ev === 'poiseBreak') {
+      const pt = xy(p.mob);
+      this.bursts(pt, 14, gold, 'shard');
+      this.add('skillTag', { x: pt.x, y: pt.y - 42 }, 0.72, { text: '破势', color: vermilion });
     } else if (ev === 'kill') {
       const pt = xy(p.m);
       const boss = p.m.k === '将';

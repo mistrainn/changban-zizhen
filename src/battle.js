@@ -17,13 +17,28 @@ const falling = (c, k, dt) => {
   if (c[k]) c[k] = Math.max(0, c[k] - dt);
 };
 class Battle {
+  poiseMob(m) {
+    return !!m && (m.k === '将' || m.elite) && m.maxPoise > 0;
+  }
+  reducePoise(m, amount, source = '') {
+    if (!this.poiseMob(m) || m.breakLeft > 0 || amount <= 0) return false;
+    m.poise = Math.max(0, m.poise - amount);
+    if (m.poise > 0) return false;
+    m.breakLeft = 3.5;
+    this.emit('poiseBreak', { mob: m, source });
+    return true;
+  }
   // 普通波次保留完整控制。久战后只降低击退位移，避免浅滩与医兵把两军永久留在入口。
   retreat(d, distance) {
     const fatigue = Math.min(1, Math.max(0, (this.s.waveTime - 90) / 45));
     return Math.max(0, d - distance * (1 - 0.92 * fatigue));
   }
-  displace(m, amount, resist = 1) {
+  displace(m, amount, resist = 1, source = null) {
     if (m.rage) return;
+    if (this.poiseMob(m) && m.breakLeft <= 0) {
+      const scale = source?.controlPower || 1;
+      if (!this.reducePoise(m, amount * 28 * scale, source?.k || '控制')) return;
+    }
     const push = amount * (1 - m.tenacity * resist);
     if (m.returnLane !== undefined) m.returnLane = this.retreat(m.returnLane, push);
     m.d = this.retreat(m.d, push);
@@ -34,9 +49,13 @@ class Battle {
       seconds * (this.s.zones.some((z) => z.style === 'rain' && z.awake && inside(m, z, z.r)) ? 1.35 : 1)
     );
   }
-  stun(m, seconds) {
+  stun(m, seconds, source = null) {
     if (m.rage) return;
-    m.stun = Math.max(m.stun, this.duration(m, seconds) * (1 - m.tenacity));
+    const scale = source?.controlPower || 1;
+    if (this.poiseMob(m) && m.breakLeft <= 0) {
+      if (!this.reducePoise(m, seconds * 22 * scale, source?.k || '控制')) return;
+    }
+    m.stun = Math.max(m.stun, this.duration(m, seconds * scale) * (1 - m.tenacity));
     if (m.blocked) m.blocked = Math.max(m.blocked, m.stun + 3);
   }
   rollCrit(t) {
@@ -151,6 +170,7 @@ class Battle {
       tally(this.s, t.k).damage += m.shield;
       m.shield = 0;
       this.emit('shieldBreak', { m });
+      this.reducePoise(m, 24, t?.k || '碎盾');
     }
   }
   damageMob(
@@ -166,12 +186,14 @@ class Battle {
   ) {
     if (!alive(m)) return false;
     const isBoss = m.k === '将';
+    const armorExperts = ['枪', '吴起', '李广', '岳飞'];
+    if (t && pierce && !armorExperts.includes(t.k)) pierce = false;
     const crit = !!(!execute && raw > 0 && (t || periodic) && this.rollCrit(t));
     const baseDamage = raw * bonus;
     let amount = baseDamage;
     if (crit) amount *= this.terms.crit.mult;
     if (t) {
-      if (t.poetSeal) pierce = true;
+      if (t.poetSeal && armorExperts.includes(t.k)) pierce = true;
       if (this.terms.hold && m.d >= this.guardStart) amount *= 1.45;
       if (isBoss) amount *= t.vsBoss;
       if (t.k === '白起') amount *= 1 + furyBonus(t);
@@ -180,7 +202,6 @@ class Battle {
         if (t.awake && m.d >= (this.s.path.length - 1) * 0.5) amount *= 1.4;
         if (m.d >= (this.s.path.length - 1) * 0.5 || this.s.mobs.some((v) => alive(v) && v.k === '将')) {
           amount *= 1.35;
-          pierce = pierce === true ? true : 0.5;
         }
       }
       if (m.mark) amount *= 1.15;
@@ -201,8 +222,12 @@ class Battle {
     if (m.wounds) amount *= 1 + 0.06 * m.wounds;
     if (m.exposed) amount *= 1.3;
     if (m.aura === 'ward') amount *= 0.7;
+    if (this.poiseMob(m)) amount *= m.breakLeft > 0 ? 1.18 : 0.82;
     if (this.s.zones.some((z) => z.style === 'inkShoal' && inside(m, z, z.r))) {
       amount *= 1.2;
+    }
+    if (this.poiseMob(m) && m.breakLeft <= 0 && (pierce === true || m.armorBreak > 0)) {
+      this.reducePoise(m, 8 * (pierce === true ? 1.25 : 1), t?.k || owner || '破甲');
     }
     // 兼容旧档中尚未结束的伏击区域。
     if (this.s.zones.some((z) => z.style === 'ambush' && inside(m, z, z.r))) amount *= 1.25;
@@ -216,6 +241,7 @@ class Battle {
   }
   damageByLife(m, amount, owner = '战法') {
     if (!alive(m)) return false;
+    this.reducePoise(m, 18, owner);
     // 战法在持久战中逐渐衰减。名将的破敌与天罚按各自固定比例扣除。
     if (owner === '战法') amount *= (m.aura === 'ward' ? 0.7 : 1) * (1 - 0.5 * veteran(this.s.wave));
     amount *= this.gatePower(m);
@@ -352,7 +378,7 @@ class Battle {
         if (m.k === '疾') m.haste = 0;
         const push = m.slow ? controlEffects(s, m).repeatPush : 1;
         m.slow = Math.max(m.slow, this.duration(m, 1.8));
-        this.displace(m, 0.24 * push);
+        this.displace(m, 0.24 * push, 1, t);
       }
       if (d.style === 'whirl' && c.strikes % 3 === 0) this.burn(m, 3, t.damage * 0.35, false, t);
       if (d.style === 'pierce') {
@@ -363,7 +389,7 @@ class Battle {
           tally(s, t.k).damage += broken;
         }
       }
-      const pierce = d.style === 'pierce' ? true : c.tea ? 0.5 : false;
+      const pierce = d.style === 'pierce' ? true : false;
       this.damageMob(m, t.damage, t, pierce, mult);
       if (c.inkDragon) this.damageMob(m, t.damage, t, true, 0.6);
       if (d.style === 'execute') m.mark = 2;
@@ -414,7 +440,7 @@ class Battle {
         lane,
         ...point(s.path[lane]),
         r: 1.55,
-        dps: t.damage * 5 * power,
+        dps: (t.skillPower ?? t.damage) * 5 * power,
         owner: t.k,
         ownerKey: t.key,
         awake: !!t.awake,
@@ -433,7 +459,7 @@ class Battle {
           m.wounds = Math.min(6, (m.wounds || 0) + 1);
           m.wound = 3;
         }
-        this.damageMob(m, z.dps * 0.5, t, true, 1, false, z.owner, true);
+        this.damageMob(m, z.dps * 0.5, t, false, 1, false, z.owner, true);
       }
   }
   explodeMine(z, consume = true, linked = false) {

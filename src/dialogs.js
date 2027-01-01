@@ -155,12 +155,13 @@ function troop(k) {
 }
 function enemy(k, mob) {
   const d = foes[k];
+  const poiseNote = mob?.maxPoise ? '金色威势条未耗尽前会抵挡硬控与击退，破势后短暂承受额外伤害。' : '';
   if (mob?.elite) {
     const trait = rules.eliteTraits[k];
     const desc = trait.shield ? `携带额外 ${trait.shield * 100}% 生命的护盾。` : d.desc;
-    return `<div class="spec"><h3>${d.name}校尉</h3><small>基础移速 ${mob.speed.toFixed(2)}　掉落 ${d.drop + trait.drop} 桃子</small><p>${desc}击破后战法冷却最多缩短 ${trait.cut} 秒。</p></div>`;
+    return `<div class="spec"><h3>${d.name}校尉</h3><small>基础移速 ${mob.speed.toFixed(2)}　掉落 ${d.drop + trait.drop} 桃子</small><p>${desc}击破后战法冷却最多缩短 ${trait.cut} 秒。${poiseNote}</p></div>`;
   }
-  return `<div class="spec"><h3>${d.name}</h3><small>基础生命 ${d.hp}　移速 ${d.speed}　护甲 ${d.armor}　掉落 ${d.drop} 桃子</small><p>${d.desc}</p></div>`;
+  return `<div class="spec"><h3>${d.name}</h3><small>基础生命 ${d.hp}　移速 ${d.speed}　护甲 ${d.armor}　掉落 ${d.drop} 桃子</small><p>${d.desc}${poiseNote}</p></div>`;
 }
 function statusNotes(s, m) {
   const tags = [];

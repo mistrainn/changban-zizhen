@@ -24,6 +24,7 @@ import {
 } from './combos.js';
 
 const alive = (m) => m.hp > 0;
+const skillDamage = (t) => t.skillPower ?? t.damage;
 const inside = (a, b, r) => dist2(a, b) <= r * r;
 const ahead = (a, b) => b.d - a.d || a.id - b.id;
 const blood = (a, b) => a.hp / a.max - b.hp / b.max || ahead(a, b);
@@ -179,7 +180,7 @@ function splitArrows(g, t, first) {
     feat(g.s, mu, 6 - (m.wounds || 0));
     m.wounds = 6;
     m.wound = 3;
-    for (let i = 0; i < 3 && alive(m); i++) g.damageMob(m, t.damage, t, true, 1.1 * bondPower(g));
+    for (let i = 0; i < 3 && alive(m); i++) g.damageMob(m, skillDamage(t), t, true, 1.1 * bondPower(g));
   }
 }
 const distance = (t, m) => 1 + 0.8 * Math.min(1, Math.sqrt(dist2(t, m)) / 4.1);
@@ -276,10 +277,10 @@ function heroStrike(g, t, list) {
     let strikePierce = pierce,
       strikeFactor = factor;
     if (t.clock.tea && strikePierce !== true) strikePierce = 0.5;
-    if (d === 'pierce') m.armorBreak = Math.max(m.armorBreak, 2.4);
+    if (d === 'pierce' && t.k === '吴起') m.armorBreak = Math.max(m.armorBreak, 2.4);
     if (t.k === '吴起' || t.k === '李靖') m.noHeal = Math.max(m.noHeal || 0, g.duration(m, 2));
     if (t.k === '杜甫') m.chill = Math.max(m.chill || 0, g.duration(m, 2));
-    if (t.k === '张飞') g.stun(m, 0.16);
+    if (t.k === '张飞') g.stun(m, 0.16, t);
     if (t.k === '吴广' || t.k === '马良' || t.k === '陆羽')
       m.mark = Math.max(m.mark, t.k === '吴广' || t.k === '马良' ? 2.5 : 2);
     if (t.k === '陆游') {
@@ -288,13 +289,12 @@ function heroStrike(g, t, list) {
     }
     if (t.k === '马超' && isControlled(m)) {
       strikeFactor *= 1.45;
-      strikePierce = 0.5;
     }
     slowAttack(g, t, m);
     if (t.k === '张辽' && m.k === '疾') m.haste = 0;
     // 岳云的三倍伤害只计在盾上。破盾后的余力按普通倍率结算。
     g.damageMob(m, t.damage, t, strikePierce, strikeFactor, false, '', false, t.k === '岳云' ? 3 : 1);
-    if (t.clock.inkDragon) g.damageMob(m, t.damage, t, true, 0.6);
+    if (t.clock.inkDragon) g.damageMob(m, t.damage, t, false, 0.6);
     if (t.k === '张良') m.mark = Math.max(m.mark, 2);
     if (t.k === '白起' && t.awake && canExecute(g, t, m, true)) execute(g, t, m);
   }
@@ -302,7 +302,7 @@ function heroStrike(g, t, list) {
   if (t.k === '李白' && c.drunk) {
     const wave = t.awake ? s.mobs.filter(alive) : arc(t, first, around(g, t, t.range + 0.5), -0.1);
     g.emit('swordWave', { t, targets: wave, first });
-    for (const m of wave) g.damageMob(m, t.damage, t, 0.5, c.versePower || 0.65);
+    for (const m of wave) g.damageMob(m, skillDamage(t), t, false, c.versePower || 0.65);
     finishWave(g, t, wave);
   }
 }
@@ -376,7 +376,7 @@ function torch(g, t, p) {
       end,
       ttl: 3,
       tick: 0,
-      dps: t.damage * 0.65 * p.power * bondPower(g),
+      dps: skillDamage(t) * 0.65 * p.power * bondPower(g),
       owner: t.k,
     };
     g.addZone(wall);
@@ -385,11 +385,11 @@ function torch(g, t, p) {
   if (t.awake) p.blasts = detonate(g, t, p.targets);
   for (const m of p.targets) {
     if (!alive(m)) continue;
-    g.damageMob(m, t.damage, t, false, 2.2 * p.power);
+    g.damageMob(m, skillDamage(t), t, false, 2.2 * p.power);
     if (!alive(m)) continue;
     slowAttack(g, t, m);
-    g.displace(m, 0.8);
-    g.ignite(m, 5, t.damage * 1.25 * power * p.power, !!t.awake, t);
+    g.displace(m, 0.8, 1, t);
+    g.ignite(m, 5, skillDamage(t) * 1.25 * power * p.power, !!t.awake, t);
     if (east?.includes(m) && m.flame) m.flame.wind = true;
   }
 }
@@ -429,7 +429,7 @@ function teaRetort(g, tea, count) {
       if (!alive(m)) continue;
       freeze(g, lu, m);
       encase(g, m, 0.85);
-      g.damageMob(m, lu.damage, lu, true, 1.8 * bondPower(g), false, '', false, 3);
+      g.damageMob(m, skillDamage(lu), lu, false, 1.8 * bondPower(g), false, '', false, 3);
     }
     signal(g, tea, lu, boss, 'counter');
     g.emit('relay', p);
@@ -448,7 +448,7 @@ const moves = {
     if (t.awake) {
       p.points = g.s.path.map(point);
       p.targets = g.s.mobs.filter(alive);
-      for (let i = 0; i < 7; i++) for (const m of p.targets) if (alive(m)) hit(m, 0.96, true);
+      for (let i = 0; i < 7; i++) for (const m of p.targets) if (alive(m)) hit(m, 0.96);
     } else {
       const leading = list.slice().sort(ahead);
       for (let i = 0; i < 7; i++) {
@@ -456,7 +456,7 @@ const moves = {
         if (!m) break;
         p.targets.push(m);
         p.points.push(pathAt(g.s.path, m.d + (i % 2 ? -0.54 : 0.54)));
-        hit(m, 1.45, true);
+        hit(m, 1.45);
       }
     }
     const yun = partner(g, t, '岳云');
@@ -477,16 +477,16 @@ const moves = {
       feat(g.s, t, m.shield);
       g.shatter(m, t);
       if (t.awake) {
-        if (!m.armorBreak) shock += m.armor * t.damage * 0.025;
+        if (!m.armorBreak) shock += m.armor * skillDamage(t) * 0.025;
         m.armorBreak = Math.max(5, m.armorBreak);
       }
-      g.stun(m, 1.4);
+      g.stun(m, 1.4, t);
     }
     p.shock = shock;
     crackShield(g, t, p.targets);
     for (const m of p.targets) {
       hit(m, 3);
-      if (shock && alive(m)) g.damageMob(m, shock, t, true, p.power);
+      if (shock && alive(m)) g.damageMob(m, shock, t, false, p.power);
     }
   },
   岳飞({ g, t, c, list, p, hit }) {
@@ -526,7 +526,7 @@ const moves = {
         m.d = dest;
         Object.assign(m, pathAt(g.s.path, m.d));
       }
-      g.stun(m, 2.4);
+      g.stun(m, 2.4, t);
       m.armorBreak = Math.max(4, m.armorBreak);
       if (t.awake) {
         m.blocked = m.stun + 3;
@@ -553,7 +553,7 @@ const moves = {
     for (const m of p.targets) {
       m.dread = g.duration(m, 4);
       const before = m.d;
-      g.displace(m, 2.4);
+      g.displace(m, 2.4, 1, t);
       if (fei && m.d < before) {
         m.raider = t.key;
         m.outside = !inside(fei, m, attackRange(fei));
@@ -565,17 +565,18 @@ const moves = {
   },
   张良({ g, t, p }) {
     const allies = p.targets;
+    const support = t.supportPower || 1;
     feat(g.s, t, allies.length);
     const ma = partner(g, t, '马良');
     if (ma) {
       for (const a of allies)
-        a.clock.inkDragon = Math.max(3 * (g.terms.bondAmp ? 1.5 : 1), a.clock.inkDragon || 0);
+        a.clock.inkDragon = Math.max(3 * support * (g.terms.bondAmp ? 1.5 : 1), a.clock.inkDragon || 0);
       feat(g.s, ma, allies.length);
       signal(g, t, ma, t, 'dragons', { targets: allies });
     }
     orderMines(g, t);
     for (const a of allies) {
-      a.clock.rapid = Math.max(a.clock.rapid, 4);
+      a.clock.rapid = Math.max(a.clock.rapid, 4 * support);
       if (a.hero && a.k !== t.k && a.clock.skill > 0)
         a.clock.skill = Math.max(0, a.clock.skill - a.clock.skill * 0.2);
     }
@@ -605,10 +606,10 @@ const moves = {
         p.punished = m;
         feat(g.s, t);
       }
-      hit(m, 2.1 * (1 + 0.15 * i) * (count ? 0.8 ** count : 1), true);
+      hit(m, 2.1 * (1 + 0.15 * i) * (count ? 0.8 ** count : 1));
       if (spark) {
         chain.extra = Math.min(t.awake ? 4 : 3, chain.extra + 1);
-        for (const v of around(g, m, 1.05)) hit(v, 0.62 * bondPower(g), true);
+        for (const v of around(g, m, 1.05)) hit(v, 0.62 * bondPower(g));
         signal(g, t, wu, m, 'spark');
       }
     }
@@ -660,7 +661,7 @@ const moves = {
       r,
       ttl: 4,
       tick: 0.5,
-      dps: t.damage * 1.44 * p.power,
+      dps: skillDamage(t) * 1.44 * p.power,
       fallen: 0,
       owner: t.k,
       awake: !!t.awake,
@@ -687,7 +688,7 @@ const moves = {
       p.rounds++;
       let progress = false;
       for (const m of batch) {
-        const killed = hit(m, 3.4 * (t.awake ? 1 + i * 0.2 : 1), 0.5);
+        const killed = hit(m, 3.4 * (t.awake ? 1 + i * 0.2 : 1));
         progress = progress || killed || !alive(m) || m.hp / m.max <= 0.35;
       }
       if (!progress) break;
@@ -704,10 +705,11 @@ const moves = {
   },
   杜牧({ g, t, p }) {
     p.targets = around(g, t, t.range + 0.35);
-    for (const m of p.targets) g.ignite(m, 5, t.damage * 1.25 * p.power, !!t.awake, t);
+    for (const m of p.targets) g.ignite(m, 5, skillDamage(t) * 1.25 * p.power, !!t.awake, t);
   },
   杜甫({ g, t, p }) {
     const s = g.s;
+    const support = t.supportPower || 1;
     let quenched = thaw(s);
     for (const [i, h] of s.hexes.entries())
       if (h?.skill === 'blaze') {
@@ -719,7 +721,7 @@ const moves = {
     if (quenched) g.pendingRefresh = true;
     p.targets = [];
     for (const ally of g.towers) {
-      if (t.awake && !ally.def.support) ally.clock.rapid = Math.max(ally.clock.rapid, 3);
+      if (t.awake && !ally.def.support) ally.clock.rapid = Math.max(ally.clock.rapid, 3 * support);
       if (!ally.hero || ally.k === t.k) continue;
       if (ally.clock.skill > 0)
         ally.clock.skill = Math.max(0, ally.clock.skill - Math.max(1.2, ally.clock.skill * 0.3));
@@ -774,9 +776,10 @@ const moves = {
   },
   陆羽({ g, t, p }) {
     const s = g.s;
+    const support = t.supportPower || 1;
     const cleared = new Set();
     for (const ally of p.targets) {
-      if (!ally.def.support) ally.clock.tea = 4;
+      if (!ally.def.support) ally.clock.tea = 4 * support;
       if (!s.hexes[ally.left] && !s.hexes[ally.right]) continue;
       // 按将减冷却，按格计战功。共用字的武将各享一次，双格受扰也只算一次。
       if (t.awake && ally.hero && ally.key !== t.key) ally.clock.skill *= 0.6;
@@ -807,16 +810,17 @@ const moves = {
       for (const m of p.targets) {
         if (!alive(m)) continue;
         freeze(g, t, m);
-        hit(m, 3.2 * (1 + 0.45 * (m.d / last)) * poetBonus, true);
-        if (alive(m)) g.stun(m, 0.18);
+        hit(m, 3.2 * (1 + 0.45 * (m.d / last)) * poetBonus);
+        if (alive(m)) g.stun(m, 0.18, t);
       }
   },
   马良({ g, t, list, p }) {
+    const support = t.supportPower || 1;
     p.targets = p.targets
       .sort((a, b) => b.damage - a.damage || a.left - b.left || a.right - b.right)
       .slice(0, t.awake ? 2 : 1);
     for (const target of p.targets) {
-      target.clock.inkDragon = Math.max(target.clock.inkDragon || 0, 4);
+      target.clock.inkDragon = Math.max(target.clock.inkDragon || 0, 4 * support);
     }
     feat(g.s, t, p.targets.length);
     if (t.awake && list.length) {
@@ -837,7 +841,7 @@ const moves = {
       if (controlled) follow.push(m);
       hit(m, 3.6 * (controlled ? 1.45 : 1), controlled ? 0.5 : false);
       if (!alive(m)) continue;
-      g.displace(m, 1.2);
+      g.displace(m, 1.2, 1, t);
       if (t.awake) {
         m.armorBreak = Math.max(m.armorBreak, 4);
         if (m.k === '将') {
@@ -876,7 +880,7 @@ function cast(g, t, list, targets = [], echo = false) {
     skillName: t.awake?.[0] || d.skillName,
     skillStyle: d.skillStyle,
   };
-  const hit = (m, n, pierce = false) => g.damageMob(m, t.damage, t, pierce, n * power);
+  const hit = (m, n, pierce = false) => g.damageMob(m, skillDamage(t), t, pierce, n * power);
   moves[t.k]({ g, t, c, list, p, hit });
   tally(g.s, t.k).casts++;
   g.emit('skill', p);

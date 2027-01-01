@@ -604,7 +604,7 @@ function seal(c, ch, x, y, size, rot) {
 function plate(c, m, q, top) {
   const { wide, id } = q,
     boss = q.boss;
-  if (m.hp < m.max || m.shield > 0 || boss) {
+  if (m.hp < m.max || m.shield > 0 || boss || m.maxPoise > 0) {
     rr(c, -wide / 2 - 1.5, top - 1.5, wide + 3, 10, 3);
     c.fillStyle = INK;
     c.fill();
@@ -621,6 +621,14 @@ function plate(c, m, q, top) {
       const sw = wide * clamp(m.shield / m.max, 0, 1);
       rr(c, -wide / 2, top, Math.max(2, sw), 3.4, 1.6);
       c.fillStyle = YUE;
+      c.fill();
+    }
+    if (m.maxPoise > 0) {
+      rr(c, -wide / 2, top + 8.5, wide, 3.5, 1.2);
+      c.fillStyle = rgba(INK, 0.72);
+      c.fill();
+      rr(c, -wide / 2, top + 8.5, Math.max(1.5, wide * clamp(m.poise / m.maxPoise, 0, 1)), 3.5, 1.2);
+      c.fillStyle = m.breakLeft > 0 ? ZHU : JIN;
       c.fill();
     }
   }
@@ -641,11 +649,13 @@ function plate(c, m, q, top) {
   const status =
     q.boss && m.prep && m.skillShield
       ? '盾'
-      : m.statue
-        ? '冻'
-        : m.fracture
-          ? '裂'
-          : ch || (m.bounty ? '赏' : m.freeze ? '霜' : '');
+      : m.breakLeft > 0
+        ? '破势'
+        : m.statue
+          ? '冻'
+          : m.fracture
+            ? '裂'
+            : ch || (m.bounty ? '赏' : m.freeze ? '霜' : '');
   if (status) seal(c, status, boss ? -wide / 2 : 0, top + (boss ? 19 : -13), 20, (hash(id) - 0.5) * 0.3);
 }
 
@@ -763,6 +773,8 @@ function setup(m, scene) {
     left: facesLeft(scene.game?.s.path, m.d),
     flash: 0,
     shield: m.shield > 0 ? clamp(m.shield / m.max, 0, 1) : 0,
+    poise: m.maxPoise > 0 ? clamp(m.poise / m.maxPoise, 0, 1) : 0,
+    broken: m.breakLeft > 0,
   };
 }
 

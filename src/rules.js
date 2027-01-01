@@ -97,6 +97,33 @@ function levelCost(draws) {
 }
 const ramp = (t, from, to) => Math.max(0, Math.min(1, (t - from) / (to - from)));
 const power = [0, 1, 1.77, 3.1, 5.35, 9.1, 15.45, 26];
+const growthRole = (k, hero) => {
+  if (!hero) return k === '枪' ? 'heavy' : k === '索' ? 'control' : k === '谋' ? 'support' : 'rapid';
+  if (['岳云', '岳飞', '关羽', '项羽', '白起', '吴起'].includes(k)) return 'heavy';
+  if (['张飞', '韩信', '李牧', '张角', '陆游'].includes(k)) return 'control';
+  if (['张良', '杜牧', '杜甫', '陆羽', '马良'].includes(k)) return 'support';
+  return 'rapid';
+};
+const growthTiers = [
+  { skill: 0, rate: 0, control: 0, support: 0 },
+  { skill: 0.05, rate: 0.035, control: 0.06, support: 0.05 },
+  { skill: 0.1, rate: 0.07, control: 0.12, support: 0.1 },
+  { skill: 0.16, rate: 0.11, control: 0.18, support: 0.16 },
+];
+function starGrowth(k, hero, a, b) {
+  const role = growthRole(k, hero);
+  const level = Math.min(a, b);
+  const tier = level >= 7 ? 3 : level >= 5 ? 2 : level >= 3 ? 1 : 0;
+  const base = growthTiers[tier];
+  return {
+    role,
+    tier,
+    skill: role === 'heavy' ? base.skill * 1.75 : base.skill,
+    rate: role === 'rapid' ? base.rate : 0,
+    control: role === 'control' ? base.control : 0,
+    support: role === 'support' ? base.support : 0,
+  };
+}
 const token = (k, id, lv = 1) => ({ k, id, lv });
 const mergeable = (a, b) => !!a && !!b && a.k !== TOOL && a.k === b.k && a.lv === b.lv && a.lv < MAX_STAR;
 const alive = (m) => m.hp > 0;
@@ -122,6 +149,7 @@ const mobTimers = [
   'bounty',
   'fracture',
   'statue',
+  'breakLeft',
   'alert',
 ];
 
@@ -222,6 +250,7 @@ function formation(slots, path, state = {}) {
     const p = point(i),
       q = point(j);
     const avg = (a.lv + b.lv) / 2;
+    const growth = starGrowth(k, hero, a.lv, b.lv);
     const t = {
       left: i,
       right: j,
@@ -234,11 +263,24 @@ function formation(slots, path, state = {}) {
       vertical: p.x === q.x && hero,
       range: def.range,
       damage: (def.atk * (power[a.lv] + power[b.lv])) / 2,
+      attackPower: (def.atk * (power[a.lv] + power[b.lv])) / 2,
+      skillPower: ((def.atk * (power[a.lv] + power[b.lv])) / 2) * (1 + growth.skill),
+      starRate: growth.rate,
+      controlPower: 1 + growth.control,
+      supportPower: 1 + growth.support,
+      growthRole: growth.role,
+      growthTier: growth.tier,
       cd: def.cd / (1 + 0.053 * (avg - 1)),
       skillCd: hero ? def.skillCd / (1 + 0.052 * (Math.min(a.lv, b.lv) - 1)) : 0,
     };
     // 升星后的原始数值。地形、连营和支援的净增量据此显示。
-    t.base = { damage: t.damage, range: t.range, cd: t.cd, skillCd: t.skillCd };
+    t.base = {
+      damage: t.damage,
+      range: t.range,
+      cd: t.cd,
+      skillCd: t.skillCd,
+      skillPower: t.skillPower,
+    };
     towers.push(t);
     byCell[i].push(t);
     if (i !== j) byCell[j].push(t);
@@ -264,6 +306,8 @@ function formation(slots, path, state = {}) {
       }
       if (terms.crossbow && t.advice) t.ballista = 1.6 * t.damage;
     }
+  // 连营、地形和军师先作用于普攻轴，再把同一比例同步到绝技轴。
+  for (const t of towers) if (t.attackPower > 0) t.skillPower *= t.damage / t.attackPower;
   return result;
 }
 function validate(s) {
@@ -420,6 +464,9 @@ function validate(s) {
         'fireLeft',
         'fireRate',
       ]) &&
+      ['poise', 'maxPoise', 'breakLeft'].every(
+        (k) => m[k] === undefined || (Number.isFinite(m[k]) && m[k] >= 0 && m[k] < 1e90)
+      ) &&
       m.tenacity <= 1 &&
       (m.elite === undefined || typeof m.elite === 'boolean') &&
       m.hp > 0 &&
@@ -1066,6 +1113,8 @@ class Game extends Battle {
       (s.path.length / 39) ** 0.41 *
       (trait?.speed ?? 1);
     const d = Math.max(0, Math.min(s.path.length - 1.5, atDist));
+    // 精英与敌将拥有独立的威势条。它只负责控制抗性与破防窗口，不替代生命或蓄力护盾。
+    const maxPoise = boss ? Math.round(hp * 0.18) : trait ? Math.max(24, Math.round(hp * 0.2)) : 0;
     // 极端长局只增加后段控制抗性，前 46 波逐帧保持旧规则，避免医兵和击退在高波形成无尽控制循环。
     const m = {
       k,
@@ -1102,6 +1151,9 @@ class Game extends Battle {
       bounty: 0,
       alert: 0,
       skillShield: 0,
+      poise: maxPoise,
+      maxPoise,
+      breakLeft: 0,
       snare: 0,
       ropeSlow: 0,
       pulse: k === '医' ? 4 : k === '疾' ? 2.2 : 5,
@@ -1238,6 +1290,7 @@ class Game extends Battle {
     this.wards();
     for (const m of s.mobs) {
       if (!alive(m)) continue;
+      const wasBroken = m.breakLeft > 0;
       for (const rope of this.ropes)
         if (rope.crossing.some((n) => Math.abs(m.d - n) < 0.48)) {
           if (!m.snare) this.emit('snare', { m });
@@ -1248,6 +1301,7 @@ class Game extends Battle {
       if (!m.snare) m.ropeSlow = 0;
       if (!m.stun && !m.prep && !m.statue) m.d += dt * marchSpeed(s, m);
       for (const k of mobTimers) if (m[k]) m[k] = m[k] <= dt + 1e-9 ? 0 : m[k] - dt;
+      if (wasBroken && !m.breakLeft && m.maxPoise) m.poise = Math.round(m.maxPoise * 0.35);
       if (m.bountyOwner && !m.bounty) delete m.bountyOwner;
       if (!m.stun && m.returnLane !== undefined) {
         m.d = m.returnLane;
