@@ -100,7 +100,7 @@ test('杀神每次命中检查新的斩杀线，杀意收益受上限约束，�
   close(s.war.白起.damage - before, 100000);
   assert.equal(s.war.白起.kills, 3);
 });
-test('项羽按王城实际缺口增伤，孤城开局即可触发，掀飞落点有邻敌才二次溅射', () => {
+test('项羽按王城实际缺口增伤，破釜筹粮开局即可触发，掀飞落点有邻敌才二次溅射', () => {
   const { s, g, mob, t, strike, cast } = field('项羽');
   s.life = 3;
   const m = mob(3);
@@ -112,7 +112,10 @@ test('项羽按王城实际缺口增伤，孤城开局即可触发，掀飞落�
   close(m.d, 0.5);
   close(before - m.hp, t.damage * 1.5 * 5.65);
   close(n.max - n.hp, t.damage * 1.5 * 1.65);
-  const iso = field('项羽', false, makeProfile('max4:han'));
+  const account = makeProfile('max4:han');
+  assert.ok(!C.equip(account, 'policy', 'han:2:left'));
+  const iso = field('项羽', false, account);
+  assert.equal(iso.s.life, iso.g.terms.life - 1);
   iso.g.terms.crit.rate = 0;
   const enemy = iso.mob();
   iso.strike();
@@ -154,7 +157,7 @@ test('常胜将军的七枪覆盖整条路，敌军离场后也保留十层龙�
   const m = mob(24);
   t.clock.skill = 0;
   g.fight(STEP);
-  close(m.max - m.hp, t.damage * 0.96 * 7);
+  close(m.max - m.hp, t.skillPower * 0.96 * 7);
   s.mobs = [];
   repeat(302, () => g.fight(STEP));
   assert.equal(t.clock.dragon, 10);
@@ -182,15 +185,15 @@ test('飞将军平射半穿甲，大招延续半穿甲，首个交点沿敌军�
   const { mob, t, strike, cast, last } = field('李广', true);
   const a = mob(3.5, '盾', 1e6, 100),
     behind = mob(1, '盾', 1e6, 100);
-  const base = t.damage * (1 + (0.8 * Math.SQRT2) / 4.1);
+  const scale = (1 + (0.8 * Math.SQRT2) / 4.1) / 1.5;
   strike([a]);
-  close(a.max - a.hp, base / 1.5);
+  close(a.max - a.hp, t.damage * scale);
   const before = a.hp;
   cast();
-  close(before - a.hp, (base * 5 * 2) / 3);
+  close(before - a.hp, t.skillPower * 5 * scale);
   assert.deepEqual(last().targets, [a]);
   assert.ok(last().turn.length > 1);
-  close(behind.max - behind.hp, (t.damage * 2.4 * (1 + (0.8 * Math.hypot(1.5, 1)) / 4.1) * 2) / 3);
+  close(behind.max - behind.hp, (t.skillPower * 2.4 * (1 + (0.8 * Math.hypot(1.5, 1)) / 4.1) * 2) / 3);
 });
 test('岳飞先打敌将，只叠同一人，换目标清层。武穆跨图锁将并引爆十层破敌', () => {
   for (const awake of [false, true]) {
@@ -199,9 +202,10 @@ test('岳飞先打敌将，只叠同一人，换目标清层。武穆跨图锁�
       b = mob(awake ? 24 : 2, '将', 1e6, 0);
     strike();
     assert.equal(a.hp, a.max);
-    close(b.max - b.hp, t.damage);
+    assert.ok(b.poise > 0);
+    close(b.max - b.hp, t.damage * 0.82);
     strike();
-    close(b.max - b.hp, t.damage * 2.12);
+    close(b.max - b.hp, t.damage * 2.12 * 0.82);
     strike([a]);
     assert.equal(t.clock.breaks, 1);
     repeat(12, () => strike());
@@ -210,12 +214,12 @@ test('岳飞先打敌将，只叠同一人，换目标清层。武穆跨图锁�
     b.armor = 500;
     const hp = b.hp;
     cast();
-    close(hp - b.hp, 6 * 2.2 * t.damage + (b.max - hp) * 0.12 + (awake ? b.max * 0.12 : 0));
+    close(hp - b.hp, 6 * 2.2 * t.skillPower * 0.82 + (b.max - hp) * 0.12 + (awake ? b.max * 0.12 : 0));
     assert.equal(t.clock.breaks, awake ? 0 : 10);
     assert.equal(g.s.war.岳飞.feat, awake ? 10 : 0);
   }
 });
-test('李白五次横扫蓄满酒意，醉剑持续 3.5 秒，剑气半穿甲且不重复蓄酒', () => {
+test('李白五次横扫蓄满酒意，醉剑持续 3.5 秒，剑气受护甲减免且不重复蓄酒', () => {
   const { t, g, mob, strike, cast } = field('李白');
   const a = mob(2.5, '盾', 1e6, 100),
     b = mob(17);
@@ -226,7 +230,7 @@ test('李白五次横扫蓄满酒意，醉剑持续 3.5 秒，剑气半穿甲且
   close(C.attackRate(t), 2);
   const before = a.hp;
   strike();
-  close(before - a.hp, t.damage * (0.5 + 1.15 * (2 / 3)));
+  close(before - a.hp, (t.damage + t.skillPower * 1.15) / 2);
   close(b.hp, b.max);
   assert.equal(t.clock.wine, 0);
   t.clock.wait = 100;
@@ -238,7 +242,7 @@ test('谪仙远处只命中剑气，每三杀续杯半秒，额外时长封顶�
   const far = mob(23, '盾', 1e6, 100);
   t.clock.wait = t.clock.skill = 0;
   g.fight(STEP);
-  close(far.max - far.hp, t.damage * 0.65 * (2 / 3));
+  close(far.max - far.hp, (t.skillPower * 0.65) / 2);
   repeat(5, (i) => {
     repeat(3, (j) => mob(19 + j, '卒', 1));
     strike();
@@ -271,7 +275,7 @@ test('轻骑破袭最多三轮，锐士奔袭最多六轮。觉醒后每轮倍�
     assert.equal(last().rounds, n);
     repeat(n, (i) => {
       const m = army[i * 5 + 1];
-      close(m.max - m.hp, t.damage * 3.4 * (awake ? 1 + i * 0.2 : 1));
+      close(m.max - m.hp, t.skillPower * 3.4 * (awake ? 1 + i * 0.2 : 1));
     });
     assert.equal(army[n * 5].hp, 1);
   }
@@ -297,8 +301,8 @@ test('韩信空场可储备四阵，每名兵仙独立封顶四阵。踩中只�
       b = mob(z.lane + 0.75);
     g.zones(STEP);
     assert.equal(s.zones.length, 0);
-    close(a.max - a.hp, t.damage * 5);
-    close(b.max - b.hp, t.damage * 5);
+    close(a.max - a.hp, t.skillPower * 5);
+    close(b.max - b.hp, t.skillPower * 5);
     close(C.marchSpeed(s, a), a.speed * 0.35);
     close(a.d, z.lane - (awake ? 1 : 0));
     close(a.exposed, 3);
@@ -381,14 +385,14 @@ test('杜牧殉爆将余火传两格，东风破无视护甲且爆炸翻倍，�
       c = mob(8.25, '卒', 2);
     cast();
     g.damageMob(a, 1e8, null);
-    close(b.max - b.hp, t.damage * 1.25 * (awake ? 2 : 0.5));
+    close(b.max - b.hp, t.skillPower * 1.25 * (awake ? 2 : 0.5));
     assert.equal(b.flame.trueFire, awake);
     assert.ok(!c.flame);
     g.damageMob(b, 1e8, null);
     assert.equal(c.hp, 0);
     assert.equal(s.war.杜牧.kills, 1);
     assert.equal(s.kills, 3);
-    close(s.war.杜牧.damage, t.damage * 1.25 * (awake ? 2 : 0.5) + 2);
+    close(s.war.杜牧.damage, t.skillPower * 1.25 * (awake ? 2 : 0.5) + 2);
   }
 });
 test('岳云三倍重锤只放大打盾部分，碎盾总量逐人震爆。双锤镇岳还能震碎护甲', () => {
@@ -405,8 +409,8 @@ test('岳云三倍重锤只放大打盾部分，碎盾总量逐人震爆。双�
     b.shield = 100;
     const hp = a.hp;
     cast();
-    close(hp - a.hp, 3 * d + 150);
-    close(b.max - b.hp, 3 * d + 150);
+    close(hp - a.hp, 3 * t.skillPower + 150);
+    close(b.max - b.hp, 3 * t.skillPower + 150);
     assert.equal(a.shield + b.shield, 0);
     close(b.stun, 1.4);
     assert.equal(s.war.岳云.feat, 150);
@@ -414,8 +418,8 @@ test('岳云三倍重锤只放大打盾部分，碎盾总量逐人震爆。双�
     b.armor = 70;
     const before = b.hp;
     cast();
-    close(last().shock, awake ? b.armor * d * 0.025 : 0);
-    close(before - b.hp, awake ? 3 * d + last().shock : (3 * d) / 1.7);
+    close(last().shock, awake ? b.armor * t.skillPower * 0.025 : 0);
+    close(before - b.hp, awake ? 3 * t.skillPower + last().shock : (3 * t.skillPower) / 1.7);
     assert.equal(!!b.armorBreak, awake);
     if (awake) {
       cast();
@@ -431,17 +435,17 @@ test('张飞扇面僵直只覆盖朝向一侧，断桥将敌军聚到一点，�
       b = mob(1.2),
       far = mob(5.4);
     strike();
-    close(a.stun, 0.16);
+    close(a.stun, 0.16 * t.controlPower);
     assert.equal(b.stun, 0);
     a.pulse = 2.6;
     a.haste = 5;
     cast();
     close(a.d, b.d);
-    close(b.stun, 2.4);
+    close(b.stun, 2.4 * t.controlPower);
     close(b.armorBreak, 4);
     close(last().r, (t.range + 0.35) * (awake ? 1.5 : 1));
     assert.equal(far.stun > 0, awake);
-    repeat(164, () => g.march(STEP));
+    repeat(Math.ceil((b.stun + 0.3) / STEP), () => g.march(STEP));
     assert.equal(a.stun, 0);
     assert.equal(!!a.haste, !awake);
     if (awake) {
@@ -464,7 +468,7 @@ test('折返路段跨越半张图时，张飞只暂时聚拢。读档与眩晕�
   g.castSkill(t, [far, a, b]);
   close(b.d, 18);
   close(b.returnLane, 3);
-  close(b.stun, 2.4 * 0.6);
+  close(b.stun, 2.4 * t.controlPower * 0.6);
   g.displace(b, 1);
   close(b.returnLane, 2.4);
   const restored = new Game(2, () => {}, clone(s));
@@ -484,25 +488,27 @@ test('张辽按射程内人数加速，优先拦截疾兵，全路突袭前四�
     fast.haste = 2;
     t.clock.wait = t.clock.skill = 100;
     g.fight(STEP);
-    close(C.attackRate(t), 1.24);
+    close(C.attackRate(t), 1.24 * (1 + t.starRate));
     strike();
     close(fast.haste, 0);
     repeat(9, () => mob(2.5));
     g.fight(STEP);
-    close(C.attackRate(t), 2);
+    close(C.attackRate(t), 2 * (1 + t.starRate));
     const line = Array.from({ length: 7 }, (_, i) => mob(23 - i, i ? '卒' : '将'));
     cast();
     const n = awake ? 6 : 4;
     assert.deepEqual(last().targets, line.slice(0, n));
     assert.equal(line[n].dread, undefined);
     const boss = line[0];
-    close(boss.d, 20.6);
+    close(boss.d, 23);
+    close(boss.maxPoise - boss.poise, 2.4 * 28);
+    close(line[1].d, 22 - 2.4);
     close(boss.dread, 4);
     close(C.marchSpeed(s, boss), boss.speed * 0.55);
     assert.ok(!local.dread);
     s.mobs = line;
     g.fight(STEP);
-    close(C.attackRate(t), awake ? 2 : 1);
+    close(C.attackRate(t), (awake ? 2 : 1) * (1 + t.starRate));
     const cd = boss.bossCd;
     repeat(235, () => g.march(STEP));
     close(boss.bossCd, cd);
@@ -529,7 +535,7 @@ test('天公雷法链式递增，未觉醒至多七个不同目标，觉醒后�
     const strikes = last().targets.filter((x) => x === m).length;
     assert.equal(strikes, awake ? 5 : 1);
     const chain = Array.from({ length: strikes }, (_, i) => (1 + 0.15 * i) * 0.8 ** i);
-    close(m.max - m.hp, m.max * 0.1 + t.damage * 2.1 * chain.reduce((a, b) => a + b));
+    close(m.max - m.hp, m.max * 0.1 + t.skillPower * 0.82 * 2.1 * chain.reduce((a, b) => a + b));
     if (!awake) {
       close(others[5].max - others[5].hp, t.damage * 2.1 * 1.9);
       assert.equal(others[6].hp, others[6].max);
@@ -668,7 +674,7 @@ test('杜甫普攻减速减疗，解冻全场、催招与诗韵生效范围独�
     assert.equal(a.clock.verse, true);
     assert.equal(!!b.clock.verse, awake);
     close(s.tactic, awake ? 4 : 7);
-    close(get('弓').clock.rapid, awake ? 3 : 0);
+    close(get('弓').clock.rapid, awake ? 3 * t.supportPower : 0);
     for (const power of [1.25, 1]) {
       const before = m.hp;
       g.castSkill(a, [m]);
@@ -695,16 +701,17 @@ test('张良双目标牵制与标记，号令缩短剩余冷却两成。留侯�
     local.clock.wait = far.clock.wait = 0.72;
     local.clock.skill = far.clock.skill = 6;
     cast();
-    close(local.clock.rapid, 4);
+    const rapid = 4 * get('张良').supportPower;
+    close(local.clock.rapid, rapid);
     close(local.clock.skill, 4.8);
     close(far.clock.skill, awake ? 4.8 : 6);
-    close(far.clock.rapid, awake ? 4 : 0);
+    close(far.clock.rapid, awake ? rapid : 0);
     close(local.clock.wait, 0.72);
     close(far.clock.wait, 0.72);
     assert.equal(c.hp < c.max, awake);
     assert.equal(get('弓').clock.strikes, Number(awake));
     assert.equal(
-      g.towers.every((v) => v.clock.rapid === 4),
+      g.towers.every((v) => v.clock.rapid === rapid),
       awake
     );
   }

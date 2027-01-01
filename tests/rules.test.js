@@ -1003,7 +1003,7 @@ test('属性标记按同星基础值显示连营、羁绊、聚灵和临时攻�
   g.rebuild();
   const hero = () => g.towers.find((t) => t.k === '李白');
   const attrs = () => Object.fromEntries(C.bonuses(hero()).map((x) => [x.label, x.value]));
-  assert.deepEqual(attrs(), { 攻击: '+28%', 攻速: '+100%', 技能冷却: '−17%' });
+  assert.deepEqual(attrs(), { 攻击: '+28%', 绝技: '+28%', 攻速: '+100%', 技能冷却: '−17%' });
   assert.equal(hero().bonds[0].name, '诗剑杀神');
   hero().clock.drunk = 1;
   assert.equal(attrs().攻速, '+300%');
